@@ -72,7 +72,9 @@ class CacheDownloadService {
           result.contains(ConnectivityResult.ethernet)) {
         return 3;
       }
-    } catch (_) {}
+    } catch (e) {
+      appLogger.d('Connectivity probe failed, using 2 downloads: $e');
+    }
     return 2;
   }
 
@@ -170,11 +172,14 @@ class CacheDownloadService {
             // Migrate on the fly
             try {
               await oldFile.rename(savePath);
-            } catch (_) {
+            } catch (e) {
+              appLogger.d('Cache file rename failed, copying instead: $e');
               await oldFile.copy(savePath);
             }
           }
-        } catch (_) {}
+        } catch (e) {
+          appLogger.d('Legacy cache lookup failed: $e');
+        }
 
         // On retry >1, refresh streamUrl via re-resolve to avoid expired/throttled URL
         if (attempts > 1) {
@@ -406,8 +411,14 @@ class CacheDownloadService {
               if (await oldFile.exists() && await oldFile.length() < 100000) {
                 await oldFile.delete();
               }
-            } catch (_) {}
-          } catch (_) {}
+            } catch (_) {
+              // Cleanup only: the download path already failed and the
+              // partial file is kept for resume.
+            }
+          } catch (_) {
+            // Cleanup only: nothing else to do when the corrupt file cannot
+            // be removed.
+          }
         }
 
         if (attempts < maxAttempts) {
