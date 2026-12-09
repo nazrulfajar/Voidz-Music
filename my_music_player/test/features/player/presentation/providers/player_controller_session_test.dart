@@ -1,0 +1,284 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/providers/connectivity_provider.dart';
+import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
+import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
+import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
+import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+
+import 'fakes.dart';
+
+Track _remoteTrack(String id) {
+  return Track(
+    sourceId: id,
+    title: 'Remote $id',
+    durationMs: 1000,
+    source: TrackSource.youtube,
+  );
+}
+
+Track _localTrack(String id) {
+  return Track(
+    sourceId: id,
+    title: 'Local $id',
+    durationMs: 1000,
+    source: TrackSource.local,
+    localAudioPath: 'C:/music/$id.mp3',
+    isCached: true,
+  );
+}
+
+class PendingResolve {
+  PendingResolve(this.sourceId, this.completer);
+
+  final String sourceId;
+  final Completer<Map<String, dynamic>> completer;
+}
+
+/// Resolves only when the test completes the matching pending future, so
+/// completion order is controlled instead of hoped for.
+class ControllableApiService extends FakeApiService {
+  final List<PendingResolve> pending = [];
+
+  @override
+  Future<Map<String, dynamic>> resolve(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) {
+    final completer = Completer<Map<String, dynamic>>();
+    pending.add(PendingResolve(sourceId, completer));
+    return completer.future;
+  }
+
+  int pendingCount(String sourceId) {
+    return pending
+        .where((p) => p.sourceId == sourceId && !p.completer.isCompleted)
+        .length;
+  }
+
+  void complete(String sourceId, {String? streamUrl}) {
+    final p = pending.lastWhere(
+      (p) => p.sourceId == sourceId && !p.completer.isCompleted,
+    );
+    p.completer.complete({
+      'stream_url': streamUrl ?? 'https://stream.example/$sourceId',
+    });
+  }
+
+  void fail(String sourceId) {
+    final p = pending.lastWhere(
+      (p) => p.sourceId == sourceId && !p.completer.isCompleted,
+    );
+    p.completer.completeError(Exception('resolve failed'));
+  }
+}
+
+void main() {
+  late FakeAudioPlayerService audio;
+  late FakeTrackRepository trackRepo;
+  late FakeQueueRepository queueRepo;
+  late ControllableApiService api;
+  late FakePlaylistRepository playlistRepo;
+  late FakeCacheDownloadService cacheService;
+  late ProviderContainer container;
+  late PlayerController controller;
+
+  setUp(() {
+    audio = FakeAudioPlayerService();
+    trackRepo = FakeTrackRepository();
+    queueRepo = FakeQueueRepository();
+    api = ControllableApiService();
+    playlistRepo = FakePlaylistRepository();
+    cacheService = FakeCacheDownloadService();
+
+    container = ProviderContainer(
+      overrides: [
+        audioPlayerServiceProvider.overrideWithValue(audio),
+        apiServiceProvider.overrideWithValue(api),
+        trackRepositoryProvider.overrideWithValue(trackRepo),
+        cacheDownloadServiceProvider.overrideWithValue(cacheService),
+        queueRepositoryProvider.overrideWithValue(queueRepo),
+        playlistRepositoryProvider.overrideWithValue(playlistRepo),
+        connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
+        appSettingsProvider.overrideWith(
+          (ref) => const Stream<AppSettingsModel>.empty(),
+        ),
+      ],
+    );
+    controller = container.read(playerControllerProvider.notifier);
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await audio.disposeFake();
+  });
+
+  void seedPersistedQueue({
+    required List<Track> tracks,
+    required String currentId,
+    int positionMs = 0,
+  }) {
+    for (final track in tracks) {
+      trackRepo.tracks[track.sourceId] = track;
+    }
+    queueRepo.items = [
+      for (var position = 0; position < tracks.length; position++)
+        QueueItemModel()
+          ..queueStateId = 1
+          ..trackId = tracks[position].sourceId
+          ..originalIndex = position,
+    ];
+    queueRepo.state = QueueStateModel()
+      ..id = 1
+      ..currentTrackId = currentId
+      ..currentPositionMs = positionMs
+      ..shuffleEnabled = false
+      ..repeatMode = RepeatMode.off
+      ..updatedAt = DateTime(2026, 1, 1);
+  }
+
+  group('playTrack session gate', () {
+    test('late resolve of an earlier playTrack does not override the last one',
+        () async {
+      final first = _remoteTrack('first');
+      final second = _remoteTrack('second');
+
+      final firstPlay = controller.playTrack(first);
+      await pumpEventQueue();
+      final secondPlay = controller.playTrack(second);
+      await pumpEventQueue();
+
+      expect(api.pendingCount('first'), 1);
+      expect(api.pendingCount('second'), 1);
+
+      // The second selection resolves first, the first one finishes last.
+      api.complete('second');
+      await secondPlay;
+
+      api.complete('first');
+      await firstPlay;
+
+      expect(controller.state.currentTrack?.sourceId, 'second');
+      expect(controller.state.currentTrack?.streamUrl,
+          'https://stream.example/second');
+    });
+
+    test('failed resolve stops the previous audio and drops the failed track',
+        () async {
+      await controller.playTrack(_localTrack('old'));
+      await pumpEventQueue();
+      expect(controller.state.currentTrack?.sourceId, 'old');
+      expect(controller.state.isPlaying, isTrue);
+
+      final failedPlay = controller.playTrack(_remoteTrack('bad'));
+      await pumpEventQueue();
+      api.fail('bad');
+      await failedPlay;
+      await pumpEventQueue();
+
+      expect(audio.stopCalls, greaterThanOrEqualTo(1));
+      expect(controller.state.currentTrack?.sourceId, isNot('bad'));
+      expect(controller.state.isPlaying, isFalse);
+    });
+  });
+
+  group('restoreQueueState session gate', () {
+    test('a playTrack during restore wins; restore is silent afterwards',
+        () async {
+      seedPersistedQueue(
+        tracks: [_remoteTrack('a'), _remoteTrack('b')],
+        currentId: 'a',
+        positionMs: 5000,
+      );
+
+      final restore = controller.restoreQueueState();
+      await pumpEventQueue();
+      expect(api.pendingCount('a'), 1);
+
+      await controller.playTrack(_localTrack('user'));
+      await pumpEventQueue();
+      final startPlaylistBefore = audio.startPlaylistCalls;
+      expect(controller.state.currentTrack?.sourceId, 'user');
+
+      // Let the abandoned restore finish resolving its window.
+      while (api.pending.any((p) => !p.completer.isCompleted)) {
+        final next = api.pending.firstWhere((p) => !p.completer.isCompleted);
+        api.complete(next.sourceId);
+        await pumpEventQueue();
+      }
+      await restore;
+      await pumpEventQueue();
+
+      expect(controller.state.currentTrack?.sourceId, 'user');
+      expect(audio.startPlaylistCalls, startPlaylistBefore);
+      expect(audio.player.seekCalls, 0);
+    });
+  });
+
+  group('skipToQueueItem session gate', () {
+    test('late resolve of an earlier skip does not override the last skip',
+        () async {
+      seedPersistedQueue(
+        tracks: [_remoteTrack('a'), _remoteTrack('b'), _remoteTrack('c')],
+        currentId: 'a',
+      );
+      final restore = controller.restoreQueueState();
+      await pumpEventQueue();
+      while (api.pending.any((p) => !p.completer.isCompleted)) {
+        final next = api.pending.firstWhere((p) => !p.completer.isCompleted);
+        api.complete(next.sourceId);
+        await pumpEventQueue();
+      }
+      await restore;
+      await pumpEventQueue();
+
+      final firstSkip = controller.skipToQueueItem(1);
+      await pumpEventQueue();
+      final secondSkip = controller.skipToQueueItem(2);
+      await pumpEventQueue();
+
+      api.complete('c');
+      await secondSkip;
+      api.complete('b');
+      await firstSkip;
+      await pumpEventQueue();
+
+      expect(controller.state.currentTrack?.sourceId, 'c');
+    });
+  });
+
+  group('403 recovery session gate', () {
+    test('a slow 403 recovery is discarded after the player is dismissed',
+        () async {
+      final play = controller.playTrack(_remoteTrack('r'));
+      await pumpEventQueue();
+      api.complete('r');
+      await play;
+      await pumpEventQueue();
+      expect(controller.state.currentTrack?.sourceId, 'r');
+
+      audio.player.emitPlaybackError(Exception('403 response from stream'));
+      await pumpEventQueue();
+      expect(api.pendingCount('r'), 1);
+
+      await controller.dismissPlayer();
+      api.complete('r');
+      await pumpEventQueue();
+
+      expect(audio.player.setAudioSourceCalls, 0);
+      expect(audio.player.playCalls, 0);
+    });
+  });
+}

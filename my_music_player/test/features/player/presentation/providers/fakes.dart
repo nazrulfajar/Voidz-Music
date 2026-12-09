@@ -41,6 +41,8 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   int seekToPreviousCalls = 0;
   int seekCalls = 0;
   int pauseCalls = 0;
+  int setAudioSourceCalls = 0;
+  int playCalls = 0;
 
   @override
   Stream<bool> get playingStream => _playing.stream;
@@ -195,6 +197,30 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     seekCalls++;
     _positionValue = position ?? Duration.zero;
     _position.add(_positionValue);
+  }
+
+  @override
+  Future<Duration?> setAudioSource(
+    AudioSource source, {
+    bool preload = true,
+    int? initialIndex,
+    Duration? initialPosition,
+  }) async {
+    setAudioSourceCalls++;
+    return null;
+  }
+
+  @override
+  Future<void> play() async {
+    playCalls++;
+    _playingValue = true;
+    _playing.add(true);
+  }
+
+  /// Pushes an error through the playback event stream, like a real
+  /// ExoPlayer/AVPlayer failure would.
+  void emitPlaybackError(Object error) {
+    _playbackEvent.addError(error);
   }
 
   @override
