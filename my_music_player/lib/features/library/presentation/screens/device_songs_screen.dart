@@ -16,6 +16,7 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
+import '../widgets/device_songs_header.dart';
 import '../widgets/device_songs_helpers.dart';
 import '../widgets/device_songs_options_sheet.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -50,7 +51,6 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final textScaler = MediaQuery.textScalerOf(context);
     final deviceAsync = ref.watch(deviceSongsProvider);
     final scanState = ref.watch(deviceScanControllerProvider);
     final playerState = ref.watch(playerControllerProvider);
@@ -72,123 +72,28 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          toolbarHeight: textScaler.scale(56),
-          leading: hasDrill
-              ? Center(
-                  child: AppIconButton(
-                    icon: Icons.arrow_back,
-                    semanticLabel: l10n.commonBack,
-                    filled: false,
-                    onPressed: () => setState(() {
-                      if (_selectedAlbumKey != null) {
-                        _selectedAlbumKey = null;
-                      } else {
-                        _selectedArtist = null;
-                      }
-                    }),
-                  ),
-                )
-              : null,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAlbumDetail
-                    ? _selectedAlbumKey!.split('|||').first
-                    : (_selectedArtist ?? l10n.libraryDeviceSongs),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: t.textPrimary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              deviceAsync.when(
-                data: (tracks) {
-                  if (isAlbumDetail) {
-                    final list =
-                        groupTracksByAlbum(tracks, l10n)[_selectedAlbumKey] ??
-                            [];
-                    if (list.isEmpty) return const SizedBox.shrink();
-                    final totalMs =
-                        list.fold<int>(0, (s, t) => s + t.durationMs);
-                    return Text(
-                      '${l10n.commonSongCount(list.length)} • '
-                      '${formatTotalDuration(totalMs, l10n)} • '
-                      '${list.first.artist}',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: t.textSecondary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  }
-                  if (isArtistAlbums) {
-                    final albumCount = groupTracksByAlbum(tracks, l10n)
-                        .keys
-                        .where((k) => k.split('|||').last == _selectedArtist)
-                        .length;
-                    final songCount =
-                        tracks.where((t) => t.artist == _selectedArtist).length;
-                    return Text(
-                      '${l10n.commonAlbumCount(albumCount)} • '
-                      '${l10n.commonSongCount(songCount)}',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: t.textSecondary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  }
-                  int bytes = 0;
-                  for (final t in tracks) {
-                    bytes += t.fileSizeBytes ?? 0;
-                  }
-                  final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
-                  return Text(
-                    '${l10n.commonSongCount(tracks.length)} • $mb MB',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: t.textSecondary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  );
-                },
-                loading: () => Text(
-                  l10n.commonLoading,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: t.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                error: (_, __) => const SizedBox.shrink(),
-              ),
-            ],
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(
+            MediaQuery.textScalerOf(context).scale(56),
           ),
-          actions: [
-            if (scanState.isScanning)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: t.accent,
-                  ),
-                ),
-              )
-            else
-              AppIconButton(
-                icon: Icons.refresh,
-                semanticLabel: l10n.deviceSongsRescan,
-                filled: false,
-                onPressed: () =>
-                    ref.read(deviceScanControllerProvider.notifier).scan(),
-              ),
-          ],
+          child: DeviceSongsHeader(
+            deviceAsync: deviceAsync,
+            hasDrill: hasDrill,
+            isAlbumDetail: isAlbumDetail,
+            isArtistAlbums: isArtistAlbums,
+            selectedArtist: _selectedArtist,
+            selectedAlbumKey: _selectedAlbumKey,
+            isScanning: scanState.isScanning,
+            onBack: () => setState(() {
+              if (_selectedAlbumKey != null) {
+                _selectedAlbumKey = null;
+              } else {
+                _selectedArtist = null;
+              }
+            }),
+            onRescan: () =>
+                ref.read(deviceScanControllerProvider.notifier).scan(),
+          ),
         ),
         body: scanState.permissionDenied
             ? AppStatePanel(
