@@ -39,24 +39,23 @@ final class SearchError extends SearchState {
 final class SearchData extends SearchState {
   const SearchData(this.items, {this.isLoadingMore = false});
 
-  final List<dynamic> items;
+  /// Either [Track]s or the raw artist/album/playlist maps returned by the
+  /// API; the screen narrows each item with `is` checks.
+  final List<Object> items;
 
   /// True while the current result set is loading an extra page.
   final bool isLoadingMore;
 }
 
 final searchResultsProvider =
-    FutureProvider.autoDispose<List<dynamic>>((ref) async {
+    FutureProvider.autoDispose<List<Object>>((ref) async {
   final query = ref.watch(searchQueryProvider).trim();
   final filter = ref.watch(searchFilterProvider);
   final limit = ref.watch(searchLimitProvider);
 
   if (query.isEmpty) {
-    return const <dynamic>[];
+    return const <Object>[];
   }
-
-  // Save to history when a search is executed.
-  ref.read(searchHistoryControllerProvider).addHistory(query);
 
   final apiService = ref.read(apiServiceProvider);
   if (filter == 'songs') {
@@ -84,7 +83,7 @@ final searchStateProvider = Provider.autoDispose<SearchState>((ref) {
     return SearchError(query: query, error: results.error!);
   }
 
-  final items = results.valueOrNull ?? const <dynamic>[];
+  final items = results.valueOrNull ?? const <Object>[];
   if (items.isEmpty) {
     return SearchEmpty(query: query);
   }

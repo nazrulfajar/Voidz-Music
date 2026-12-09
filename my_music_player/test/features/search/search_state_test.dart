@@ -26,11 +26,11 @@ class _MockSearchHistoryController extends Mock
 
 class _ControlledSearchApi extends Fake implements ApiService {
   final List<String> queries = [];
-  final List<Completer<List<dynamic>>> pending = [];
+  final List<Completer<List<Object>>> pending = [];
 
-  Future<List<dynamic>> _hold(String query) {
+  Future<List<Object>> _hold(String query) {
     queries.add(query);
-    final completer = Completer<List<dynamic>>();
+    final completer = Completer<List<Object>>();
     pending.add(completer);
     return completer.future;
   }
@@ -46,16 +46,17 @@ class _ControlledSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<dynamic>> searchArtistsOrAlbums(
+  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
-  }) {
-    return _hold(query);
+  }) async {
+    final results = await _hold(query);
+    return results.whereType<Map<String, dynamic>>().toList();
   }
 
-  void completeLast(List<dynamic> results) {
+  void completeLast(List<Object> results) {
     pending.last.complete(results);
   }
 

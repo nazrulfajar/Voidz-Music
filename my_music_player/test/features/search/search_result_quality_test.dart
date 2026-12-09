@@ -76,7 +76,7 @@ Future<ProviderContainer> _pumpSearch(
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
-      searchResultsProvider.overrideWith((ref) async => results),
+      searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
       searchHistoryProvider.overrideWith(
         (ref) => Stream.value(const <SearchHistoryModel>[]),
       ),

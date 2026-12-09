@@ -73,6 +73,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {});
   }
 
+  /// Runs a search from a user action.
+  ///
+  /// The history entry is written here, not in the results provider: a
+  /// provider body also re-runs for paging and filter changes.
+  void _runSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    ref.read(searchQueryProvider.notifier).state = trimmed;
+    ref.read(searchHistoryControllerProvider).addHistory(trimmed);
+  }
+
   String _formatDuration(int ms) {
     if (ms <= 0) return '—';
     final d = Duration(milliseconds: ms);
@@ -560,7 +571,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (value) {
                   if (isOnline) {
-                    ref.read(searchQueryProvider.notifier).state = value;
+                    _runSearch(value);
                   }
                 },
               ),

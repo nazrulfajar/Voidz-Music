@@ -51,14 +51,15 @@ class ApiService {
     }
   }
 
-  Future<List<dynamic>> searchArtistsOrAlbums(
+  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
     try {
-      return await _music.search(query, filter: filter, limit: limit);
+      final results = await _music.search(query, filter: filter, limit: limit);
+      return results.whereType<Map<String, dynamic>>().toList();
     } catch (error) {
       throw _mapped(
         error,

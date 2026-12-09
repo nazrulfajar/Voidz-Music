@@ -388,7 +388,7 @@ void main() {
             ),
             searchQueryProvider.overrideWith((ref) => ''),
             searchFilterProvider.overrideWith((ref) => 'top'),
-            searchResultsProvider.overrideWith((ref) async => <dynamic>[]),
+            searchResultsProvider.overrideWith((ref) async => <Object>[]),
           ],
           child: const SearchScreen(),
         ),
