@@ -32,6 +32,12 @@ jobs:
           channel: stable
           cache: true
 
+      # `dart format` picks the language version from
+      # .dart_tool/package_config.json. Without it the formatter falls back to
+      # the latest language version and disagrees with local `dart format`.
+      - name: Install dependencies
+        run: flutter pub get
+
       # Formatting debt is tracked in docs/BACKLOG.md (TASK-007). This job is
       # intentionally blocking (no continue-on-error) so the debt cannot grow;
       # it stays red until the format ticket lands.
