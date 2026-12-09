@@ -79,10 +79,12 @@ void main() {
 
     final proxy = LocalProxyServer.instance;
     await proxy.start();
-    proxy.onResolveExpired = (expiredUrl) async {
+    proxy.onResolveExpired = (ownerId, expiredUrl) async {
       resolveCalls++;
       expect(expiredUrl, contains('/audio'));
-      return 'http://127.0.0.1:${upstream.port}/audio?v=2';
+      return ProxyResolvedSource(
+        'http://127.0.0.1:${upstream.port}/audio?v=2',
+      );
     };
 
     final proxyUrl = proxy.addUrl(
@@ -101,6 +103,50 @@ void main() {
     }
 
     expect(resolveCalls, 1);
+  });
+
+  test('re-resolve replaces the upstream headers for the owner id',
+      () async {
+    final seenSignatures = <String?>[];
+    upstream.listen((request) async {
+      seenSignatures.add(request.headers.value('x-signature'));
+      if (request.uri.queryParameters['v'] == '2') {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.add(List<int>.filled(16, 0));
+      } else {
+        request.response.statusCode = HttpStatus.forbidden;
+      }
+      await request.response.close();
+    });
+
+    final proxy = LocalProxyServer.instance;
+    await proxy.start();
+    String? seenOwner;
+    proxy.onResolveExpired = (ownerId, expiredUrl) async {
+      seenOwner = ownerId;
+      return ProxyResolvedSource(
+        'http://127.0.0.1:${upstream.port}/audio?v=2',
+        headers: const {'x-signature': 'fresh'},
+      );
+    };
+
+    final proxyUrl = proxy.addUrl(
+      'http://127.0.0.1:${upstream.port}/audio',
+      headers: const {'x-signature': 'stale'},
+      ownerId: 'track-1',
+    );
+
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(Uri.parse(proxyUrl));
+      final response = await request.close();
+      await response.drain<void>();
+    } finally {
+      client.close(force: true);
+    }
+
+    expect(seenOwner, 'track-1');
+    expect(seenSignatures, ['stale', 'fresh']);
   });
 
   test('token is 128 bits drawn only from the supplied RNG', () {

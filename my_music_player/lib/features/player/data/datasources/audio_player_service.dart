@@ -254,8 +254,8 @@ class AudioPlayerService {
     if (isLocal) {
       return AudioSource.file(url, tag: mediaItem);
     } else {
-      final proxiedUrl =
-          LocalProxyServer.instance.addUrl(url, headers: headers);
+      final proxiedUrl = LocalProxyServer.instance
+          .addUrl(url, headers: headers, ownerId: id);
       return AudioSource.uri(Uri.parse(proxiedUrl), tag: mediaItem);
     }
   }
@@ -301,8 +301,8 @@ class AudioPlayerService {
       );
     } else {
       // Use our LocalProxyServer to fetch the stream, bypassing ExoPlayer's HTTP limitations!
-      final proxiedUrl =
-          LocalProxyServer.instance.addUrl(url, headers: headers);
+      final proxiedUrl = LocalProxyServer.instance
+          .addUrl(url, headers: headers, ownerId: id);
 
       return AudioSource.uri(
         Uri.parse(proxiedUrl),

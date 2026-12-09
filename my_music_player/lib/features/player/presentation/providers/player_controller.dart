@@ -151,53 +151,39 @@ class PlayerController extends StateNotifier<PlayerState> {
       final s = _ref.read(appSettingsProvider).value;
       return s?.crossfadeSeconds.clamp(0, 12) ?? 0;
     });
-    // Wire proxy 403 re-resolve
-    LocalProxyServer.instance.onResolveExpired = (expiredUrl) async {
+    // Wire proxy 403 re-resolve. The proxy hands over the stable owner id
+    // (track source id), never a guessed URL match.
+    LocalProxyServer.instance.onResolveExpired = (ownerId, expiredUrl) async {
       try {
-        // Find track that owns this expired URL
-        Track? owner;
-        for (final t in _queue.tracks) {
-          if (t.streamUrl == expiredUrl) {
-            owner = t;
-            break;
-          }
-        }
-        owner ??= state.currentTrack;
+        final idx = _queue.indexOfSourceId(ownerId);
+        final owner = idx == -1 ? null : _queue.trackAt(idx);
         if (owner == null) return null;
         final settings = _ref.read(appSettingsProvider).value;
         final quality = settings?.preferredAudioQuality.name ?? 'medium';
         final data = await _apiService.resolve(owner.sourceId,
             source: owner.source.name, quality: quality);
         final newUrl = data['stream_url'] as String?;
-        if (newUrl != null) {
-          // Update track headers & track in queue
-          final rawHeaders = data['headers'];
-          if (rawHeaders != null) {
-            _trackHeaders[owner.sourceId] = rawHeaders.map<String, String>(
-                (k, v) => MapEntry(k.toString(), v.toString()));
-          }
-          // Update queue entry with fresh url
-          final idx = _queue.indexOfSourceId(owner.sourceId);
-          if (idx != -1) {
-            final current = _queue.trackAt(idx);
-            if (current != null) {
-              _queue.replaceAt(
-                idx,
-                current.copyWith(
-                  streamUrl: newUrl,
-                  streamUrlExpiresAt:
-                      DateTime.tryParse(data['expires_at'] ?? ''),
-                ),
-              );
-              _syncQueueState();
-            }
-          }
-          return newUrl;
+        if (newUrl == null || newUrl.isEmpty) return null;
+        final rawHeaders = data['headers'];
+        final Map<String, String>? headers = rawHeaders?.map<String, String>(
+            (k, v) => MapEntry(k.toString(), v.toString()));
+        if (headers != null) _trackHeaders[owner.sourceId] = headers;
+        final current = _queue.trackAt(idx);
+        if (current != null) {
+          _queue.replaceAt(
+            idx,
+            current.copyWith(
+              streamUrl: newUrl,
+              streamUrlExpiresAt: DateTime.tryParse(data['expires_at'] ?? ''),
+            ),
+          );
+          _syncQueueState();
         }
+        return ProxyResolvedSource(newUrl, headers: headers);
       } catch (e) {
         _log.d('Proxy re-resolve failed: $e');
+        return null;
       }
-      return null;
     };
     _ref.listen(appSettingsProvider, (previous, next) {
       if (previous?.value?.preferredAudioQuality !=
