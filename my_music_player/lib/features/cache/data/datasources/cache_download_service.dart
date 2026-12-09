@@ -321,8 +321,13 @@ class CacheDownloadService {
         if (!cancelToken.isCancelled) {
           try {
             final lyricsRepo = _ref.read(lyricsRepositoryProvider);
-            await lyricsRepo.getLyrics(
+            final lyrics = await lyricsRepo.getLyrics(
                 track.sourceId, track.title, track.artist);
+            lyrics.fold(
+              (failure) => appLogger.d(
+                  'Silent lyrics cache failed: ${failure.message}'),
+              (_) {},
+            );
           } catch (e) {
             appLogger.d('Silent lyrics cache failed: $e');
           }

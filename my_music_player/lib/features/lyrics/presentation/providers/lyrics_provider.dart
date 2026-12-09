@@ -10,7 +10,11 @@ final currentLyricsProvider = FutureProvider<Lyrics?>((ref) async {
   if (track == null) return null;
   
   final repo = ref.watch(lyricsRepositoryProvider);
-  return await repo.getLyrics(track.sourceId, track.title, track.artist);
+  final result =
+      await repo.getLyrics(track.sourceId, track.title, track.artist);
+  // Surface the typed failure through AsyncValue so the UI can show the
+  // matching ERR-NET-01/ERR-RES-01 state instead of a generic error.
+  return result.fold((failure) => throw failure, (lyrics) => lyrics);
 });
 
 final parsedLyricsProvider = Provider<ParsedLyrics?>((ref) {
