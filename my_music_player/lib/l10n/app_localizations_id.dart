@@ -1136,6 +1136,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get playerRepeatOne => 'Ulangi satu';
 
   @override
+  String playerArtistSemantics(String artist) {
+    return 'Buka artis $artist';
+  }
+
+  @override
+  String get playerSeekPosition => 'Posisi lagu';
+
+  @override
+  String get playerEmptyTitle => 'Tidak ada yang diputar';
+
+  @override
+  String get playerEmptyMessage => 'Pilih lagu untuk mulai memutar.';
+
+  @override
   String playerArtworkSemantics(String title) {
     return 'Sampul $title';
   }

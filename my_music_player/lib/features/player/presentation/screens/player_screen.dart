@@ -14,6 +14,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/glass_background.dart';
@@ -231,11 +232,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final t = AppColors.of(context);
 
     if (currentTrack == null) {
+      final l10n = AppLocalizations.of(context);
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: GlassBackground(
-          child: Center(
-            child: CircularProgressIndicator(color: t.textPrimary),
+          child: SafeArea(
+            child: AppStatePanel(
+              variant: AppStateVariant.empty,
+              icon: Icons.music_off_rounded,
+              title: l10n.playerEmptyTitle,
+              message: l10n.playerEmptyMessage,
+              actionLabel: l10n.playerClose,
+              actionIcon: Icons.keyboard_arrow_down_rounded,
+              onAction: () {
+                final navigator = Navigator.of(context);
+                if (navigator.canPop()) {
+                  navigator.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
           ),
         ),
       );
@@ -738,20 +755,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: () => _navigateToArtist(
-                    context,
-                    ref,
-                    track.artist,
-                  ),
-                  child: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 21 / 15,
-                      color: tokens.textSecondary,
+                Semantics(
+                  button: true,
+                  label: l10n.playerArtistSemantics(track.artist),
+                  onTap: () => _navigateToArtist(context, ref, track.artist),
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      onTap: () =>
+                          _navigateToArtist(context, ref, track.artist),
+                      child: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 21 / 15,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -778,6 +799,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerState playerState,
     AppColorTokens tokens,
   ) {
+    final l10n = AppLocalizations.of(context);
     return SliderTheme(
       data: SliderTheme.of(context).copyWith(
         activeTrackColor: tokens.accent,
@@ -789,22 +811,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ),
       child: SizedBox(
         height: _PlayerLayout.secondaryControlSize,
-        child: Slider(
-          padding: EdgeInsets.zero,
-          value: playerState.position.inMilliseconds.toDouble().clamp(
-                0.0,
-                playerState.duration.inMilliseconds > 0
-                    ? playerState.duration.inMilliseconds.toDouble()
-                    : 1.0,
-              ),
-          max: playerState.duration.inMilliseconds > 0
-              ? playerState.duration.inMilliseconds.toDouble()
-              : 1.0,
-          onChanged: (value) {
-            ref
-                .read(playerControllerProvider.notifier)
-                .seek(Duration(milliseconds: value.toInt()));
-          },
+        child: MergeSemantics(
+          child: Semantics(
+            label: l10n.playerSeekPosition,
+            child: Slider(
+              padding: EdgeInsets.zero,
+              value: playerState.position.inMilliseconds.toDouble().clamp(
+                    0.0,
+                    playerState.duration.inMilliseconds > 0
+                        ? playerState.duration.inMilliseconds.toDouble()
+                        : 1.0,
+                  ),
+              max: playerState.duration.inMilliseconds > 0
+                  ? playerState.duration.inMilliseconds.toDouble()
+                  : 1.0,
+              semanticFormatterCallback: (value) {
+                final current = _formatDuration(
+                  Duration(milliseconds: value.toInt()),
+                );
+                final total = _formatDuration(playerState.duration);
+                return '$current / $total';
+              },
+              onChanged: (value) {
+                ref
+                    .read(playerControllerProvider.notifier)
+                    .seek(Duration(milliseconds: value.toInt()));
+              },
+            ),
+          ),
         ),
       ),
     );

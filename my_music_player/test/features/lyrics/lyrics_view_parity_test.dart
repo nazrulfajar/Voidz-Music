@@ -140,4 +140,20 @@ void main() {
     expect(find.text('Lirik tidak ditemukan'), findsOneWidget);
     expect(find.text('Pemutaran berlanjut tanpa lirik.'), findsOneWidget);
   });
+
+  testWidgets('passed lyric lines stay readable and dimmer than active',
+      (tester) async {
+    await _pumpLyrics(tester, lyrics: _synced);
+
+    final passedStyle = DefaultTextStyle.of(
+      tester.element(find.text('Streetlights blur into the rain')),
+    ).style;
+    final activeStyle = DefaultTextStyle.of(
+      tester.element(find.text('The night keeps calling me home')),
+    ).style;
+
+    // Large-text AA needs >= 3:1; 0.45 alpha is the agreed floor token.
+    expect(passedStyle.color!.a, greaterThanOrEqualTo(0.45));
+    expect(activeStyle.color!.a, greaterThan(passedStyle.color!.a));
+  });
 }

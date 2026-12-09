@@ -699,6 +699,17 @@
   "playerPause": "Pause",
   "playerRepeat": "Repeat",
   "playerRepeatOne": "Repeat one",
+  "playerArtistSemantics": "Open artist {artist}",
+  "@playerArtistSemantics": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSeekPosition": "Song position",
+  "playerEmptyTitle": "Nothing playing",
+  "playerEmptyMessage": "Pick a song to start playback.",
   "playerArtworkSemantics": "Artwork for {title}",
   "@playerArtworkSemantics": {
     "placeholders": {

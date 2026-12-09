@@ -1137,6 +1137,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerRepeatOne => 'Repeat one';
 
   @override
+  String playerArtistSemantics(String artist) {
+    return 'Open artist $artist';
+  }
+
+  @override
+  String get playerSeekPosition => 'Song position';
+
+  @override
+  String get playerEmptyTitle => 'Nothing playing';
+
+  @override
+  String get playerEmptyMessage => 'Pick a song to start playback.';
+
+  @override
   String playerArtworkSemantics(String title) {
     return 'Artwork for $title';
   }

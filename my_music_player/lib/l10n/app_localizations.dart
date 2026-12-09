@@ -1856,6 +1856,30 @@ abstract class AppLocalizations {
   /// **'Repeat one'**
   String get playerRepeatOne;
 
+  /// No description provided for @playerArtistSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Open artist {artist}'**
+  String playerArtistSemantics(String artist);
+
+  /// No description provided for @playerSeekPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Song position'**
+  String get playerSeekPosition;
+
+  /// No description provided for @playerEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing playing'**
+  String get playerEmptyTitle;
+
+  /// No description provided for @playerEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a song to start playback.'**
+  String get playerEmptyMessage;
+
   /// No description provided for @playerArtworkSemantics.
   ///
   /// In en, this message translates to:
