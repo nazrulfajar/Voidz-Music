@@ -33,6 +33,10 @@ class YoutubeResolverService {
   static const _visitorDataUrl = youtubeVisitorDataUrl;
   static const _visitorDataTtl = Duration(hours: 1);
 
+  /// Upper bound for one client's manifest fetch; fallback clients still run
+  /// after a timeout.
+  static const Duration manifestTimeout = Duration(seconds: 15);
+
   /// Client fallback lama. Client `androidSdkless`/`ios` hanya dipakai jika
   /// VISIONOS gagal; URL dari client ini bisa dibatasi ~1 MiB oleh YouTube.
   static final _fallbackClients = <YoutubeApiClient>[
@@ -94,11 +98,13 @@ class YoutubeResolverService {
   ) async {
     final yt = YoutubeExplode();
     try {
-      final manifest = await yt.videos.streams.getManifest(
-        videoId,
-        ytClients: [client],
-        requireWatchPage: false,
-      );
+      final manifest = await yt.videos.streams
+          .getManifest(
+            videoId,
+            ytClients: [client],
+            requireWatchPage: false,
+          )
+          .timeout(manifestTimeout);
       final audioStreams = manifest.audioOnly.toList();
       if (audioStreams.isEmpty) {
         errors.add('${_clientLabel(client)}: tidak ada audio stream');

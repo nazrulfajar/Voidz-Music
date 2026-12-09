@@ -7,7 +7,9 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/atomic_file_download.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
+import 'volume_fade_controller.dart';
 
 final audioPlayerServiceProvider = Provider<AudioPlayerService>((ref) {
   final service = AudioPlayerService();
@@ -188,23 +190,47 @@ class AudioPlayerService {
     return null;
   }
 
-  /// Async cache thumb remote ke file lokal untuk next playback offline — fire & forget
+  static const int _minimumThumbnailBytes = 1000;
+  static final Set<String> _thumbnailWritesInFlight = {};
+
+  /// Async cache thumb remote ke file lokal untuk next playback offline.
+  ///
+  /// Writes to `.part` and only renames a validated download, closes its Dio
+  /// after use, and never lets two writers share the same path. Fire & forget.
   void _ensureThumbCached(String sourceId, String remoteUrl) {
-    // Jangan block UI; cek file exists async di background
     Future.microtask(() async {
+      Dio? dio;
       try {
         final cacheDir = await getCacheDir();
         final thumbName = buildThumbFileName(sourceId, remoteUrl);
         final thumbPath = '${cacheDir.path}/$thumbName';
-        final f = File(thumbPath);
-        if (await f.exists() && await f.length() > 1000) return;
-        // Download thumb — pakai Dio ringan
-        final dio = Dio(BaseOptions(
-            connectTimeout: const Duration(seconds: 10),
-            receiveTimeout: const Duration(seconds: 15)));
-        await dio.download(remoteUrl, thumbPath);
+        final existing = File(thumbPath);
+        if (await existing.exists() &&
+            await existing.length() > _minimumThumbnailBytes) {
+          return;
+        }
+        if (!_thumbnailWritesInFlight.add(thumbPath)) return;
+        try {
+          dio = Dio(BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 15)));
+          final client = dio;
+          await downloadFileAtomically(
+            url: remoteUrl,
+            targetPath: thumbPath,
+            download: (url, path) => client.download(url, path),
+            verify: (partial) async =>
+                await partial.exists() &&
+                await partial.length() > _minimumThumbnailBytes,
+          );
+        } finally {
+          _thumbnailWritesInFlight.remove(thumbPath);
+        }
       } catch (e) {
+        // Artwork caching is best effort.
         appLogger.d('Thumbnail cache failed for $sourceId: $e');
+      } finally {
+        dio?.close(force: true);
       }
     });
   }
@@ -237,8 +263,8 @@ class AudioPlayerService {
     if (isLocal) {
       return AudioSource.file(url, tag: mediaItem);
     } else {
-      final proxiedUrl =
-          LocalProxyServer.instance.addUrl(url, headers: headers);
+      final proxiedUrl = LocalProxyServer.instance
+          .addUrl(url, headers: headers, ownerId: id);
       return AudioSource.uri(Uri.parse(proxiedUrl), tag: mediaItem);
     }
   }
@@ -286,8 +312,8 @@ class AudioPlayerService {
       );
     } else {
       // Use our LocalProxyServer to fetch the stream, bypassing ExoPlayer's HTTP limitations!
-      final proxiedUrl =
-          LocalProxyServer.instance.addUrl(url, headers: headers);
+      final proxiedUrl = LocalProxyServer.instance
+          .addUrl(url, headers: headers, ownerId: id);
 
       return AudioSource.uri(
         Uri.parse(proxiedUrl),
@@ -298,7 +324,11 @@ class AudioPlayerService {
 
   Future<void> play() async => await _player.play();
 
-  Future<void> pause() async => await _player.pause();
+  Future<void> pause() async {
+    // A pause in the middle of a fade must not leave a half-faded volume.
+    await _fades.abortAndRestore();
+    await _player.pause();
+  }
 
   Future<void> stop() async => await _player.stop();
 
@@ -313,22 +343,18 @@ class AudioPlayerService {
   Future<void> setVolume(double volume) async =>
       await _player.setVolume(volume);
 
-  int _fadeId = 0; // cancelable token for overlapping fades (manual vs auto)
+  // Cancelable fade owner shared by manual and auto crossfades.
+  late final VolumeFadeController _fades = VolumeFadeController(
+    setVolume: (volume) => _player.setVolume(volume),
+    isPlaying: () => _player.playing,
+  );
 
   Future<void> _fadeVolume(
       {required double from,
       required double to,
       required int steps,
-      required int stepMs}) async {
-    final id = ++_fadeId;
-    for (int i = 0; i <= steps; i++) {
-      if (id != _fadeId) return; // cancelled by newer fade
-      final t = i / steps;
-      final curved = from + (to - from) * (t * t); // exponential
-      await _player.setVolume(curved.clamp(0.0, 1.0));
-      await Future.delayed(Duration(milliseconds: stepMs));
-      if (!_player.playing && id == _fadeId) break;
-    }
+      required int stepMs}) {
+    return _fades.fade(from: from, to: to, steps: steps, stepMs: stepMs);
   }
 
   /// Premium crossfade: cancelable, no silence gap, single volume timeline
@@ -348,10 +374,9 @@ class AudioPlayerService {
     } else {
       await _player.seek(Duration.zero);
     }
-    await Future.delayed(const Duration(milliseconds: 60));
+    await _fades.wait(const Duration(milliseconds: 60));
     // Fade in
     await _fadeVolume(from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
-    await _player.setVolume(1.0);
   }
 
   Future<void> crossfadeToPrevious(int seconds) async {
@@ -370,18 +395,20 @@ class AudioPlayerService {
       await _player.seekToPrevious();
     }
     await _fadeVolume(from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
-    await _player.setVolume(1.0);
   }
 
-  /// Auto crossfade when position nears end — cancelable via _fadeId
+  /// Auto crossfade when position nears end; a manual crossfade cancels it
+  /// through the shared fade controller.
   StreamSubscription<Duration>? _autoCrossfadeSub;
   StreamSubscription<Duration?>? _durationSub;
+  bool _autoFadeActive = false;
   void enableAutoCrossfade(int Function() crossfadeSecondsProvider) {
     _autoCrossfadeSub?.cancel();
     _durationSub?.cancel();
     Duration? lastDuration;
     _durationSub = _player.durationStream.listen((d) => lastDuration = d);
     _autoCrossfadeSub = _player.positionStream.listen((pos) async {
+      if (_autoFadeActive) return;
       final dur = lastDuration ?? _player.duration;
       if (dur == null) return;
       final seconds = crossfadeSecondsProvider();
@@ -392,29 +419,21 @@ class AudioPlayerService {
           remaining.inMilliseconds > (seconds * 1000 - 600) &&
           _player.playing &&
           _player.hasNext) {
-        // Use shared fade token so manual crossfade cancels auto
-        final id = ++_fadeId;
-        const steps = 12;
-        final stepMs =
-            (remaining.inMilliseconds / steps).round().clamp(40, 500);
-        for (int i = steps; i >= 2; i--) {
-          if (id != _fadeId) return;
-          final vol = (i / steps) * (i / steps);
-          await _player.setVolume(vol);
-          await Future.delayed(Duration(milliseconds: stepMs));
-          if (!_player.playing) break;
+        _autoFadeActive = true;
+        try {
+          const steps = 12;
+          final stepMs =
+              (remaining.inMilliseconds / steps).round().clamp(40, 500);
+          await _fades.fade(
+              from: _player.volume, to: 0.0, steps: steps, stepMs: stepMs);
+          if (_fades.isDisposed || !_player.playing) return;
+          await _fades.wait(Duration(milliseconds: (seconds * 500).round()));
+          if (_fades.isDisposed || !_player.playing) return;
+          await _fades.fade(
+              from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
+        } finally {
+          _autoFadeActive = false;
         }
-        Future.delayed(Duration(milliseconds: (seconds * 500).round()),
-            () async {
-          if (id != _fadeId || !_player.playing) return;
-          for (int i = 2; i <= steps; i++) {
-            if (id != _fadeId) return;
-            final vol = (i / steps) * (i / steps);
-            await _player.setVolume(vol);
-            await Future.delayed(Duration(milliseconds: stepMs));
-          }
-          if (id == _fadeId) await _player.setVolume(1.0);
-        });
       }
     });
   }
@@ -424,6 +443,7 @@ class AudioPlayerService {
     _becomingNoisySub?.cancel();
     _autoCrossfadeSub?.cancel();
     _durationSub?.cancel();
+    _fades.dispose();
     _session?.setActive(false);
     _player.dispose();
   }

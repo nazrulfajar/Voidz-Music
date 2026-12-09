@@ -117,9 +117,16 @@ Future<void> main() async {
       ],
       directory: dir.path,
     ).timeout(const Duration(seconds: 10));
-    // Premium: migrate cache dir in background (non-blocking)
-    migrateCacheIfNeeded(isar)
-        .catchError((e) => appLogger.d('migrateCache error: $e'));
+    // Premium: migrate cache dir and sweep orphan files in background
+    // (non-blocking).
+    () async {
+      try {
+        await migrateCacheIfNeeded(isar);
+        await sweepOrphanCacheFiles(isar);
+      } catch (e) {
+        appLogger.d('migrateCache error: $e');
+      }
+    }();
     // Sanitize crossfadeSeconds sentinel from old DB (Isar returns -9223372036854775808 for uninitialized int)
     try {
       final s = await isar.appSettingsModels.get(1);

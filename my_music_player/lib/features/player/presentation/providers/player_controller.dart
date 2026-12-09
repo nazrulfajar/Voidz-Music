@@ -160,53 +160,39 @@ class PlayerController extends StateNotifier<PlayerState> {
       final s = _ref.read(appSettingsProvider).value;
       return s?.crossfadeSeconds.clamp(0, 12) ?? 0;
     });
-    // Wire proxy 403 re-resolve
-    LocalProxyServer.instance.onResolveExpired = (expiredUrl) async {
+    // Wire proxy 403 re-resolve. The proxy hands over the stable owner id
+    // (track source id), never a guessed URL match.
+    LocalProxyServer.instance.onResolveExpired = (ownerId, expiredUrl) async {
       try {
-        // Find track that owns this expired URL
-        Track? owner;
-        for (final t in _queue.tracks) {
-          if (t.streamUrl == expiredUrl) {
-            owner = t;
-            break;
-          }
-        }
-        owner ??= state.currentTrack;
+        final idx = _queue.indexOfSourceId(ownerId);
+        final owner = idx == -1 ? null : _queue.trackAt(idx);
         if (owner == null) return null;
         final settings = _ref.read(appSettingsProvider).value;
         final quality = settings?.preferredAudioQuality.name ?? 'medium';
         final data = await _apiService.resolve(owner.sourceId,
             source: owner.source.name, quality: quality);
         final newUrl = data['stream_url'] as String?;
-        if (newUrl != null) {
-          // Update track headers & track in queue
-          final rawHeaders = data['headers'];
-          if (rawHeaders != null) {
-            _trackHeaders[owner.sourceId] = rawHeaders.map<String, String>(
-                (k, v) => MapEntry(k.toString(), v.toString()));
-          }
-          // Update queue entry with fresh url
-          final idx = _queue.indexOfSourceId(owner.sourceId);
-          if (idx != -1) {
-            final current = _queue.trackAt(idx);
-            if (current != null) {
-              _queue.replaceAt(
-                idx,
-                current.copyWith(
-                  streamUrl: newUrl,
-                  streamUrlExpiresAt:
-                      DateTime.tryParse(data['expires_at'] ?? ''),
-                ),
-              );
-              _syncQueueState();
-            }
-          }
-          return newUrl;
+        if (newUrl == null || newUrl.isEmpty) return null;
+        final rawHeaders = data['headers'];
+        final Map<String, String>? headers = rawHeaders?.map<String, String>(
+            (k, v) => MapEntry(k.toString(), v.toString()));
+        if (headers != null) _trackHeaders[owner.sourceId] = headers;
+        final current = _queue.trackAt(idx);
+        if (current != null) {
+          _queue.replaceAt(
+            idx,
+            current.copyWith(
+              streamUrl: newUrl,
+              streamUrlExpiresAt: DateTime.tryParse(data['expires_at'] ?? ''),
+            ),
+          );
+          _syncQueueState();
         }
+        return ProxyResolvedSource(newUrl, headers: headers);
       } catch (e) {
         _log.d('Proxy re-resolve failed: $e');
+        return null;
       }
-      return null;
     };
     _ref.listen(appSettingsProvider, (previous, next) {
       if (previous?.value?.preferredAudioQuality !=
@@ -565,8 +551,13 @@ class PlayerController extends StateNotifier<PlayerState> {
     final policy = _ref.read(cachePolicyProvider);
     // Single guard via CachePolicy — cache_download_service tidak lagi cek wifi
     if (settings != null) {
-      final conn = await Connectivity().checkConnectivity();
-      final results = conn.toList();
+      List<ConnectivityResult> results;
+      try {
+        results = (await Connectivity().checkConnectivity()).toList();
+      } catch (_) {
+        // A failing connectivity plugin must not break background caching.
+        results = const [];
+      }
       // policy expects List<ConnectivityResult> or single
       final allow = policy.shouldAllowDownloadFromResults(
         autoCacheEnabled: settings.autoCacheEnabled,
@@ -619,21 +610,29 @@ class PlayerController extends StateNotifier<PlayerState> {
     final existingMap = {for (final t in existingTracks) t.sourceId: t};
 
     final targets = <Track>[];
+    final pref = settings?.preferredAudioQuality.name ?? 'medium';
     for (final t in deduped) {
       final db = existingMap[t.sourceId];
       if (db != null && db.isCached) {
-        // Policy: jika cachedQuality lebih tinggi dari pref, jangan overwrite
-        final pref = settings?.preferredAudioQuality.name ?? 'medium';
+        // Policy: never overwrite a cached copy that is already better.
         if (policy.shouldSkipDueToHigherQuality(
             cachedQuality: db.cachedQuality, prefQuality: pref)) {
           continue;
         }
-        // Even if same quality but already cached, skip (avoid re-download)
-        if (db.cachedQuality == pref || db.isCached) {
-          // Only skip if DB indicates already cached with same/higher quality — but memory says not cached (stale)
-          // We treat as already cached -> skip download
-          continue;
-        }
+        // Upgrade only when the in-memory track already carries a stream at
+        // the preferred quality; otherwise the old URL would be stored under
+        // the new quality label.
+        final canUpgrade = policy.shouldUpgradeCache(
+              cachedQuality: db.cachedQuality,
+              prefQuality: pref,
+            ) &&
+            t.cachedQuality == pref &&
+            t.streamUrl != null;
+        if (!canUpgrade) continue;
+        // Keep the DB entry (and the old file) until the replacement is
+        // verified; the download service updates it afterwards.
+        targets.add(t.copyWith(isCached: false));
+        continue;
       }
       targets.add(t);
     }
@@ -885,21 +884,18 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
 
     bool shouldStreamOnly = false;
+    bool upgradePending = false;
 
-    // If the track is marked as cached, verify the file actually exists (async, non-blocking).
+    // If the track is marked as cached, verify the file actually exists.
     if (track.isCached && track.localAudioPath != null) {
       final fileExists = await File(track.localAudioPath!).exists();
       if (fileExists) {
         final prefIdx = qualityIndex(prefQualityStr);
         final cacheIdx = qualityIndex(track.cachedQuality);
         if (prefIdx > cacheIdx) {
-          try {
-            await File(track.localAudioPath!).delete();
-          } catch (e) {
-            _log.d("Failed to delete old cache: $e");
-          }
-          // Clear memory cache flag to force streaming/re-downloading
-          track = track.copyWith(isCached: false, localAudioPath: null);
+          // Keep the old file and its database metadata until a verified
+          // replacement exists: the cached copy must stay playable offline.
+          upgradePending = true;
         } else if (prefIdx < cacheIdx) {
           shouldStreamOnly = true;
           // Don't overwrite the high-quality DB entry! Just clear memory so it streams low quality
@@ -916,6 +912,10 @@ class PlayerController extends StateNotifier<PlayerState> {
 
     final isOnline = _ref.read(connectivityProvider).value ?? true;
     if (!isOnline) {
+      if (upgradePending) {
+        // Offline: the existing download is still the best copy available.
+        return track;
+      }
       _log.d("Offline and track not cached");
       return null;
     }

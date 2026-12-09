@@ -14,6 +14,30 @@ final trackRepositoryProvider = Provider<TrackRepository>((ref) {
       'trackRepositoryProvider must be overridden with Isar instance');
 });
 
+/// Merges local cache metadata from [existing] into [incoming].
+///
+/// A network track (a resolve or a search result) knows nothing about a local
+/// download, so saving it must not erase the cached copy. Callers that
+/// explicitly want to clear the cache use [TrackRepository.updateTrack]
+/// instead.
+Track mergeTrackForSave(Track incoming, Track? existing) {
+  if (existing == null || !existing.isCached || incoming.isCached) {
+    return incoming;
+  }
+  if (incoming.localAudioPath != null) return incoming;
+  return incoming.copyWith(
+    isCached: existing.isCached,
+    localAudioPath: existing.localAudioPath,
+    localThumbnailPath:
+        incoming.localThumbnailPath ?? existing.localThumbnailPath,
+    cachedQuality: existing.cachedQuality,
+    fileSizeBytes: existing.fileSizeBytes,
+    cacheEtag: existing.cacheEtag,
+    cachedAt: existing.cachedAt,
+    isPinned: incoming.isPinned || existing.isPinned,
+  );
+}
+
 class TrackRepositoryImpl implements TrackRepository {
   final Isar _isar;
 
@@ -22,14 +46,17 @@ class TrackRepositoryImpl implements TrackRepository {
   @override
   Future<Either<Failure, void>> saveTrack(Track track) async {
     try {
-      final trackModel = track.toModel();
-
       await _isar.writeTxn(() async {
-        // Find existing to preserve ID if replacing
+        // Find existing to preserve ID and local fields if replacing
         final existing = await _isar.trackModels
             .where()
             .sourceIdSourceEqualTo(track.sourceId, track.source)
             .findFirst();
+
+        final merged = existing == null
+            ? track
+            : mergeTrackForSave(track, Track.fromModel(existing));
+        final trackModel = merged.toModel();
 
         if (existing != null) {
           trackModel.id = existing.id;
@@ -37,7 +64,6 @@ class TrackRepositoryImpl implements TrackRepository {
           trackModel.playCount = existing.playCount;
           trackModel.lastPlayedAt = existing.lastPlayedAt;
           trackModel.isLiked = existing.isLiked;
-          // Do NOT preserve isCached — caller may explicitly clear it when file is missing or quality changed
         }
 
         await _isar.trackModels.put(trackModel);

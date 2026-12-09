@@ -1,41 +1,78 @@
+import 'dart:async';
 import 'dart:io';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../../../core/network/api_service.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../../../core/utils/cache_dir_helper.dart';
 import '../../../../core/utils/artwork_url.dart';
-import '../../../../features/player/domain/entities/track.dart';
-import '../../../../features/player/data/repositories/track_repository_impl.dart';
-import '../../../../features/player/presentation/providers/player_controller.dart';
+import '../../../../core/utils/cache_dir_helper.dart';
 import '../../../../features/library/presentation/providers/downloaded_provider.dart';
 import '../../../../features/lyrics/domain/repositories/lyrics_repository.dart';
+import '../../../../features/player/data/repositories/track_repository_impl.dart';
+import '../../../../features/player/domain/entities/track.dart';
+import '../../../../features/player/presentation/providers/player_controller.dart';
 import '../../domain/usecases/cache_manager.dart';
-import '../../../../core/network/api_service.dart';
-import '../../../settings/presentation/providers/settings_provider.dart';
 import 'thumbnail_artwork_store.dart';
 
 final cacheDownloadServiceProvider = Provider<CacheDownloadService>((ref) {
-  return CacheDownloadService(ref);
+  final service = CacheDownloadService(ref);
+  ref.onDispose(service.dispose);
+  return service;
 });
 
-class CacheDownloadService {
-  final Dio _dio;
-  final Ref _ref;
-  final Map<String, CancelToken> _activeDownloads = {};
-  List<Track> _targetTracks = [];
-  bool _isDownloadingQueue = false;
-  late final CacheManager _cacheManager;
+/// Fresh stream location returned by a retry re-resolve.
+class _RefreshedStream {
+  const _RefreshedStream(this.url, this.headers, this.track);
 
-  CacheDownloadService(this._ref)
-      : _dio = Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(minutes: 5),
-          validateStatus: (s) => s != null && s < 400,
-        )) {
+  final String url;
+  final Map<String, String>? headers;
+  final Track track;
+}
+
+/// Marker for an aborted transfer attempt (protocol or integrity problem).
+class _CacheTransferException implements Exception {
+  const _CacheTransferException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'CacheTransferException: $message';
+}
+
+class CacheDownloadService {
+  CacheDownloadService(
+    this._ref, {
+    Dio? dio,
+    Future<Directory> Function()? cacheDirectory,
+    Map<String, String>? Function(String sourceId)? headersFor,
+    Duration Function(int attempt)? retryBackoff,
+  })  : _dio = dio ??
+            Dio(BaseOptions(
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(minutes: 5),
+              validateStatus: (s) => s != null && s < 400,
+            )),
+        _cacheDirectory = cacheDirectory ?? getCacheDir,
+        _headersForOverride = headersFor,
+        _retryBackoffOverride = retryBackoff {
     _cacheManager = _ref.read(cacheManagerProvider);
   }
+
+  final Dio _dio;
+  final Ref _ref;
+  final Future<Directory> Function() _cacheDirectory;
+  final Map<String, String>? Function(String sourceId)? _headersForOverride;
+  final Duration Function(int attempt)? _retryBackoffOverride;
+  final Map<String, CancelToken> _activeDownloads = {};
+  final Map<String, Future<bool>> _runningTasks = {};
+  List<Track> _targetTracks = [];
+  bool _pumpRunning = false;
+  bool _pumpRequested = false;
+  late final CacheManager _cacheManager;
 
   bool isDownloading(String trackId) => _activeDownloads.containsKey(trackId);
 
@@ -44,25 +81,23 @@ class CacheDownloadService {
     final seen = <String>{};
     final deduped = targets.where((t) => seen.add(t.sourceId)).toList();
 
-    // Merge with existing targets to keep in-progress downloads (especially previous track)
-    // Don't aggressively cancel active downloads — let them finish for better cache hit rate
-    // Only cancel if track is truly no longer needed (not in new list AND not actively downloading)
+    // Merge with existing targets to keep in-progress downloads (especially
+    // the previous track). Only cancel tracks that are truly no longer
+    // needed, keeping the most recent in-progress download.
     final newIds = deduped.map((t) => t.sourceId).toSet();
     final toCancel =
         _activeDownloads.keys.where((id) => !newIds.contains(id)).toList();
-    // Only cancel if more than 2 active downloads would be orphaned — keep at least 1 in-progress
-    // For premium behavior: keep current download even after skip, let it finish
     if (toCancel.length > 1) {
-      // Keep the most recent (first) active download, cancel the rest
       for (final id in toCancel.skip(1)) {
-        _activeDownloads[id]?.cancel("No longer in target tracks");
-        _activeDownloads.remove(id);
+        final token = _activeDownloads[id];
+        if (token != null && !token.isCancelled) {
+          token.cancel('No longer in target tracks');
+        }
       }
     }
 
     _targetTracks = deduped;
-
-    _processQueue();
+    _requestPump();
   }
 
   Future<int> _maxConcurrentAsync() async {
@@ -78,356 +113,495 @@ class CacheDownloadService {
     return 2;
   }
 
-  Future<void> _processQueue() async {
-    if (_isDownloadingQueue) return;
-    _isDownloadingQueue = true;
+  void _requestPump() {
+    _pumpRequested = true;
+    unawaited(_pump());
+  }
 
-    final maxConcurrent = await _maxConcurrentAsync();
-
-    while (_activeDownloads.length < maxConcurrent) {
-      Track? nextToDownload;
-      for (final track in _targetTracks) {
-        if (!track.isCached &&
-            track.streamUrl != null &&
-            !_activeDownloads.containsKey(track.sourceId)) {
-          // Per-track wifiOnly check (premium: re-check before each download)
-          final settings = _ref.read(appSettingsProvider).value;
-          if (settings?.wifiOnlyDownload == true) {
-            final conn = await Connectivity().checkConnectivity();
-            if (!conn.contains(ConnectivityResult.wifi) &&
-                !conn.contains(ConnectivityResult.ethernet)) {
-              appLogger.d('WiFi only enabled — skipping download for ${track.title}');
-              continue;
+  /// Launches queued downloads. Selection and slot reservation happen in one
+  /// synchronous step, so two pumps can never pick the same track and the
+  /// concurrency limit is never exceeded.
+  Future<void> _pump() async {
+    if (_pumpRunning) return;
+    _pumpRunning = true;
+    try {
+      while (_pumpRequested) {
+        _pumpRequested = false;
+        final maxConcurrent = await _maxConcurrentAsync();
+        while (_activeDownloads.length < maxConcurrent) {
+          final track = _reserveNextTrack();
+          if (track == null) break;
+          final cancelToken = _activeDownloads[track.sourceId]!;
+          final task = _downloadTrackTask(track, cancelToken);
+          _runningTasks[track.sourceId] = task;
+          task.then((success) {
+            _activeDownloads.remove(track.sourceId);
+            _runningTasks.remove(track.sourceId);
+            if (!success) {
+              // Keep retries bounded: the track is retried on the next
+              // trigger (new targets), not in an endless loop.
+              _targetTracks = _targetTracks
+                  .where((t) => t.sourceId != track.sourceId)
+                  .toList();
             }
-          }
-          nextToDownload = track;
-          break;
+            _requestPump();
+          }).catchError((Object error) {
+            _activeDownloads.remove(track.sourceId);
+            _runningTasks.remove(track.sourceId);
+            if (error is DioException && CancelToken.isCancel(error)) {
+              appLogger.d('Download cancelled for: ${track.title}');
+            } else {
+              appLogger.d('Download failed for ${track.title}: $error');
+            }
+            _requestPump();
+          });
         }
       }
-
-      if (nextToDownload == null) break;
-
-      final trackForDownload = nextToDownload;
-      final cancelToken = CancelToken();
-      _activeDownloads[trackForDownload.sourceId] = cancelToken;
-
-      // Fire and forget for parallel — don't await, let multiple run
-      _downloadTrackTask(trackForDownload, cancelToken).then((_) {
-        _activeDownloads.remove(trackForDownload.sourceId);
-        // Trigger next in queue after one finishes
-        _isDownloadingQueue = false;
-        _processQueue();
-      }).catchError((e) {
-        if (e is DioException && CancelToken.isCancel(e)) {
-          appLogger.d("Download cancelled for: ${trackForDownload.title}");
-        } else {
-          appLogger.d("Download failed for ${trackForDownload.title}: $e");
-        }
-        _activeDownloads.remove(trackForDownload.sourceId);
-        _isDownloadingQueue = false;
-        _processQueue();
-      });
-
-      // If we still have capacity, loop to launch next immediately (parallel)
-      if (_activeDownloads.length >= maxConcurrent) break;
-      // Small delay to avoid tight loop
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
-
-    _isDownloadingQueue = false;
-    // If still pending targets and capacity, re-trigger
-    if (_targetTracks.any((t) =>
-            !t.isCached &&
-            t.streamUrl != null &&
-            !_activeDownloads.containsKey(t.sourceId)) &&
-        _activeDownloads.length < maxConcurrent) {
-      // Will be picked up by next setTargetTracks or completion callback
+    } finally {
+      _pumpRunning = false;
+      if (_pumpRequested) _requestPump();
     }
   }
 
-  Future<void> _downloadTrackTask(Track track, CancelToken cancelToken) async {
-    bool success = false;
+  Track? _reserveNextTrack() {
+    for (final track in _targetTracks) {
+      if (track.isCached || track.streamUrl == null) continue;
+      if (_activeDownloads.containsKey(track.sourceId)) continue;
+      _activeDownloads[track.sourceId] = CancelToken();
+      return track;
+    }
+    return null;
+  }
+
+  Map<String, String>? _headersFor(String sourceId) {
+    final override = _headersForOverride;
+    if (override != null) return override(sourceId);
+    return _ref.read(playerControllerProvider.notifier).getHeaders(sourceId);
+  }
+
+  Duration _retryBackoff(int attempt) {
+    return _retryBackoffOverride?.call(attempt) ??
+        Duration(seconds: 2 * attempt + (attempt > 2 ? 5 : 0));
+  }
+
+  String _userAgentFor(String url) {
+    if (url.contains('googlevideo.com')) {
+      return 'com.google.android.youtube/18.43.34 (Linux; U; Android 13; '
+          'en_US; Pixel 7 Pro Build/TQ3A.230901.001)';
+    }
+    return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  }
+
+  /// Re-resolves [track] and returns a fresh URL plus fresh headers.
+  Future<_RefreshedStream?> _refreshStream(Track track, String? quality) async {
+    try {
+      final api = _ref.read(apiServiceProvider);
+      final fresh = await api.resolve(
+        track.sourceId,
+        source: track.source.name,
+        quality: quality ?? 'medium',
+      );
+      final newUrl = fresh['stream_url'] as String?;
+      if (newUrl == null || newUrl.isEmpty) return null;
+      final rawHeaders = fresh['headers'];
+      final headers = rawHeaders == null
+          ? null
+          : (rawHeaders as Map).map<String, String>(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            );
+      return _RefreshedStream(
+        newUrl,
+        headers,
+        track.copyWith(
+          streamUrl: newUrl,
+          streamUrlExpiresAt: DateTime.tryParse(fresh['expires_at'] ?? ''),
+          audioFormat: fresh['format'] ?? track.audioFormat,
+          bitrateKbps: fresh['bitrate_kbps'] ?? track.bitrateKbps,
+          fileSizeBytes: fresh['file_size_bytes'] ?? track.fileSizeBytes,
+        ),
+      );
+    } catch (e) {
+      appLogger.d('Re-resolve on retry failed: $e');
+      return null;
+    }
+  }
+
+  /// Moves a legacy `music_cache` file into the resumable `.part` slot.
+  Future<void> _migrateLegacyFile(
+    Track track,
+    String extension,
+    File partial,
+  ) async {
+    try {
+      if (await partial.exists()) return;
+      final docDir = await getApplicationDocumentsDirectory();
+      final oldFile =
+          File('${docDir.path}/music_cache/${track.sourceId}.$extension');
+      if (!await oldFile.exists()) return;
+      try {
+        await oldFile.rename(partial.path);
+      } catch (e) {
+        appLogger.d('Cache file rename failed, copying instead: $e');
+        await oldFile.copy(partial.path);
+        await oldFile.delete();
+      }
+    } catch (e) {
+      // Legacy migration is best effort; the download restarts cleanly.
+      appLogger.d('Legacy cache migration failed: $e');
+    }
+  }
+
+  Future<bool> _downloadTrackTask(Track track, CancelToken cancelToken) async {
     int attempts = 0;
     const maxAttempts = 5;
-    String currentUrl = track.streamUrl!;
     Track currentTrack = track;
+    String currentUrl = track.streamUrl!;
+    Map<String, String>? freshHeaders;
+    final cacheDir = await _cacheDirectory();
+    final quality = currentTrack.cachedQuality;
+    final fileExtension =
+        (currentTrack.audioFormat ?? 'opus').toLowerCase();
 
-    while (!success && attempts < maxAttempts && !cancelToken.isCancelled) {
+    while (attempts < maxAttempts && !cancelToken.isCancelled) {
       attempts++;
+      File? partial;
+      File? target;
       try {
-        final cacheDir = await getCacheDir();
-        final fileExtension = currentTrack.audioFormat ?? 'opus';
-        final fileName = buildCacheFileName(
-            currentTrack.sourceId, currentTrack.audioFormat, fileExtension);
-        final savePath = '${cacheDir.path}/$fileName';
-        // Also check old location for resume/migration
-        String? oldSavePath;
-        try {
-          final docDir = await getApplicationDocumentsDirectory();
-          oldSavePath =
-              '${docDir.path}/music_cache/${currentTrack.sourceId}.$fileExtension';
-          final oldFile = File(oldSavePath);
-          final newFile = File(savePath);
-          if (await oldFile.exists() && !await newFile.exists()) {
-            // Migrate on the fly
-            try {
-              await oldFile.rename(savePath);
-            } catch (e) {
-              appLogger.d('Cache file rename failed, copying instead: $e');
-              await oldFile.copy(savePath);
-            }
-          }
-        } catch (e) {
-          appLogger.d('Legacy cache lookup failed: $e');
-        }
-
-        // On retry >1, refresh streamUrl via re-resolve to avoid expired/throttled URL
         if (attempts > 1) {
-          try {
-            final api = _ref.read(apiServiceProvider);
-            final fresh = await api.resolve(currentTrack.sourceId,
-                source: currentTrack.source.name,
-                quality: currentTrack.cachedQuality ?? 'medium');
-            final newUrl = fresh['stream_url'] as String?;
-            if (newUrl != null && newUrl.isNotEmpty) {
-              currentUrl = newUrl;
-              currentTrack = currentTrack.copyWith(
-                streamUrl: newUrl,
-                streamUrlExpiresAt:
-                    DateTime.tryParse(fresh['expires_at'] ?? ''),
-              );
-            }
-          } catch (e) {
-            appLogger.d('Re-resolve on retry $attempts failed: $e');
+          final refreshed = await _refreshStream(currentTrack, quality);
+          if (refreshed != null) {
+            currentUrl = refreshed.url;
+            freshHeaders = refreshed.headers;
+            currentTrack = refreshed.track;
           }
         }
 
-        // Make a copy of headers so we don't modify the original
-        final originalHeaders = _ref
-                .read(playerControllerProvider.notifier)
-                .getHeaders(currentTrack.sourceId) ??
-            {};
-        final headers = Map<String, String>.from(originalHeaders);
+        final fileName = buildCacheFileName(
+          currentTrack.sourceId,
+          currentTrack.audioFormat,
+          fileExtension,
+          quality: quality,
+        );
+        target = File(
+          '${cacheDir.path}${Platform.pathSeparator}$fileName',
+        );
+        partial = File('${target.path}.part');
 
-        // Use YouTube-compatible UA for googlevideo.com, Mozilla otherwise
-        if (!headers.containsKey('User-Agent') &&
-            !headers.containsKey('user-agent')) {
-          if (currentUrl.contains('googlevideo.com')) {
-            headers['User-Agent'] =
-                'com.google.android.youtube/18.43.34 (Linux; U; Android 13; en_US; Pixel 7 Pro Build/TQ3A.230901.001)';
-          } else {
-            headers['User-Agent'] =
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-          }
+        await _migrateLegacyFile(currentTrack, fileExtension, partial);
+
+        final expected = currentTrack.fileSizeBytes;
+        // A complete partial needs no network: verify the size and finalize.
+        if (await partial.exists() &&
+            expected != null &&
+            expected > 0 &&
+            await partial.length() >= expected) {
+          await _finalizeDownload(
+            target: target,
+            partial: partial,
+            track: currentTrack,
+            quality: quality,
+            cancelToken: cancelToken,
+            etag: null,
+          );
+          return true;
+        }
+
+        final headers = Map<String, String>.from(
+          freshHeaders ?? _headersFor(currentTrack.sourceId) ?? const {},
+        );
+        if (!headers.keys.any((key) => key.toLowerCase() == 'user-agent')) {
+          headers['User-Agent'] = _userAgentFor(currentUrl);
         }
         headers['Accept-Encoding'] = 'identity';
         headers['Connection'] = 'keep-alive';
 
-        final file = File(savePath);
-        int existingSize = 0;
-        bool resume = false;
-        if (await file.exists()) {
-          existingSize = await file.length();
-          if (existingSize > 50000 &&
-              currentTrack.fileSizeBytes != null &&
-              existingSize >= (currentTrack.fileSizeBytes! * 0.95)) {
-            // Likely complete (within 5% of expected)
-            // Verify later, don't re-download
-          } else if (existingSize > 0 && existingSize < 50000) {
-            await file.delete();
-            existingSize = 0;
-          } else if (existingSize > 50000) {
-            // Partial file (e.g., 2MB of 4MB) — resume with Range
-            headers['Range'] = 'bytes=$existingSize-';
-            resume = true;
-          }
+        var existingSize = 0;
+        if (await partial.exists()) {
+          existingSize = await partial.length();
         }
+        final resume = existingSize > 0;
+        if (resume) headers['Range'] = 'bytes=$existingSize-';
 
-        String? etag;
-        if (resume && existingSize > 0) {
-          // Stream append mode for resume
-          final streamOptions = Options(
+        final response = await _dio.get<ResponseBody>(
+          currentUrl,
+          options: Options(
             headers: headers,
             sendTimeout: const Duration(minutes: 1),
             receiveTimeout: const Duration(minutes: 5),
             followRedirects: true,
             validateStatus: (s) => s != null && s < 400,
             responseType: ResponseType.stream,
-          );
-          final response = await _dio.get<ResponseBody>(
-            currentUrl,
-            options: streamOptions,
-            cancelToken: cancelToken,
-          );
-          etag = response.headers.value('etag');
-          final raf = await file.open(mode: FileMode.append);
-          try {
-            await for (final chunk in response.data!.stream) {
-              if (cancelToken.isCancelled) break;
-              await raf.writeFrom(chunk);
-            }
-          } finally {
-            await raf.close();
-          }
-          // If server ignored Range and returned 200 with full content, we appended duplicate — detect and fix
-          final newSize = await file.length();
-          if (response.statusCode == 200 && newSize > (existingSize + 100000)) {
-            // Server sent full file, we appended — need to handle (rough: if newSize > expected*1.5, delete and retry without resume)
-            appLogger.d('Server ignored Range, got full content. Handling...');
-            // Keep as is if size plausible, otherwise next attempt will fix
-          }
-        } else if (existingSize > 50000 &&
-            currentTrack.fileSizeBytes != null &&
-            existingSize >= (currentTrack.fileSizeBytes! * 0.95)) {
-          // Skip download, file likely complete — treat as success without network
-          appLogger.d(
-              'File already complete for ${currentTrack.title}, skipping download');
-        } else {
-          // Fresh download via stream (more robust than Dio.download for googlevideo)
-          final freshOptions = Options(
-            headers: headers,
-            sendTimeout: const Duration(minutes: 1),
-            receiveTimeout: const Duration(minutes: 5),
-            followRedirects: true,
-            validateStatus: (s) => s != null && s < 400,
-            responseType: ResponseType.stream,
-          );
-          final response = await _dio.get<ResponseBody>(
-            currentUrl,
-            options: freshOptions,
-            cancelToken: cancelToken,
-          );
-          etag = response.headers.value('etag');
-          // Ensure directory exists and overwrite file
-          final sink = await file.open(mode: FileMode.write);
-          try {
-            await for (final chunk in response.data!.stream) {
-              if (cancelToken.isCancelled) break;
-              await sink.writeFrom(chunk);
-            }
-          } finally {
-            await sink.close();
-          }
-          if (response.statusCode != 200 && response.statusCode != 206) {
-            throw Exception(
-                'Download failed with status ${response.statusCode}');
-          }
-        }
-
-        // Verify file size — premium threshold 100KB (was 50KB) to avoid corrupt preview
-        final fileSize = await file.length();
-        // etag already captured from response headers above
-        if (fileSize < 100000) {
-          throw Exception(
-              "Downloaded file is too small (corrupt or empty) — $fileSize bytes");
-        }
-
-        // Fetch and cache lyrics silently
-        if (!cancelToken.isCancelled) {
-          try {
-            final lyricsRepo = _ref.read(lyricsRepositoryProvider);
-            final lyrics = await lyricsRepo.getLyrics(
-                track.sourceId, track.title, track.artist);
-            lyrics.fold(
-              (failure) => appLogger.d(
-                  'Silent lyrics cache failed: ${failure.message}'),
-              (_) {},
-            );
-          } catch (e) {
-            appLogger.d('Silent lyrics cache failed: $e');
-          }
-        }
-
-        String? localThumbnailPath;
-        if (track.thumbnailUrl != null && !cancelToken.isCancelled) {
-          final thumbnailStore = ThumbnailArtworkStore(
-            cacheDirectory: () async => cacheDir,
-            downloader: (url, path) =>
-                _dio.download(url, path, cancelToken: cancelToken),
-          );
-          localThumbnailPath = await thumbnailStore.storeThumbnail(
-            sourceId: track.sourceId,
-            thumbnailUrl: track.thumbnailUrl!,
-            width: maxCachedArtworkWidth,
-          );
-        }
-
-        if (cancelToken.isCancelled) throw Exception("Cancelled");
-
-        // Update DB
-        final updatedTrack = currentTrack.copyWith(
-          isCached: true,
-          localAudioPath: savePath,
-          localThumbnailPath: localThumbnailPath,
-          fileSizeBytes: fileSize,
-          cacheEtag: etag,
-          cachedAt: DateTime.now(),
+          ),
+          cancelToken: cancelToken,
         );
 
-        final trackRepo = _ref.read(trackRepositoryProvider);
-        await trackRepo.updateTrack(updatedTrack);
-
-        // Update in-memory target list so we don't re-download same track
-        _targetTracks = _targetTracks
-            .map((t) => t.sourceId == currentTrack.sourceId ? updatedTrack : t)
-            .toList();
-
-        appLogger.d(
-            'Successfully cached track: ${currentTrack.title} (${(fileSize / 1024 / 1024).toStringAsFixed(1)} MB)');
-
-        _ref.invalidate(downloadedTracksProvider);
-        await _cacheManager.checkAndEvictCache();
-
-        success = true;
-      } catch (e) {
-        if ((e is DioException && CancelToken.isCancel(e)) ||
-            cancelToken.isCancelled) {
-          rethrow; // rethrow to be caught by outer block
+        final status = response.statusCode;
+        final etag = response.headers.value('etag');
+        // The response itself knows the exact size of this transfer; prefer
+        // it over the size stored on the track.
+        int? responseExpected;
+        if (status == HttpStatus.ok) {
+          responseExpected =
+              int.tryParse(response.headers.value('content-length') ?? '');
+        } else if (status == HttpStatus.partialContent) {
+          responseExpected =
+              contentRangeTotal(response.headers.value('content-range'));
+        }
+        // Resume only continues on 206. A full 200 body is never appended.
+        FileMode mode;
+        if (resume && status == HttpStatus.partialContent) {
+          final start =
+              contentRangeStart(response.headers.value('content-range'));
+          if (start != null && start != existingSize) {
+            await _deleteIfExists(partial);
+            throw const _CacheTransferException('Resume offset mismatch');
+          }
+          mode = FileMode.append;
+        } else if (status == HttpStatus.ok ||
+            status == HttpStatus.partialContent) {
+          existingSize = 0;
+          mode = FileMode.write;
+        } else {
+          throw _CacheTransferException('Unexpected status $status');
         }
 
-        // Classify retryable errors: connection closed, timeout, 403 etc are retryable
-        final isRetryable = e is DioException ||
-            e.toString().contains('Connection closed') ||
-            e.toString().contains('HttpException');
-        appLogger.d(
-            'Download attempt $attempts failed for ${currentTrack.title}: $e (retryable=$isRetryable)');
+        final raf = await partial.open(mode: mode);
+        try {
+          await for (final chunk in response.data!.stream) {
+            if (cancelToken.isCancelled) {
+              throw const _CacheTransferException('cancelled');
+            }
+            await raf.writeFrom(chunk);
+          }
+        } finally {
+          await raf.close();
+        }
 
-        // Only delete file if it's clearly corrupt (<100KB) or not retryable; keep partial for resume
-        if (!isRetryable || attempts == maxAttempts) {
-          try {
-            final cacheDirDel = await getCacheDir();
-            final fileExtensionDel = currentTrack.audioFormat ?? 'opus';
-            final fileDel = File(
-                '${cacheDirDel.path}/${buildCacheFileName(currentTrack.sourceId, currentTrack.audioFormat, fileExtensionDel)}');
-            if (await fileDel.exists()) {
-              final sz = await fileDel.length();
-              if (sz < 100000) await fileDel.delete();
-            }
-            // Also clean old location
-            try {
-              final docDir = await getApplicationDocumentsDirectory();
-              final oldFile = File(
-                  '${docDir.path}/music_cache/${currentTrack.sourceId}.$fileExtensionDel');
-              if (await oldFile.exists() && await oldFile.length() < 100000) {
-                await oldFile.delete();
-              }
-            } catch (_) {
-              // Cleanup only: the download path already failed and the
-              // partial file is kept for resume.
-            }
-          } catch (_) {
-            // Cleanup only: nothing else to do when the corrupt file cannot
-            // be removed.
+        if (cancelToken.isCancelled) {
+          throw const _CacheTransferException('cancelled');
+        }
+
+        final size = await partial.length();
+        if (isCorruptFileSize(size)) {
+          throw _CacheTransferException('Downloaded file is too small ($size)');
+        }
+        final expectedSize = responseExpected ?? expected;
+        if (expectedSize != null && expectedSize > 0) {
+          final matches = responseExpected != null
+              ? size == expectedSize
+              : size >= (expectedSize * 0.98).round();
+          if (!matches) {
+            throw _CacheTransferException(
+                'Size mismatch: got $size, expected $expectedSize');
           }
         }
 
-        if (attempts < maxAttempts) {
-          final backoff =
-              Duration(seconds: 2 * attempts + (attempts > 2 ? 5 : 0));
-          appLogger.d('Retrying in ${backoff.inSeconds}s...');
-          await Future.delayed(backoff);
+        await _finalizeDownload(
+          target: target,
+          partial: partial,
+          track: currentTrack,
+          quality: quality,
+          cancelToken: cancelToken,
+          etag: etag,
+        );
+        return true;
+      } on DioException catch (e) {
+        if (cancelToken.isCancelled || CancelToken.isCancel(e)) {
+          if (partial != null) await _deleteIfExists(partial);
+          rethrow;
         }
+        // 416 means the partial already covers the whole resource.
+        if (e.response?.statusCode == HttpStatus.requestedRangeNotSatisfiable &&
+            partial != null &&
+            target != null &&
+            await partial.exists() &&
+            !isCorruptFileSize(await partial.length())) {
+          try {
+            await _finalizeDownload(
+              target: target,
+              partial: partial,
+              track: currentTrack,
+              quality: quality,
+              cancelToken: cancelToken,
+              etag: null,
+            );
+            return true;
+          } catch (finalizeError) {
+            appLogger.d('Finalize after 416 failed: $finalizeError');
+          }
+        }
+        await _afterFailedAttempt(
+          attempts,
+          maxAttempts,
+          currentTrack,
+          e,
+          cancelToken,
+          partial,
+        );
+      } catch (e) {
+        if (cancelToken.isCancelled) {
+          if (partial != null) await _deleteIfExists(partial);
+          rethrow;
+        }
+        await _afterFailedAttempt(
+          attempts,
+          maxAttempts,
+          currentTrack,
+          e,
+          cancelToken,
+          partial,
+        );
       }
     }
+    return false;
+  }
+
+  Future<void> _afterFailedAttempt(
+    int attempts,
+    int maxAttempts,
+    Track track,
+    Object error,
+    CancelToken cancelToken,
+    File? partial,
+  ) async {
+    appLogger.d('Download attempt $attempts failed for ${track.title}: '
+        '$error');
+    if (attempts >= maxAttempts) return;
+    await Future<void>.delayed(_retryBackoff(attempts));
+    if (cancelToken.isCancelled && partial != null) {
+      await _deleteIfExists(partial);
+    }
+  }
+
+  /// Renames a verified partial into place, then persists the cache metadata.
+  ///
+  /// The database is updated before the previous file is deleted, so a
+  /// failure at any step can never leave the database pointing at a missing
+  /// file.
+  Future<void> _finalizeDownload({
+    required File target,
+    required File partial,
+    required Track track,
+    required String? quality,
+    required CancelToken cancelToken,
+    required String? etag,
+  }) async {
+    if (cancelToken.isCancelled) {
+      throw const _CacheTransferException('cancelled');
+    }
+    final size = await partial.length();
+    // Replacing an existing file is only allowed with a verified replacement.
+    await _deleteIfExists(target);
+    await partial.rename(target.path);
+
+    final repo = _ref.read(trackRepositoryProvider);
+    final previousResult = await repo.getTrack(track.sourceId, track.source.name);
+    final previousTrack = previousResult.fold((_) => null, (t) => t);
+
+    final thumbnailPath = await _cacheThumbnail(track, cancelToken);
+    final updatedTrack = track.copyWith(
+      isCached: true,
+      localAudioPath: target.path,
+      localThumbnailPath: thumbnailPath ?? previousTrack?.localThumbnailPath,
+      fileSizeBytes: size,
+      cacheEtag: etag,
+      cachedAt: DateTime.now(),
+      cachedQuality: quality ?? track.cachedQuality,
+    );
+
+    final update = await repo.updateTrack(updatedTrack);
+    if (update.isLeft()) {
+      // The database still points at the old file: move the new file back to
+      // the resumable slot instead of pretending the cache is usable.
+      try {
+        await target.rename(partial.path);
+      } catch (_) {}
+      throw const _CacheTransferException(
+          'Failed to persist cache metadata');
+    }
+
+    _targetTracks = _targetTracks
+        .map((t) => t.sourceId == track.sourceId ? updatedTrack : t)
+        .toList();
+
+    final oldPath = previousTrack?.localAudioPath;
+    if (oldPath != null && oldPath != target.path) {
+      await _deleteIfExists(File(oldPath));
+    }
+
+    appLogger.d('Successfully cached track: ${track.title} '
+        '(${(size / 1024 / 1024).toStringAsFixed(1)} MB)');
+
+    _ref.invalidate(downloadedTracksProvider);
+    await _cacheManager.checkAndEvictCache();
+
+    // Lyrics caching is a silent extra; it must never fail the download.
+    if (!cancelToken.isCancelled) {
+      try {
+        final lyricsRepo = _ref.read(lyricsRepositoryProvider);
+        final lyrics =
+            await lyricsRepo.getLyrics(track.sourceId, track.title, track.artist);
+        lyrics.fold(
+          (failure) =>
+              appLogger.d('Silent lyrics cache failed: ${failure.message}'),
+          (_) {},
+        );
+      } catch (e) {
+        appLogger.d('Silent lyrics cache failed: $e');
+      }
+    }
+  }
+
+  Future<String?> _cacheThumbnail(
+    Track track,
+    CancelToken cancelToken,
+  ) async {
+    final thumbnailUrl = track.thumbnailUrl;
+    if (thumbnailUrl == null || thumbnailUrl.isEmpty) return null;
+    if (cancelToken.isCancelled) return null;
+    try {
+      final cacheDir = await _cacheDirectory();
+      final store = ThumbnailArtworkStore(
+        cacheDirectory: () async => cacheDir,
+        downloader: (url, path) =>
+            _dio.download(url, path, cancelToken: cancelToken),
+      );
+      return await store.storeThumbnail(
+        sourceId: track.sourceId,
+        thumbnailUrl: thumbnailUrl,
+        width: maxCachedArtworkWidth,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteIfExists(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // Best effort cleanup.
+    }
+  }
+
+  /// Cancels every running download and waits for their partial files to be
+  /// cleaned up before closing the HTTP client.
+  Future<void> dispose() async {
+    for (final token in _activeDownloads.values) {
+      if (!token.isCancelled) token.cancel('CacheDownloadService disposed');
+    }
+    _targetTracks = [];
+    final pending = List<Future<bool>>.of(_runningTasks.values);
+    _runningTasks.clear();
+    _activeDownloads.clear();
+    for (final task in pending) {
+      try {
+        await task;
+      } catch (_) {
+        // Cancellation is expected during dispose.
+      }
+    }
+    _dio.close(force: true);
   }
 }

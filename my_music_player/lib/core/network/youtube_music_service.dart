@@ -31,6 +31,9 @@ class YoutubeMusicService {
   final HttpClient _client;
   String? _visitorData;
 
+  /// Upper bound for one metadata request (connect, response, and body).
+  static const Duration requestTimeout = Duration(seconds: 15);
+
   static const _baseUrl = youtubeMusicApiBaseUrl;
   static const _userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -167,7 +170,8 @@ class YoutubeMusicService {
     };
 
     final request = await _client
-        .postUrl(Uri.parse('$_baseUrl/$endpoint?prettyPrint=false&alt=json'));
+        .postUrl(Uri.parse('$_baseUrl/$endpoint?prettyPrint=false&alt=json'))
+        .timeout(requestTimeout);
     request.headers
       ..set(HttpHeaders.contentTypeHeader, 'application/json')
       ..set(HttpHeaders.userAgentHeader, _userAgent)
@@ -183,8 +187,9 @@ class YoutubeMusicService {
     }
     request.write(jsonEncode(payload));
 
-    final response = await request.close();
-    final text = await response.transform(utf8.decoder).join();
+    final response = await request.close().timeout(requestTimeout);
+    final text =
+        await response.transform(utf8.decoder).join().timeout(requestTimeout);
     if (response.statusCode != HttpStatus.ok) {
       throw YoutubeMusicException(
         'HTTP ${response.statusCode} pada $endpoint',
