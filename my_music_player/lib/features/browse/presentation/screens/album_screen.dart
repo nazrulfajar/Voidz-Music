@@ -53,7 +53,14 @@ class AlbumScreen extends ConsumerWidget {
   ) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final palette = ref.watch(paletteProvider(album.thumbnailUrl ?? ''));
+    final palette = ref.watch(
+      paletteProvider(
+        (
+          url: album.thumbnailUrl ?? '',
+          width: MediaQuery.sizeOf(context).width.round(),
+        ),
+      ),
+    );
     final dominantColor = palette.value?.dominantColor?.color ?? t.background;
     final metaLabel = [
       l10n.commonAlbum,

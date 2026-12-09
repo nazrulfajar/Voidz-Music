@@ -54,7 +54,14 @@ class ArtistScreen extends ConsumerWidget {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final cardRowHeight = 140 + MediaQuery.textScalerOf(context).scale(56);
-    final palette = ref.watch(paletteProvider(artist.thumbnailUrl ?? ''));
+    final palette = ref.watch(
+      paletteProvider(
+        (
+          url: artist.thumbnailUrl ?? '',
+          width: MediaQuery.sizeOf(context).width.round(),
+        ),
+      ),
+    );
     final dominantColor = palette.value?.dominantColor?.color ?? t.background;
 
     return CustomScrollView(

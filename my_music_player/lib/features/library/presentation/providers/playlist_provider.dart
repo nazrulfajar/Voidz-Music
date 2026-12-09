@@ -23,7 +23,7 @@ final allPlaylistsProvider = FutureProvider<List<Playlist>>((ref) async {
 
 /// Premium: fetch single playlist by id deep-link safe (no `extra` needed)
 final playlistByIdProvider =
-    FutureProvider.family<Playlist?, int>((ref, id) async {
+    FutureProvider.autoDispose.family<Playlist?, int>((ref, id) async {
   final repo = ref.watch(playlistRepositoryProvider);
   // virtual playlists use synthetic id -1 — resolve from allPlaylists
   if (id == -1) return null;

@@ -6,7 +6,8 @@ import '../../../../core/providers/isar_provider.dart';
 import '../../../player/data/models/track_model.dart';
 import 'package:isar/isar.dart';
 
-final playlistTracksProvider = FutureProvider.family<List<Track>, Playlist>((ref, playlist) async {
+final playlistTracksProvider =
+    FutureProvider.autoDispose.family<List<Track>, Playlist>((ref, playlist) async {
   final repo = ref.watch(playlistRepositoryProvider);
   final isar = ref.watch(isarProvider);
   

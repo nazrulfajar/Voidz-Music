@@ -134,6 +134,27 @@ void main() {
       expect(mix.artworkUrls, isEmpty);
     });
 
+    test('is disposed when nobody listens any more', () async {
+      when(() => api.search(any(), limit: any(named: 'limit')))
+          .thenAnswer((_) async => const []);
+      when(() => repository.getQuickPicksTracks(limit: any(named: 'limit')))
+          .thenAnswer((_) async => const Right([]));
+
+      final family = moodMixProvider(DailyMixMood.focus);
+      final first = container.listen(family, (_, __) {});
+      await Future<void>.delayed(Duration.zero);
+      expect(container.exists(family), isTrue);
+      verify(() => api.search(any(), limit: any(named: 'limit'))).called(1);
+      first.close();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        container.exists(family),
+        isFalse,
+        reason: 'a family entry nobody watches must be dropped',
+      );
+    });
+
     test('returns an empty mix when the local fallback fails', () async {
       when(() => api.search(any(), limit: any(named: 'limit')))
           .thenThrow(Exception('offline'));

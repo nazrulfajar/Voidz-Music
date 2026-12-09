@@ -10,8 +10,8 @@ const _mixLimit = 8;
 ///
 /// Search failures (offline, resolver error) and empty results never reach the
 /// widget; the provider returns an empty [DailyMix] instead.
-final moodMixProvider =
-    FutureProvider.family<DailyMix, DailyMixMood>((ref, mood) async {
+final moodMixProvider = FutureProvider.autoDispose
+    .family<DailyMix, DailyMixMood>((ref, mood) async {
   final apiService = ref.read(apiServiceProvider);
   DailyMix? mix;
   try {
