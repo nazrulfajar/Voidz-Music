@@ -16,6 +16,8 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
+import '../widgets/device_songs_helpers.dart';
+import '../widgets/device_songs_options_sheet.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../../../player/presentation/providers/player_controller.dart';
@@ -41,95 +43,6 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(deviceScanControllerProvider.notifier).checkPermissionStatus();
     });
-  }
-
-  String _formatDuration(int ms) {
-    final d = Duration(milliseconds: ms);
-    final m = d.inMinutes;
-    final s = d.inSeconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  String _formatTotalDuration(int ms, AppLocalizations l10n) {
-    final d = Duration(milliseconds: ms);
-    final h = d.inHours;
-    final m = d.inMinutes % 60;
-    if (h > 0) {
-      return m == 0
-          ? l10n.commonDurationHours(h)
-          : l10n.playlistsDurationHoursMinutes(h, m);
-    }
-    return l10n.playlistsDurationMinutes(m);
-  }
-
-  String _formatBitrate(int? kbps, String? fmt) {
-    final parts = <String>[];
-    if (fmt != null && fmt.isNotEmpty) parts.add(fmt.toUpperCase());
-    if (kbps != null && kbps > 0) parts.add('$kbps kbps');
-    return parts.join(' • ');
-  }
-
-  String _fmtSize(int? bytes) {
-    if (bytes == null || bytes == 0) return '';
-    final mb = bytes / (1024 * 1024);
-    if (mb >= 1) return '${mb.toStringAsFixed(1)} MB';
-    return '${(bytes / 1024).toStringAsFixed(0)} KB';
-  }
-
-  Map<String, List<Track>> _groupByArtist(
-    List<Track> tracks,
-    AppLocalizations l10n,
-  ) {
-    final map = <String, List<Track>>{};
-    for (final t in tracks) {
-      final key =
-          t.artist.trim().isEmpty ? l10n.browseUnknownArtist : t.artist.trim();
-      map.putIfAbsent(key, () => []).add(t);
-    }
-    return map;
-  }
-
-  Map<String, List<Track>> _groupByAlbum(
-    List<Track> tracks,
-    AppLocalizations l10n,
-  ) {
-    final map = <String, List<Track>>{};
-    for (final t in tracks) {
-      final album = (t.album == null || t.album!.trim().isEmpty)
-          ? l10n.commonUnknownAlbum
-          : t.album!.trim();
-      final artist =
-          t.artist.trim().isEmpty ? l10n.browseUnknownArtist : t.artist.trim();
-      final key = '$album|||$artist';
-      map.putIfAbsent(key, () => []).add(t);
-    }
-    return map;
-  }
-
-  List<Track> _sortedAlbumTracks(List<Track> tracks) {
-    final list = List<Track>.of(tracks);
-    list.sort((a, b) {
-      final da = a.discNumber ?? 0;
-      final db = b.discNumber ?? 0;
-      if (da != db) return da.compareTo(db);
-      final ta = a.trackNumber;
-      final tb = b.trackNumber;
-      if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
-      if (ta != null && tb == null) return -1;
-      if (ta == null && tb != null) return 1;
-      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    });
-    return list;
-  }
-
-  List<Track> _filterSongs(List<Track> tracks) {
-    if (_query.isEmpty) return tracks;
-    final q = _query.toLowerCase();
-    return tracks.where((t) {
-      return t.title.toLowerCase().contains(q) ||
-          t.artist.toLowerCase().contains(q) ||
-          (t.album?.toLowerCase().contains(q) ?? false);
-    }).toList();
   }
 
   @override
@@ -199,13 +112,14 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                 data: (tracks) {
                   if (isAlbumDetail) {
                     final list =
-                        _groupByAlbum(tracks, l10n)[_selectedAlbumKey] ?? [];
+                        groupTracksByAlbum(tracks, l10n)[_selectedAlbumKey] ??
+                            [];
                     if (list.isEmpty) return const SizedBox.shrink();
                     final totalMs =
                         list.fold<int>(0, (s, t) => s + t.durationMs);
                     return Text(
                       '${l10n.commonSongCount(list.length)} • '
-                      '${_formatTotalDuration(totalMs, l10n)} • '
+                      '${formatTotalDuration(totalMs, l10n)} • '
                       '${list.first.artist}',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: t.textSecondary),
@@ -214,7 +128,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                     );
                   }
                   if (isArtistAlbums) {
-                    final albumCount = _groupByAlbum(tracks, l10n)
+                    final albumCount = groupTracksByAlbum(tracks, l10n)
                         .keys
                         .where((k) => k.split('|||').last == _selectedArtist)
                         .length;
@@ -402,8 +316,8 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                             data: (tracks) {
                               final List<Track> groupTracks;
                               if (isAlbumDetail) {
-                                groupTracks = _sortedAlbumTracks(
-                                  _groupByAlbum(
+                                groupTracks = sortedAlbumTracks(
+                                  groupTracksByAlbum(
                                           tracks, l10n)[_selectedAlbumKey] ??
                                       [],
                                 );
@@ -412,12 +326,13 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                                     .where((t) => t.artist == _selectedArtist)
                                     .toList();
                               }
-                              final filtered = _filterSongs(groupTracks);
+                              final filtered =
+                                  filterTracksByQuery(groupTracks, _query);
                               if (filtered.isEmpty) {
                                 return const SizedBox.shrink();
                               }
                               final playQueue = isAlbumDetail
-                                  ? _sortedAlbumTracks(filtered)
+                                  ? sortedAlbumTracks(filtered)
                                   : filtered;
                               return Wrap(
                                 spacing: AppSpacing.sm,
@@ -491,8 +406,8 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                               if (tracks.isEmpty) {
                                 return const SizedBox.shrink();
                               }
-                              final artists = _groupByArtist(tracks, l10n);
-                              final albums = _groupByAlbum(tracks, l10n);
+                              final artists = groupTracksByArtist(tracks, l10n);
+                              final albums = groupTracksByAlbum(tracks, l10n);
                               return SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
@@ -543,7 +458,8 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                               if (tracks.isEmpty) {
                                 return const SizedBox.shrink();
                               }
-                              final filtered = _filterSongs(tracks);
+                              final filtered =
+                                  filterTracksByQuery(tracks, _query);
                               if (filtered.isEmpty) {
                                 return const SizedBox.shrink();
                               }
@@ -695,7 +611,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
       );
     }
     if (isArtistAlbums) {
-      final map = _groupByAlbum(tracks, l10n);
+      final map = groupTracksByAlbum(tracks, l10n);
       var entries = map.entries
           .where((e) => e.key.split('|||').last == _selectedArtist)
           .toList();
@@ -736,7 +652,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
           itemBuilder: (context, idx) {
             final e = entries[idx];
             final album = e.key.split('|||').first;
-            final list = _sortedAlbumTracks(e.value);
+            final list = sortedAlbumTracks(e.value);
             final thumb = list
                 .firstWhere(
                   (t) => t.localThumbnailPath != null,
@@ -794,7 +710,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                   ),
                   subtitle: Text(
                     '${l10n.commonSongCount(list.length)} • '
-                    '${_formatTotalDuration(totalMs, l10n)}',
+                    '${formatTotalDuration(totalMs, l10n)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium
@@ -812,9 +728,9 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
       );
     }
     if (isAlbumDetail) {
-      final rawList = _groupByAlbum(tracks, l10n)[_selectedAlbumKey] ?? [];
-      final sorted = _sortedAlbumTracks(rawList);
-      final filtered = _filterSongs(sorted);
+      final rawList = groupTracksByAlbum(tracks, l10n)[_selectedAlbumKey] ?? [];
+      final sorted = sortedAlbumTracks(rawList);
+      final filtered = filterTracksByQuery(sorted, _query);
       if (filtered.isEmpty) {
         return SliverToBoxAdapter(
           child: Padding(
@@ -840,10 +756,10 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
             final isPlaying =
                 track.sourceId == playerState.currentTrack?.sourceId;
             final bitrateLabel =
-                _formatBitrate(track.bitrateKbps, track.audioFormat);
+                formatBitrate(track.bitrateKbps, track.audioFormat);
             final subtitleParts = <String>[
               track.artist,
-              _formatDuration(track.durationMs),
+              formatTrackDuration(track.durationMs),
               if (bitrateLabel.isNotEmpty) bitrateLabel,
             ];
             final trackNo = track.trackNumber;
@@ -887,8 +803,8 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         semanticLabel: l10n.commonTrackOptions,
                         iconSize: 20,
                         filled: false,
-                        onPressed: () =>
-                            _showOptions(context, ref, track, filtered),
+                        onPressed: () => showDeviceSongsOptions(
+                            context, ref, track, filtered),
                       ),
                 onTap: () => ref
                     .read(playerControllerProvider.notifier)
@@ -900,7 +816,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
       );
     }
     if (_filter == DeviceFilter.artists) {
-      final map = _groupByArtist(tracks, l10n);
+      final map = groupTracksByArtist(tracks, l10n);
       var entries = map.entries.toList();
       if (_query.isNotEmpty) {
         final q = _query.toLowerCase();
@@ -995,7 +911,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                   ),
                   subtitle: Text(
                     '${l10n.commonSongCount(list.length)} • '
-                    '${_formatTotalDuration(totalMs, l10n)}',
+                    '${formatTotalDuration(totalMs, l10n)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium
@@ -1013,7 +929,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
       );
     }
     if (_filter == DeviceFilter.albums) {
-      final map = _groupByAlbum(tracks, l10n);
+      final map = groupTracksByAlbum(tracks, l10n);
       var entries = map.entries.toList();
       if (_query.isNotEmpty) {
         final q = _query.toLowerCase();
@@ -1129,7 +1045,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
         ),
       );
     }
-    final filtered = _filterSongs(tracks);
+    final filtered = filterTracksByQuery(tracks, _query);
     if (filtered.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -1155,13 +1071,13 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
           final isPlaying =
               track.sourceId == playerState.currentTrack?.sourceId;
           final bitrateLabel =
-              _formatBitrate(track.bitrateKbps, track.audioFormat);
+              formatBitrate(track.bitrateKbps, track.audioFormat);
           final subtitleParts = <String>[
             track.artist,
             if (track.album != null) track.album!,
-            _formatDuration(track.durationMs),
+            formatTrackDuration(track.durationMs),
             if (bitrateLabel.isNotEmpty) bitrateLabel,
-            _fmtSize(track.fileSizeBytes),
+            formatFileSize(track.fileSizeBytes),
           ];
           return _glassRow(
             key: ValueKey('device-song-glass-${track.sourceId}'),
@@ -1183,7 +1099,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                       iconSize: 20,
                       filled: false,
                       onPressed: () =>
-                          _showOptions(context, ref, track, filtered),
+                          showDeviceSongsOptions(context, ref, track, filtered),
                     ),
               onTap: () => ref
                   .read(playerControllerProvider.notifier)
@@ -1192,151 +1108,6 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
           );
         },
       ),
-    );
-  }
-
-  void _showOptions(
-    BuildContext context,
-    WidgetRef ref,
-    Track track,
-    List<Track> queue,
-  ) {
-    final t = AppColors.of(context);
-    final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: t.panel,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      builder: (ctx) {
-        final tt = AppColors.of(ctx);
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: tt.raised,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                ListTile(
-                  leading: Icon(Icons.play_arrow, color: tt.textPrimary),
-                  title: Text(
-                    l10n.commonPlay,
-                    style: TextStyle(color: tt.textPrimary),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    ref
-                        .read(playerControllerProvider.notifier)
-                        .playTrack(track, queue: queue);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.queue_music, color: tt.textPrimary),
-                  title: Text(
-                    l10n.deviceSongsAddToQueue,
-                    style: TextStyle(color: tt.textPrimary),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    ref
-                        .read(playerControllerProvider.notifier)
-                        .addToQueue(track);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.deviceSongsAddedToQueue)),
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.skip_next, color: tt.textPrimary),
-                  title: Text(
-                    l10n.deviceSongsPlayNext,
-                    style: TextStyle(color: tt.textPrimary),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    ref
-                        .read(playerControllerProvider.notifier)
-                        .addToQueue(track, playNext: true);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n.deviceSongsWillPlayNext),
-                      ),
-                    );
-                  },
-                ),
-                if (track.bitrateKbps != null ||
-                    track.audioFormat != null ||
-                    track.fileSizeBytes != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 4,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tt.raised,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.high_quality,
-                            size: 14,
-                            color: tt.textMuted,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              [
-                                if (track.audioFormat != null)
-                                  track.audioFormat!.toUpperCase(),
-                                if (track.bitrateKbps != null)
-                                  '${track.bitrateKbps} kbps',
-                                if (track.fileSizeBytes != null)
-                                  _fmtSize(track.fileSizeBytes),
-                                _formatDuration(track.durationMs),
-                              ].join(' • '),
-                              style: TextStyle(
-                                color: tt.textSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ListTile(
-                  leading: Icon(Icons.folder_open, color: tt.textMuted),
-                  title: Text(
-                    track.localAudioPath ?? '',
-                    style: TextStyle(color: tt.textSecondary, fontSize: 12),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }
