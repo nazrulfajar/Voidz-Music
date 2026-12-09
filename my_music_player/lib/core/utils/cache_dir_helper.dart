@@ -124,6 +124,14 @@ int? contentRangeStart(String? header) {
   return match == null ? null : int.tryParse(match.group(1)!);
 }
 
+/// Total size of a `Content-Range: bytes start-end/total` header, or null.
+int? contentRangeTotal(String? header) {
+  if (header == null) return null;
+  final slash = header.lastIndexOf('/');
+  if (slash == -1) return null;
+  return int.tryParse(header.substring(slash + 1).trim());
+}
+
 /// Builds thumbnail filename — consistent across download service & player
 String buildThumbFileName(String sourceId, String? thumbnailUrl) {
   if (thumbnailUrl == null) return '${sourceId}_thumb.jpg';

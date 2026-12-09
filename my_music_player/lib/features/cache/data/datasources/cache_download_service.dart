@@ -291,7 +291,7 @@ class CacheDownloadService {
         if (await partial.exists() &&
             expected != null &&
             expected > 0 &&
-            await partial.length() >= (expected * 0.95).round()) {
+            await partial.length() >= expected) {
           await _finalizeDownload(
             target: target,
             partial: partial,
@@ -334,6 +334,16 @@ class CacheDownloadService {
 
         final status = response.statusCode;
         final etag = response.headers.value('etag');
+        // The response itself knows the exact size of this transfer; prefer
+        // it over the size stored on the track.
+        int? responseExpected;
+        if (status == HttpStatus.ok) {
+          responseExpected =
+              int.tryParse(response.headers.value('content-length') ?? '');
+        } else if (status == HttpStatus.partialContent) {
+          responseExpected =
+              contentRangeTotal(response.headers.value('content-range'));
+        }
         // Resume only continues on 206. A full 200 body is never appended.
         FileMode mode;
         if (resume && status == HttpStatus.partialContent) {
@@ -372,11 +382,15 @@ class CacheDownloadService {
         if (isCorruptFileSize(size)) {
           throw _CacheTransferException('Downloaded file is too small ($size)');
         }
-        if (expected != null &&
-            expected > 0 &&
-            size < (expected * 0.95).round()) {
-          throw _CacheTransferException(
-              'Size mismatch: got $size, expected $expected');
+        final expectedSize = responseExpected ?? expected;
+        if (expectedSize != null && expectedSize > 0) {
+          final matches = responseExpected != null
+              ? size == expectedSize
+              : size >= (expectedSize * 0.98).round();
+          if (!matches) {
+            throw _CacheTransferException(
+                'Size mismatch: got $size, expected $expectedSize');
+          }
         }
 
         await _finalizeDownload(
