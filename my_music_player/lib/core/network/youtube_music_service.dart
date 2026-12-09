@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../constants/endpoints.dart';
+
 /// Error dari YouTube Music InnerTube.
 class YoutubeMusicException implements Exception {
   final String message;
@@ -29,7 +31,7 @@ class YoutubeMusicService {
   final HttpClient _client;
   String? _visitorData;
 
-  static const _baseUrl = 'https://music.youtube.com/youtubei/v1';
+  static const _baseUrl = youtubeMusicApiBaseUrl;
   static const _userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -171,8 +173,8 @@ class YoutubeMusicService {
       ..set(HttpHeaders.userAgentHeader, _userAgent)
       ..set(HttpHeaders.acceptHeader, '*/*')
       ..set(HttpHeaders.acceptLanguageHeader, 'en-US,en;q=0.9')
-      ..set('origin', 'https://music.youtube.com')
-      ..set('referer', 'https://music.youtube.com/')
+      ..set('origin', youtubeMusicOrigin)
+      ..set('referer', '$youtubeMusicOrigin/')
       ..set('x-youtube-client-name', '67')
       ..set('x-youtube-client-version', clientVersion);
     final visitorData = _visitorData;

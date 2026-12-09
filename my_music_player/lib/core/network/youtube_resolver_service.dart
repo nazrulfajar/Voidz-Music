@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../constants/endpoints.dart';
 import '../utils/app_logger.dart';
 
 final youtubeResolverServiceProvider = Provider<YoutubeResolverService>((ref) {
@@ -28,9 +29,8 @@ const String visionOsUserAgent =
 class YoutubeResolverService {
   YoutubeResolverService();
 
-  static const _visionApiUrl =
-      'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
-  static const _visitorDataUrl = 'https://www.youtube.com/sw.js_data';
+  static const _visionApiUrl = youtubePlayerApiUrl;
+  static const _visitorDataUrl = youtubeVisitorDataUrl;
   static const _visitorDataTtl = Duration(hours: 1);
 
   /// Client fallback lama. Client `androidSdkless`/`ios` hanya dipakai jika
