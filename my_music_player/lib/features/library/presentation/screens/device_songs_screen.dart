@@ -17,6 +17,7 @@ import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../widgets/device_songs_header.dart';
+import '../widgets/device_songs_search_bar.dart';
 import '../widgets/device_songs_helpers.dart';
 import '../widgets/device_songs_options_sheet.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -125,89 +126,17 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                     .scan(),
                 child: CustomScrollView(
                   slivers: [
-                    // Search — glass over the aurora
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: GlassSurface.card(
-                          key: const Key('device-songs-search-glass'),
-                          quality: GlassQuality.blurred,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                          child: TextField(
-                            onChanged: (v) => setState(
-                              () => _query = v.trim().toLowerCase(),
-                            ),
-                            decoration: InputDecoration(
-                              hintText: hasDrill
-                                  ? l10n.deviceSongsSearchInList
-                                  : l10n.deviceSongsSearchHint,
-                              hintStyle: TextStyle(color: t.textMuted),
-                              prefixIcon:
-                                  Icon(Icons.search, color: t.textMuted),
-                              filled: false,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.full),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            style: TextStyle(color: t.textPrimary),
-                          ),
-                        ),
+                    DeviceSongsSearchBar(
+                      hasDrill: hasDrill,
+                      onChanged: (v) => setState(
+                        () => _query = v.trim().toLowerCase(),
                       ),
                     ),
                     if (scanState.error != null)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: GlassSurface.card(
-                            key: const Key('device-songs-scan-error-glass'),
-                            quality: GlassQuality.frosted,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  color: t.textPrimary,
-                                  size: 20,
-                                  semanticLabel: l10n.commonError,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    l10n.deviceSongsScanFailed,
-                                    style: TextStyle(
-                                      color: t.textPrimary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => ref
-                                      .read(
-                                          deviceScanControllerProvider.notifier)
-                                      .scan(),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: t.textPrimary,
-                                    minimumSize: const Size(48, 48),
-                                  ),
-                                  child: Text(l10n.commonTryAgain),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      DeviceSongsScanErrorBanner(
+                        onRetry: () => ref
+                            .read(deviceScanControllerProvider.notifier)
+                            .scan(),
                       ),
                     // Drill header Play/Acak
                     if (hasDrill)
