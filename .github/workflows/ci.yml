@@ -118,6 +118,23 @@ jobs:
           fi
           echo "guard-lite: all blocking rules clean"
 
+      # BLOCKING: core must never import a feature (AGENTS.md
+      # §Non-negotiables). lib/core/router is the composition root: it maps
+      # routes to feature screens and passes typed entities as route hints, so
+      # that directory is excluded explicitly instead of allowing every
+      # core -> feature import. Relative and package imports are both matched.
+      - name: Guard core -> feature imports (blocking)
+        run: |
+          set -euo pipefail
+          LIB=my_music_player/lib
+          hits="$(grep -rnE --include='*.dart' "^import ['\"][^'\"]*features/" "$LIB/core" \
+            | grep -v "^$LIB/core/router/" || true)"
+          if [ -n "$hits" ]; then
+            echo "::error::core must not import features (only the composition-root router may)"
+            printf '%s\n' "$hits"
+            exit 1
+          fi
+          echo "core -> feature imports (router excluded): 0"
       # REPORT ONLY until the architecture spec is green: AGENTS.md requires
       # cross-feature imports to go through shared/ or core/. This step prints
       # counts and a warning but never fails the job; make it blocking in a
@@ -141,12 +158,12 @@ jobs:
           done < <(grep -rnE "^import ['\"]package:my_music_player/features/" "$LIB/features" --include='*.dart' || true)
 
           core_to_feature="$(
-            grep -rcE "^import ['\"]package:my_music_player/features/" "$LIB/core" --include='*.dart' 2>/dev/null \
-              | awk -F: '{sum += $NF} END {print sum + 0}'
-          )" || core_to_feature=0
+            grep -rnE --include='*.dart' "^import ['\"][^'\"]*features/" "$LIB/core" \
+              | grep -v "^$LIB/core/router/" | wc -l
+          )"
 
           echo "Cross-feature imports (report only): $cross"
-          echo "core -> feature imports (report only): $core_to_feature"
+          echo "core -> feature imports outside the router (report only): $core_to_feature"
           echo "::warning::Architecture report: cross-feature=$cross core->feature=$core_to_feature (non-blocking)"
           {
             echo "### Architecture import report (mode: report)"
