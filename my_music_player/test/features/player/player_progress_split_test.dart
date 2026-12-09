@@ -45,6 +45,14 @@ class _ProbePlayerController extends PlayerController {
   }
 
   final FakeAudioPlayerService audio;
+
+  final List<Duration> seekCalls = [];
+
+  @override
+  Future<void> seek(Duration position) {
+    seekCalls.add(position);
+    return super.seek(position);
+  }
 }
 
 PlayerState _state({int positionSeconds = 102}) {
@@ -142,6 +150,56 @@ void main() {
         isTrue,
         reason: 'the track metadata subtree must not rebuild on a tick',
       );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await audio.disposeFake();
+    });
+
+    testWidgets('seek is only sent to the engine when the drag ends',
+        (tester) async {
+      final audio = FakeAudioPlayerService();
+      late _ProbePlayerController controller;
+      await pumpApp(
+        tester,
+        ProviderScope(
+          overrides: [
+            appSettingsProvider.overrideWith(
+              (ref) => const Stream<AppSettingsModel>.empty(),
+            ),
+            playerControllerProvider.overrideWith((ref) {
+              controller = _ProbePlayerController(ref, audio, _state());
+              return controller;
+            }),
+          ],
+          child: const PlayerScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final center = tester.getCenter(find.byType(Slider));
+      final gesture = await tester.startGesture(center);
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+
+      final dragging = tester.widget<Slider>(find.byType(Slider));
+      expect(
+        controller.seekCalls,
+        isEmpty,
+        reason: 'dragging must not seek the engine on every frame',
+      );
+      final dragLabel = Duration(milliseconds: dragging.value.toInt());
+      expect(
+        find.text(
+            '${dragLabel.inMinutes}:${(dragLabel.inSeconds % 60).toString().padLeft(2, '0')}'),
+        findsOneWidget,
+        reason: 'the time label follows the finger while dragging',
+      );
+
+      await gesture.up();
+      await tester.pump();
+
+      expect(controller.seekCalls, hasLength(1));
+      expect(controller.seekCalls.single, dragLabel);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await audio.disposeFake();
