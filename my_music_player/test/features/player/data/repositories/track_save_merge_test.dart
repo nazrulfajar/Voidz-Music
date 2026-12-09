@@ -33,7 +33,7 @@ void main() {
         cachedQuality: 'medium',
         fileSizeBytes: 1234,
       );
-      final incoming = Track(
+      const incoming = Track(
         sourceId: 'a',
         title: 'Track A',
         durationMs: 1000,

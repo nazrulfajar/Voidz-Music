@@ -27,20 +27,24 @@ class CacheManager {
   final TrackRepository _trackRepo;
 
   /// Read on every eviction, so a quota change applies without a restart.
-  final int Function() maxCacheSizeBytes;
+  final int Function() _maxCacheSizeBytes;
 
   /// Tracks with an eviction in progress; a second request for the same
   /// track is a no-op instead of deleting the same file twice.
   final Set<String> _evicting = {};
 
-  CacheManager(this._trackRepo, {required this.maxCacheSizeBytes});
+  CacheManager(this._trackRepo, {required int Function() maxCacheSizeBytes})
+      : _maxCacheSizeBytes = maxCacheSizeBytes;
+
+  /// Current cache budget, read live from settings.
+  int get maxCacheSizeBytes => _maxCacheSizeBytes();
 
   /// Evicts unpinned tracks until the cache fits the current quota.
   ///
   /// Completes only after every eviction finished, so callers can rely on
   /// the files being gone once this future resolves.
   Future<void> checkAndEvictCache() async {
-    final limit = maxCacheSizeBytes();
+    final limit = _maxCacheSizeBytes();
     final result = await _trackRepo.getAllCachedTracks();
     final tracks = result.fold(
       (failure) {

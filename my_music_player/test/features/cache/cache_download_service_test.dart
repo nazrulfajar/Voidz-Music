@@ -64,13 +64,13 @@ class _NoLyricsRepository implements LyricsRepository {
   }
 }
 
-Track _track({int? fileSizeBytes = 300000}) {
+Track _track({String id = 'a', int? fileSizeBytes = 300000}) {
   return Track(
-    sourceId: 'a',
-    title: 'Track A',
+    sourceId: id,
+    title: 'Track $id',
     durationMs: 1000,
     source: TrackSource.youtube,
-    streamUrl: 'https://stream.example/a',
+    streamUrl: 'https://stream.example/$id',
     audioFormat: 'opus',
     cachedQuality: 'high',
     fileSizeBytes: fileSizeBytes,
@@ -266,6 +266,73 @@ void main() {
 
     expect(api.calls, 1);
     expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('concurrent triggers never download the same track twice', () async {
+    final bodies = <String, StreamController<Uint8List>>{};
+    adapter = FakeHttpAdapter((options) async {
+      final id = options.uri.pathSegments.last;
+      final body = StreamController<Uint8List>();
+      bodies[id] = body;
+      body.add(_bytes(300000, 1));
+      return ResponseBody(body.stream, HttpStatus.ok);
+    });
+
+    final service = buildService();
+    trackRepo.tracks['a'] = _track(id: 'a');
+    trackRepo.tracks['b'] = _track(id: 'b');
+    service.setTargetTracks([_track(id: 'a'), _track(id: 'b')]);
+    await _waitFor(() => adapter.requests.length == 2);
+
+    // A second trigger while both downloads are in flight must not start
+    // another transfer for the same tracks.
+    service.setTargetTracks([_track(id: 'a'), _track(id: 'b')]);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(adapter.requests.length, 2);
+    expect(
+      adapter.requests.map((request) => request.uri.pathSegments.last).toSet(),
+      {'a', 'b'},
+    );
+
+    for (final body in bodies.values) {
+      await body.close();
+    }
+    await _waitFor(
+      () => !service.isDownloading('a') && !service.isDownloading('b'),
+    );
+  });
+
+  test('respects the concurrency limit across triggers', () async {
+    final bodies = <String, StreamController<Uint8List>>{};
+    adapter = FakeHttpAdapter((options) async {
+      final id = options.uri.pathSegments.last;
+      final body = StreamController<Uint8List>();
+      bodies[id] = body;
+      body.add(_bytes(300000, 1));
+      return ResponseBody(body.stream, HttpStatus.ok);
+    });
+
+    final service = buildService();
+    for (final id in ['a', 'b', 'c']) {
+      trackRepo.tracks[id] = _track(id: id);
+    }
+    service.setTargetTracks([_track(id: 'a'), _track(id: 'b'), _track(id: 'c')]);
+    await _waitFor(() => adapter.requests.length == 2);
+
+    // Two downloads are active (the default limit off Wi-Fi); the third
+    // waits for a free slot.
+    await Future<void>.delayed(Duration.zero);
+    expect(adapter.requests.length, 2);
+
+    await bodies['a']?.close();
+    await bodies['b']?.close();
+    await _waitFor(() => adapter.requests.length == 3);
+    await bodies['c']?.close();
+    await _waitFor(
+      () => ['a', 'b', 'c'].every((id) => !service.isDownloading(id)),
+    );
   });
 
   test('dispose cancels running downloads and removes their partial file',
