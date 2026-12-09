@@ -568,8 +568,13 @@ class PlayerController extends StateNotifier<PlayerState> {
     final policy = _ref.read(cachePolicyProvider);
     // Single guard via CachePolicy — cache_download_service tidak lagi cek wifi
     if (settings != null) {
-      final conn = await Connectivity().checkConnectivity();
-      final results = conn.toList();
+      List<ConnectivityResult> results;
+      try {
+        results = (await Connectivity().checkConnectivity()).toList();
+      } catch (_) {
+        // A failing connectivity plugin must not break background caching.
+        results = const [];
+      }
       // policy expects List<ConnectivityResult> or single
       final allow = policy.shouldAllowDownloadFromResults(
         autoCacheEnabled: settings.autoCacheEnabled,
@@ -622,21 +627,29 @@ class PlayerController extends StateNotifier<PlayerState> {
     final existingMap = {for (final t in existingTracks) t.sourceId: t};
 
     final targets = <Track>[];
+    final pref = settings?.preferredAudioQuality.name ?? 'medium';
     for (final t in deduped) {
       final db = existingMap[t.sourceId];
       if (db != null && db.isCached) {
-        // Policy: jika cachedQuality lebih tinggi dari pref, jangan overwrite
-        final pref = settings?.preferredAudioQuality.name ?? 'medium';
+        // Policy: never overwrite a cached copy that is already better.
         if (policy.shouldSkipDueToHigherQuality(
             cachedQuality: db.cachedQuality, prefQuality: pref)) {
           continue;
         }
-        // Even if same quality but already cached, skip (avoid re-download)
-        if (db.cachedQuality == pref || db.isCached) {
-          // Only skip if DB indicates already cached with same/higher quality — but memory says not cached (stale)
-          // We treat as already cached -> skip download
-          continue;
-        }
+        // Upgrade only when the in-memory track already carries a stream at
+        // the preferred quality; otherwise the old URL would be stored under
+        // the new quality label.
+        final canUpgrade = policy.shouldUpgradeCache(
+              cachedQuality: db.cachedQuality,
+              prefQuality: pref,
+            ) &&
+            t.cachedQuality == pref &&
+            t.streamUrl != null;
+        if (!canUpgrade) continue;
+        // Keep the DB entry (and the old file) until the replacement is
+        // verified; the download service updates it afterwards.
+        targets.add(t.copyWith(isCached: false));
+        continue;
       }
       targets.add(t);
     }
@@ -888,21 +901,18 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
 
     bool shouldStreamOnly = false;
+    bool upgradePending = false;
 
-    // If the track is marked as cached, verify the file actually exists (async, non-blocking).
+    // If the track is marked as cached, verify the file actually exists.
     if (track.isCached && track.localAudioPath != null) {
       final fileExists = await File(track.localAudioPath!).exists();
       if (fileExists) {
         final prefIdx = qualityIndex(prefQualityStr);
         final cacheIdx = qualityIndex(track.cachedQuality);
         if (prefIdx > cacheIdx) {
-          try {
-            await File(track.localAudioPath!).delete();
-          } catch (e) {
-            _log.d("Failed to delete old cache: \$e");
-          }
-          // Clear memory cache flag to force streaming/re-downloading
-          track = track.copyWith(isCached: false, localAudioPath: null);
+          // Keep the old file and its database metadata until a verified
+          // replacement exists: the cached copy must stay playable offline.
+          upgradePending = true;
         } else if (prefIdx < cacheIdx) {
           shouldStreamOnly = true;
           // Don't overwrite the high-quality DB entry! Just clear memory so it streams low quality
@@ -919,6 +929,10 @@ class PlayerController extends StateNotifier<PlayerState> {
 
     final isOnline = _ref.read(connectivityProvider).value ?? true;
     if (!isOnline) {
+      if (upgradePending) {
+        // Offline: the existing download is still the best copy available.
+        return track;
+      }
       _log.d("Offline and track not cached");
       return null;
     }
