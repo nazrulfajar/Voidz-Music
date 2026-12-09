@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
@@ -29,6 +28,7 @@ import '../../../library/di/library_providers.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
+import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
 
 final playerControllerProvider =
@@ -124,7 +124,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   bool _isResolvingNext = false;
   bool _isFetchingUpNext = false;
   int _queueSessionId = 0;
-  final Map<String, Map<String, String>> _trackHeaders = {};
+  late final TrackStreamResolver _streamResolver;
   final Logger _log = Logger();
   Timer? _saveDebounce;
   final List<StreamSubscription> _subscriptions = [];
@@ -177,6 +177,10 @@ class PlayerController extends StateNotifier<PlayerState> {
       isDisposed: () => _disposed,
     );
     _autoQueueAppender = AutoQueueAppender(apiService: _apiService);
+    _streamResolver = TrackStreamResolver(
+      apiService: _apiService,
+      trackRepository: _trackRepo,
+    );
     _initStreams();
     // Wire audio focus check to AudioPlayerService
     _audioService.setAudioFocusCheck(() {
@@ -206,7 +210,9 @@ class PlayerController extends StateNotifier<PlayerState> {
         final rawHeaders = data['headers'];
         final Map<String, String>? headers = rawHeaders?.map<String, String>(
             (k, v) => MapEntry(k.toString(), v.toString()));
-        if (headers != null) _trackHeaders[owner.sourceId] = headers;
+        if (headers != null) {
+          _streamResolver.setHeaders(owner.sourceId, headers);
+        }
         final current = _queue.trackAt(idx);
         if (current != null) {
           _queue.replaceAt(
@@ -431,7 +437,8 @@ class PlayerController extends StateNotifier<PlayerState> {
             final isLocal = fresh.isCached && fresh.localAudioPath != null;
             final uri = isLocal ? fresh.localAudioPath! : fresh.streamUrl!;
             final source = _audioService.createAudioSourceFromTrack(uri, fresh,
-                headers: _trackHeaders[fresh.sourceId], isLocal: isLocal);
+                headers: _streamResolver.headersFor(fresh.sourceId),
+                isLocal: isLocal);
             // Keep queue in sync
             _queue.replaceCurrent(fresh);
             _syncQueueState();
@@ -513,7 +520,8 @@ class PlayerController extends StateNotifier<PlayerState> {
         isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
 
     final source = _audioService.createAudioSourceFromTrack(uri, resolvedTrack,
-        headers: _trackHeaders[resolvedTrack.sourceId], isLocal: isLocal);
+        headers: _streamResolver.headersFor(resolvedTrack.sourceId),
+        isLocal: isLocal);
 
     try {
       await _audioService.startPlaylist([source]);
@@ -640,7 +648,7 @@ class PlayerController extends StateNotifier<PlayerState> {
 
                 final source = _audioService.createAudioSourceFromTrack(
                     uri, resolvedTrack,
-                    headers: _trackHeaders[resolvedTrack.sourceId],
+                    headers: _streamResolver.headersFor(resolvedTrack.sourceId),
                     isLocal: isLocal);
                 await _audioService.appendToPlaylist(source);
                 if (_isStale(sessionId)) break;
@@ -698,7 +706,7 @@ class PlayerController extends StateNotifier<PlayerState> {
 
               final source = _audioService.createAudioSourceFromTrack(
                   uri, resolvedTrack,
-                  headers: _trackHeaders[resolvedTrack.sourceId],
+                  headers: _streamResolver.headersFor(resolvedTrack.sourceId),
                   isLocal: isLocal);
               await _audioService.appendToPlaylist(source);
               if (_isStale(sessionId)) break;
@@ -800,146 +808,47 @@ class PlayerController extends StateNotifier<PlayerState> {
 
   Future<Track?> _resolveTrack(Track track) async {
     if (_disposed) return null;
-    // Local device songs: ponytail — jangan blok dengan File.exists per track (lag).
-    // File stat dihapus; jika file hilang, playback akan fail dan akan di-clean next scan atau saat error.
-    if (track.source == TrackSource.local) {
-      if (track.localAudioPath != null && track.localAudioPath!.isNotEmpty) {
-        return track;
-      }
-      return null;
-    }
-
     final settings = _ref.read(appSettingsProvider).value;
     final prefQuality = settings?.preferredAudioQuality ?? AudioQuality.medium;
-    final prefQualityStr = prefQuality.name;
-
-    int qualityIndex(String? q) {
-      if (q == 'high') return 2;
-      if (q == 'medium') return 1;
-      return 0; // low or null
+    final resolution = await _streamResolver.resolve(
+      track,
+      preferredQuality: prefQuality.name,
+      isOnline: () => _ref.read(connectivityProvider).value ?? true,
+      isStale: () => _disposed,
+    );
+    if (resolution.needsPreRefresh) {
+      _preRefreshStream(track, prefQuality.name);
     }
+    return resolution.track;
+  }
 
-    bool shouldStreamOnly = false;
-    bool upgradePending = false;
-
-    // If the track is marked as cached, verify the file actually exists.
-    if (track.isCached && track.localAudioPath != null) {
-      final fileExists = await File(track.localAudioPath!).exists();
-      if (fileExists) {
-        final prefIdx = qualityIndex(prefQualityStr);
-        final cacheIdx = qualityIndex(track.cachedQuality);
-        if (prefIdx > cacheIdx) {
-          // Keep the old file and its database metadata until a verified
-          // replacement exists: the cached copy must stay playable offline.
-          upgradePending = true;
-        } else if (prefIdx < cacheIdx) {
-          shouldStreamOnly = true;
-          // Don't overwrite the high-quality DB entry! Just clear memory so it streams low quality
-          track = track.copyWith(isCached: false, localAudioPath: null);
-        } else {
-          return track; // File exists and quality matches or is better
+  /// Fire-and-forget pre-refresh for an about-to-expire URL. The result only
+  /// lands in the queue when the session that asked for it is still current.
+  void _preRefreshStream(Track track, String quality) {
+    final sessionId = _queueSessionId;
+    _apiService
+        .resolve(track.sourceId, source: track.source.name, quality: quality)
+        .then((fresh) {
+      if (_disposed || !_isCurrentSession(sessionId)) return;
+      final idx = _queue.indexOfSourceId(track.sourceId);
+      if (idx != -1) {
+        final queued = _queue.trackAt(idx);
+        if (queued != null) {
+          _queue.replaceAt(
+            idx,
+            queued.copyWith(
+              streamUrl: fresh['stream_url'],
+              streamUrlExpiresAt: DateTime.tryParse(fresh['expires_at'] ?? ''),
+            ),
+          );
+          _syncQueueState();
         }
-      } else {
-        // File is missing. Strip cache flags so we don't try to play a missing file.
-        track = track.copyWith(isCached: false, localAudioPath: null);
-        await _trackRepo.updateTrack(track);
       }
-    }
-
-    if (_disposed) return null;
-    final isOnline = _ref.read(connectivityProvider).value ?? true;
-    if (!isOnline) {
-      if (upgradePending) {
-        // Offline: the existing download is still the best copy available.
-        return track;
-      }
-      _log.d("Offline and track not cached");
-      return null;
-    }
-
-    // URLs from the old androidSdkless/ios clients only serve ~1 MiB on
-    // music content. Refresh them once so playback starts with VISIONOS.
-    final isLegacyClientUrl =
-        track.streamUrl != null && !track.streamUrl!.contains('c=VISIONOS');
-
-    // Premium: pre-refresh if expires within 15m (YT Music behavior)
-    if (!isLegacyClientUrl &&
-        track.streamUrl != null &&
-        track.streamUrlExpiresAt != null &&
-        track.streamUrlExpiresAt!
-            .isAfter(DateTime.now().add(const Duration(minutes: 15)))) {
-      return track;
-    }
-    // If expires within 15m, treat as stale and re-resolve in background but still return current if not yet expired
-    final isExpiringSoon = !isLegacyClientUrl &&
-        track.streamUrl != null &&
-        track.streamUrlExpiresAt != null &&
-        track.streamUrlExpiresAt!.isAfter(DateTime.now()) &&
-        track.streamUrlExpiresAt!
-            .isBefore(DateTime.now().add(const Duration(minutes: 15)));
-    if (isExpiringSoon) {
-      // Fire-and-forget pre-refresh for next time. The result only lands in
-      // the queue if the session that asked for it is still current.
-      final sessionId = _queueSessionId;
-      _apiService
-          .resolve(track.sourceId,
-              source: track.source.name, quality: prefQualityStr)
-          .then((fresh) {
-        if (_disposed || !_isCurrentSession(sessionId)) return;
-        final idx = _queue.indexOfSourceId(track.sourceId);
-        if (idx != -1) {
-          final queued = _queue.trackAt(idx);
-          if (queued != null) {
-            _queue.replaceAt(
-              idx,
-              queued.copyWith(
-                streamUrl: fresh['stream_url'],
-                streamUrlExpiresAt:
-                    DateTime.tryParse(fresh['expires_at'] ?? ''),
-              ),
-            );
-            _syncQueueState();
-          }
-        }
-      }).catchError((_) {});
-      return track; // Use current URL for now, fresh will be used next time
-    }
-
-    try {
-      final resolveData = await _apiService.resolve(
-        track.sourceId,
-        source: track.source.name,
-        quality: prefQualityStr,
-      );
-      final rawHeaders = resolveData['headers'];
-      if (rawHeaders != null) {
-        _trackHeaders[track.sourceId] = rawHeaders.map<String, String>(
-            (key, value) => MapEntry(key.toString(), value.toString()));
-      }
-
-      final updatedTrack = track.copyWith(
-        streamUrl: resolveData['stream_url'],
-        streamUrlExpiresAt: DateTime.tryParse(resolveData['expires_at'] ?? ''),
-        audioFormat: resolveData['format'],
-        bitrateKbps: resolveData['bitrate_kbps'],
-        fileSizeBytes: resolveData['file_size_bytes'],
-        cachedQuality: prefQualityStr,
-        isCached: false, // Reset cache flags in case the file was missing
-        localAudioPath: null,
-      );
-
-      if (!shouldStreamOnly) {
-        await _trackRepo.saveTrack(updatedTrack);
-      }
-      return updatedTrack;
-    } catch (e) {
-      _log.d("Resolve error: $e");
-      return null;
-    }
+    }).catchError((_) {});
   }
 
   Map<String, String>? getHeaders(String sourceId) {
-    return _trackHeaders[sourceId];
+    return _streamResolver.headersFor(sourceId);
   }
 
   /// Live progress streams exposed for the progress providers. [PlayerState]
@@ -1061,7 +970,8 @@ class PlayerController extends StateNotifier<PlayerState> {
         isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
 
     final source = _audioService.createAudioSourceFromTrack(uri, resolvedTrack,
-        headers: _trackHeaders[resolvedTrack.sourceId], isLocal: isLocal);
+        headers: _streamResolver.headersFor(resolvedTrack.sourceId),
+        isLocal: isLocal);
 
     try {
       await _audioService.startPlaylist([source]);
@@ -1327,7 +1237,7 @@ class PlayerController extends StateNotifier<PlayerState> {
       // Skip jika streamUrl belum resolve dan bukan cached (mis offline)
       if (!isLocal && (t.streamUrl == null || t.streamUrl!.isEmpty)) continue;
       final src = _audioService.createAudioSourceFromTrack(uri, t,
-          headers: _trackHeaders[t.sourceId], isLocal: isLocal);
+          headers: _streamResolver.headersFor(t.sourceId), isLocal: isLocal);
       windowSources.add(src);
       if (idx == _queue.currentIndex) {
         initialIndexInWindow = windowSources.length - 1;
@@ -1367,7 +1277,8 @@ class PlayerController extends StateNotifier<PlayerState> {
             isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
         final source = _audioService.createAudioSourceFromTrack(
             uri, resolvedTrack,
-            headers: _trackHeaders[resolvedTrack.sourceId], isLocal: isLocal);
+            headers: _streamResolver.headersFor(resolvedTrack.sourceId),
+            isLocal: isLocal);
         await _audioService.startPlaylist([source]);
         if (!_isCurrentSession(sessionId)) return;
         _windowStartQueueIndex = _queue.currentIndex;
