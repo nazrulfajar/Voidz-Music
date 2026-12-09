@@ -154,3 +154,89 @@ Future<String> buildLegacyCachePath(String sourceId, String ext) async {
   final docDir = await getApplicationDocumentsDirectory();
   return '${docDir.path}/music_cache/$sourceId.$ext';
 }
+
+String _baseName(String path) => path.split(RegExp(r'[/\\]')).last;
+
+/// Names this app itself writes into the cache directory.
+///
+/// Anything that does not match is never swept.
+final RegExp _managedCacheName = RegExp(
+  r'^.+_(?:(?:low|medium|high)_)?'
+  r'(?:opus|aac|mp3|m4a|webm|ogg|flac|mp4)\.'
+  r'(?:opus|aac|mp3|m4a|webm|ogg|flac|mp4)$'
+  r'|^.+_thumb(?:_w\d+)?\.(?:jpg|jpeg|png|webp)$',
+  caseSensitive: false,
+);
+
+/// Plans which cache files are orphans (no database owner).
+///
+/// Conservative by design: a file is only returned when its name follows the
+/// app's own cache naming AND no [knownSourceIds] entry owns it AND the
+/// database does not reference it. Everything else is kept.
+List<String> planOrphanCacheSweep({
+  required Iterable<String> fileNames,
+  required Set<String> referencedFileNames,
+  required Set<String> knownSourceIds,
+}) {
+  final lowerIds = knownSourceIds.map((id) => id.toLowerCase()).toList();
+  final orphans = <String>[];
+  for (final name in fileNames) {
+    if (referencedFileNames.contains(name)) continue;
+    final lower = name.toLowerCase();
+    final withoutPart =
+        lower.endsWith('.part') ? lower.substring(0, lower.length - 5) : lower;
+    if (!_managedCacheName.hasMatch(withoutPart)) continue;
+    final owned = lowerIds.any((id) =>
+        withoutPart == id ||
+        withoutPart.startsWith('${id}_') ||
+        withoutPart.startsWith('$id.'));
+    if (owned) continue;
+    orphans.add(name);
+  }
+  return orphans;
+}
+
+/// Deletes cache files the database no longer references.
+///
+/// Only this app's managed files are touched; returns the number of removed
+/// files and never throws.
+Future<int> sweepOrphanCacheFiles(Isar isar) async {
+  try {
+    final dir = await getCacheDir();
+    if (!await dir.exists()) return 0;
+    final tracks = await isar.trackModels.where().findAll();
+    final referenced = <String>{};
+    final knownSourceIds = <String>{};
+    for (final track in tracks) {
+      knownSourceIds.add(track.sourceId);
+      for (final path in [track.localAudioPath, track.localThumbnailPath]) {
+        if (path != null && path.isNotEmpty) referenced.add(_baseName(path));
+      }
+    }
+    final fileNames = <String>[];
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is File) fileNames.add(_baseName(entity.path));
+    }
+    final orphans = planOrphanCacheSweep(
+      fileNames: fileNames,
+      referencedFileNames: referenced,
+      knownSourceIds: knownSourceIds,
+    );
+    var removed = 0;
+    for (final name in orphans) {
+      try {
+        await File('${dir.path}${Platform.pathSeparator}$name').delete();
+        removed++;
+      } catch (_) {
+        // Best effort: a locked file is retried on the next startup.
+      }
+    }
+    if (removed > 0) {
+      appLogger.d('Cache sweep removed $removed orphan file(s)');
+    }
+    return removed;
+  } catch (e) {
+    appLogger.d('Cache sweep failed (non-fatal): $e');
+    return 0;
+  }
+}
