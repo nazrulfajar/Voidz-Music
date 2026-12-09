@@ -27,6 +27,7 @@ import '../../../library/presentation/providers/playlist_provider.dart';
 import '../../../library/presentation/providers/playlist_detail_provider.dart';
 import '../../../library/di/library_providers.dart';
 import '../../../home/presentation/providers/home_provider.dart';
+import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
 import 'sleep_timer_provider.dart';
 
@@ -128,6 +129,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   Timer? _saveDebounce;
   final List<StreamSubscription> _subscriptions = [];
   late final PlayHistoryRecorder _historyRecorder;
+  late final AutoQueueAppender _autoQueueAppender;
   int _consecutiveResolveFailures = 0;
   String? _last403TrackId;
   DateTime? _last403RestartAt;
@@ -174,6 +176,7 @@ class PlayerController extends StateNotifier<PlayerState> {
       },
       isDisposed: () => _disposed,
     );
+    _autoQueueAppender = AutoQueueAppender(apiService: _apiService);
     _initStreams();
     // Wire audio focus check to AudioPlayerService
     _audioService.setAudioFocusCheck(() {
@@ -774,33 +777,18 @@ class PlayerController extends StateNotifier<PlayerState> {
     final sessionId = _queueSessionId;
     _isFetchingUpNext = true;
     try {
-      // Use the very last track in the queue as the seed to generate infinite recommendations.
+      // Use the very last track in the queue as the seed to generate
+      // infinite recommendations.
       final seedTrack = _queue.lastTrack;
       if (seedTrack == null) return;
 
-      final upNextData = await _apiService.getUpNext(seedTrack.sourceId);
-      // A newer session owns the queue now: never append its results.
-      if (_isStale(sessionId)) return;
-
-      if (upNextData.isNotEmpty) {
-        final newTracks = upNextData
-            .map((json) => Track.fromJson(json as Map<String, dynamic>))
-            .toList();
-
-        // Prevent duplicating tracks already in queue
-        final existingIds = _queue.sourceIds;
-        final tracksToAdd = newTracks
-            .where((t) => !existingIds.contains(t.sourceId))
-            .take(10)
-            .toList();
-
-        if (tracksToAdd.isNotEmpty) {
-          final added = _queue.appendAuto(tracksToAdd);
-          if (added > 0) _syncQueueState();
-        }
-      }
-    } catch (e) {
-      _log.d('Failed to fetch auto queue: $e');
+      await _autoQueueAppender.appendNext(
+        seedSourceId: seedTrack.sourceId,
+        existingIds: () => _queue.sourceIds,
+        isStale: () => _isStale(sessionId),
+        appendAuto: _queue.appendAuto,
+        onQueueChanged: _syncQueueState,
+      );
     } finally {
       // Only the owning session may clear the flag: a newer fetch may already
       // have set it for a different queue.
