@@ -94,3 +94,6 @@ List<Track> filterTracksByQuery(List<Track> tracks, String query) {
         (t.album?.toLowerCase().contains(q) ?? false);
   }).toList();
 }
+
+/// Which device list the screen is showing.
+enum DeviceFilter { songs, artists, albums }

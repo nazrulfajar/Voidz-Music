@@ -16,6 +16,7 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
+import '../widgets/device_songs_actions.dart';
 import '../widgets/device_songs_header.dart';
 import '../widgets/device_songs_search_bar.dart';
 import '../widgets/device_songs_helpers.dart';
@@ -23,8 +24,6 @@ import '../widgets/device_songs_options_sheet.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-
-enum DeviceFilter { songs, artists, albums }
 
 class DeviceSongsScreen extends ConsumerStatefulWidget {
   const DeviceSongsScreen({super.key});
@@ -138,220 +137,31 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                             .read(deviceScanControllerProvider.notifier)
                             .scan(),
                       ),
-                    // Drill header Play/Acak
                     if (hasDrill)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: deviceAsync.when(
-                            data: (tracks) {
-                              final List<Track> groupTracks;
-                              if (isAlbumDetail) {
-                                groupTracks = sortedAlbumTracks(
-                                  groupTracksByAlbum(
-                                          tracks, l10n)[_selectedAlbumKey] ??
-                                      [],
-                                );
-                              } else {
-                                groupTracks = tracks
-                                    .where((t) => t.artist == _selectedArtist)
-                                    .toList();
-                              }
-                              final filtered =
-                                  filterTracksByQuery(groupTracks, _query);
-                              if (filtered.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              final playQueue = isAlbumDetail
-                                  ? sortedAlbumTracks(filtered)
-                                  : filtered;
-                              return Wrap(
-                                spacing: AppSpacing.sm,
-                                runSpacing: AppSpacing.xs,
-                                children: [
-                                  ElevatedButton.icon(
-                                    icon:
-                                        const Icon(Icons.play_arrow, size: 20),
-                                    label: Text(
-                                      '${l10n.commonPlay} '
-                                      '${l10n.commonSongCount(playQueue.length)}',
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: t.accent,
-                                      foregroundColor: t.onAccent,
-                                      minimumSize: const Size(0, 48),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadius.full),
-                                      ),
-                                    ),
-                                    onPressed: () => ref
-                                        .read(playerControllerProvider.notifier)
-                                        .playTrack(
-                                          playQueue.first,
-                                          queue: playQueue,
-                                        ),
-                                  ),
-                                  OutlinedButton.icon(
-                                    icon: const Icon(Icons.shuffle, size: 18),
-                                    label: Text(l10n.commonShuffle),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: t.textPrimary,
-                                      side: BorderSide(color: t.border),
-                                      minimumSize: const Size(0, 48),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadius.full),
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      final shuffled = List<Track>.of(playQueue)
-                                        ..shuffle();
-                                      ref
-                                          .read(
-                                              playerControllerProvider.notifier)
-                                          .playTrack(
-                                            shuffled.first,
-                                            queue: shuffled,
-                                          );
-                                    },
-                                  ),
-                                ],
-                              );
-                            },
-                            loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
-                          ),
-                        ),
+                      DeviceSongsDrillActions(
+                        deviceAsync: deviceAsync,
+                        isAlbumDetail: isAlbumDetail,
+                        selectedAlbumKey: _selectedAlbumKey,
+                        selectedArtist: _selectedArtist,
+                        query: _query,
+                        onPlayQueue: (queue) => ref
+                            .read(playerControllerProvider.notifier)
+                            .playTrack(queue.first, queue: queue),
                       ),
-                    // Filter chips — token fill, no blur
                     if (!hasDrill)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 4,
-                          ),
-                          child: deviceAsync.when(
-                            data: (tracks) {
-                              if (tracks.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              final artists = groupTracksByArtist(tracks, l10n);
-                              final albums = groupTracksByAlbum(tracks, l10n);
-                              return SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    _GlassFilterChip(
-                                      label: '${l10n.searchFilterSongs} • '
-                                          '${tracks.length}',
-                                      selected: _filter == DeviceFilter.songs,
-                                      onSelected: () => setState(
-                                        () => _filter = DeviceFilter.songs,
-                                      ),
-                                    ),
-                                    _GlassFilterChip(
-                                      label: '${l10n.searchFilterArtists} • '
-                                          '${artists.length}',
-                                      selected: _filter == DeviceFilter.artists,
-                                      onSelected: () => setState(
-                                        () => _filter = DeviceFilter.artists,
-                                      ),
-                                    ),
-                                    _GlassFilterChip(
-                                      label: '${l10n.searchFilterAlbums} • '
-                                          '${albums.length}',
-                                      selected: _filter == DeviceFilter.albums,
-                                      onSelected: () => setState(
-                                        () => _filter = DeviceFilter.albums,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                            loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
-                          ),
-                        ),
+                      DeviceSongsFilterChips(
+                        deviceAsync: deviceAsync,
+                        filter: _filter,
+                        onFilterChanged: (filter) =>
+                            setState(() => _filter = filter),
                       ),
-                    // Play All / Acak for songs tab
                     if (!hasDrill && _filter == DeviceFilter.songs)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: deviceAsync.when(
-                            data: (tracks) {
-                              if (tracks.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              final filtered =
-                                  filterTracksByQuery(tracks, _query);
-                              if (filtered.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              return Wrap(
-                                spacing: AppSpacing.sm,
-                                runSpacing: AppSpacing.xs,
-                                children: [
-                                  ElevatedButton.icon(
-                                    icon:
-                                        const Icon(Icons.play_arrow, size: 20),
-                                    label: Text(l10n.commonPlayAll),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: t.accent,
-                                      foregroundColor: t.onAccent,
-                                      minimumSize: const Size(0, 48),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadius.full),
-                                      ),
-                                    ),
-                                    onPressed: () => ref
-                                        .read(playerControllerProvider.notifier)
-                                        .playTrack(
-                                          filtered.first,
-                                          queue: filtered,
-                                        ),
-                                  ),
-                                  OutlinedButton.icon(
-                                    icon: const Icon(Icons.shuffle, size: 18),
-                                    label: Text(l10n.commonShuffle),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: t.textPrimary,
-                                      side: BorderSide(color: t.border),
-                                      minimumSize: const Size(0, 48),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadius.full),
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      final shuffled = List<Track>.of(filtered)
-                                        ..shuffle();
-                                      ref
-                                          .read(
-                                              playerControllerProvider.notifier)
-                                          .playTrack(
-                                            shuffled.first,
-                                            queue: shuffled,
-                                          );
-                                    },
-                                  ),
-                                ],
-                              );
-                            },
-                            loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
-                          ),
-                        ),
+                      DeviceSongsPlayAllBar(
+                        deviceAsync: deviceAsync,
+                        query: _query,
+                        onPlayQueue: (queue) => ref
+                            .read(playerControllerProvider.notifier)
+                            .playTrack(queue.first, queue: queue),
                       ),
                     const SliverToBoxAdapter(
                       child: SizedBox(height: AppSpacing.xs),
@@ -941,45 +751,6 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-/// Device filter chip on the v3 chip tokens. Chips never blur (§0.2).
-class _GlassFilterChip extends StatelessWidget {
-  const _GlassFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = AppGlass.of(context);
-    final t = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        backgroundColor: glass.chipSubtleFill,
-        selectedColor: glass.chipSelectedFill,
-        labelStyle: TextStyle(
-          color: selected ? t.textPrimary : t.textSecondary,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-        ),
-        side: BorderSide(
-          color: selected ? glass.chipSelectedBorder : glass.chipSubtleBorder,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
       ),
     );
   }
