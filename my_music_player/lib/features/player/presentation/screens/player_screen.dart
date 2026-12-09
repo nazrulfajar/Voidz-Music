@@ -21,6 +21,7 @@ import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../domain/entities/track.dart';
 import '../providers/player_controller.dart';
+import '../providers/player_progress_provider.dart';
 import '../widgets/queue_view.dart';
 import '../widgets/sleep_timer_sheet.dart';
 
@@ -78,12 +79,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   GlassQuality get _headerQuality => widget.glassQuality == GlassQuality.blurred
       ? GlassQuality.frosted
       : widget.glassQuality;
-
-  String _formatDuration(Duration d) {
-    final minutes = d.inMinutes;
-    final seconds = d.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
 
   Duration _motion(BuildContext context, int milliseconds) {
     return MediaQuery.disableAnimationsOf(context)
@@ -351,9 +346,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ],
                         _buildTitleRow(context, track, tokens),
                         const SizedBox(height: AppSpacing.space2),
-                        _buildSeek(context, playerState, tokens),
-                        const SizedBox(height: AppSpacing.space1),
-                        _buildTimes(playerState, tokens),
+                        _SeekBar(tokens: tokens),
                         if (playerState.errorMessage != null) ...[
                           const SizedBox(height: AppSpacing.space4),
                           _buildErrorCard(playerState, track),
@@ -455,9 +448,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 children: [
                                   _buildTitleRow(context, track, tokens),
                                   const SizedBox(height: AppSpacing.md),
-                                  _buildSeek(context, playerState, tokens),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  _buildTimes(playerState, tokens),
+                                  _SeekBar(tokens: tokens),
                                   if (playerState.errorMessage != null) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     _buildErrorCard(playerState, track),
@@ -789,78 +780,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           onPressed: () {
             ref.read(playerControllerProvider.notifier).toggleLike();
           },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSeek(
-    BuildContext context,
-    PlayerState playerState,
-    AppColorTokens tokens,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        activeTrackColor: tokens.accent,
-        inactiveTrackColor: tokens.track,
-        thumbColor: tokens.accent,
-        trackHeight: 5,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-      ),
-      child: SizedBox(
-        height: _PlayerLayout.secondaryControlSize,
-        child: MergeSemantics(
-          child: Semantics(
-            label: l10n.playerSeekPosition,
-            child: Slider(
-              padding: EdgeInsets.zero,
-              value: playerState.position.inMilliseconds.toDouble().clamp(
-                    0.0,
-                    playerState.duration.inMilliseconds > 0
-                        ? playerState.duration.inMilliseconds.toDouble()
-                        : 1.0,
-                  ),
-              max: playerState.duration.inMilliseconds > 0
-                  ? playerState.duration.inMilliseconds.toDouble()
-                  : 1.0,
-              semanticFormatterCallback: (value) {
-                final current = _formatDuration(
-                  Duration(milliseconds: value.toInt()),
-                );
-                final total = _formatDuration(playerState.duration);
-                return '$current / $total';
-              },
-              onChanged: (value) {
-                ref
-                    .read(playerControllerProvider.notifier)
-                    .seek(Duration(milliseconds: value.toInt()));
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimes(PlayerState playerState, AppColorTokens tokens) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          _formatDuration(playerState.position),
-          style: TextStyle(
-            fontSize: 11,
-            color: tokens.textSecondary,
-          ),
-        ),
-        Text(
-          _formatDuration(playerState.duration),
-          style: TextStyle(
-            fontSize: 11,
-            color: tokens.textSecondary,
-          ),
         ),
       ],
     );
@@ -1338,6 +1257,103 @@ class _DoubleTapArtworkState extends State<DoubleTapArtwork>
           ),
         ),
       ),
+    );
+  }
+}
+
+String _formatDuration(Duration d) {
+  final minutes = d.inMinutes;
+  final seconds = d.inSeconds % 60;
+  return '$minutes:${seconds.toString().padLeft(2, '0')}';
+}
+
+/// Seek slider and time labels.
+///
+/// Lives in its own consumer so position ticks rebuild only this strip, and
+/// keeps the thumb under the finger while dragging: the engine is only seeked
+/// once, on release.
+class _SeekBar extends ConsumerStatefulWidget {
+  const _SeekBar({required this.tokens});
+
+  final AppColorTokens tokens;
+
+  @override
+  ConsumerState<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends ConsumerState<_SeekBar> {
+  double? _dragValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = widget.tokens;
+    final playback = ref.watch(playerProgressProvider);
+    final livePosition = playback.position;
+    final duration = playback.duration;
+    final maxMs =
+        duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
+    final position = _dragValue != null
+        ? Duration(milliseconds: _dragValue!.toInt())
+        : livePosition;
+
+    return Column(
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: tokens.accent,
+            inactiveTrackColor: tokens.track,
+            thumbColor: tokens.accent,
+            trackHeight: 5,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+          ),
+          child: SizedBox(
+            height: _PlayerLayout.secondaryControlSize,
+            child: MergeSemantics(
+              child: Semantics(
+                label: l10n.playerSeekPosition,
+                child: Slider(
+                  padding: EdgeInsets.zero,
+                  value: (_dragValue ?? livePosition.inMilliseconds.toDouble())
+                      .clamp(0.0, maxMs),
+                  max: maxMs,
+                  semanticFormatterCallback: (value) {
+                    final current = _formatDuration(
+                      Duration(milliseconds: value.toInt()),
+                    );
+                    final total = _formatDuration(duration);
+                    return '$current / $total';
+                  },
+                  onChanged: (value) {
+                    setState(() => _dragValue = value);
+                  },
+                  onChangeEnd: (value) {
+                    ref
+                        .read(playerControllerProvider.notifier)
+                        .seek(Duration(milliseconds: value.toInt()));
+                    setState(() => _dragValue = null);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space1),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              _formatDuration(position),
+              style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+            ),
+            Text(
+              _formatDuration(duration),
+              style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -16,6 +16,7 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
+import '../../../player/presentation/providers/player_progress_provider.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../providers/home_provider.dart';
 import '../providers/mood_mix_provider.dart';
@@ -70,17 +71,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isCardCurrent = cardTrack != null &&
         playerState.currentTrack?.sourceId == cardTrack.sourceId;
     final cardQueue = isCardCurrent ? playerState.currentQueue : recentTracks;
+    // Only the finished flag is watched here: position ticks must not rebuild
+    // the whole home screen, the progress bar consumes them itself.
     final isCardFinished = isCardCurrent &&
-        playerState.duration > Duration.zero &&
-        playerState.position >= playerState.duration;
+        ref.watch(
+          playerProgressProvider.select(
+            (progress) =>
+                progress.duration > Duration.zero &&
+                progress.position >= progress.duration,
+          ),
+        );
     final isCardPlaying =
         isCardCurrent && playerState.isPlaying && !isCardFinished;
-    final cardProgress =
-        isCardCurrent && playerState.duration.inMilliseconds > 0
-            ? (playerState.position.inMilliseconds /
-                    playerState.duration.inMilliseconds)
-                .clamp(0.0, 1.0)
-            : 0.0;
 
     void onCardTap() {
       if (cardTrack == null) return;
@@ -164,7 +166,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           track: cardTrack,
                           isCurrent: isCardCurrent,
                           isPlaying: isCardPlaying,
-                          progress: cardProgress,
                           onTap: onCardTap,
                         )
                       else
@@ -420,14 +421,12 @@ class _ContinueListeningCard extends StatelessWidget {
     required this.track,
     required this.isCurrent,
     required this.isPlaying,
-    required this.progress,
     required this.onTap,
   });
 
   final Track track;
   final bool isCurrent;
   final bool isPlaying;
-  final double progress;
   final VoidCallback onTap;
 
   @override
@@ -510,9 +509,24 @@ class _ContinueListeningCard extends StatelessWidget {
                               ),
                               alignment: Alignment.centerLeft,
                               child: isCurrent
-                                  ? FractionallySizedBox(
-                                      widthFactor: progress,
-                                      child: Container(color: tokens.accent),
+                                  ? Consumer(
+                                      builder: (context, ref, _) {
+                                        final playback =
+                                            ref.watch(playerProgressProvider);
+                                        final position = playback.position;
+                                        final duration = playback.duration;
+                                        final fraction =
+                                            duration.inMilliseconds > 0
+                                                ? (position.inMilliseconds /
+                                                        duration.inMilliseconds)
+                                                    .clamp(0.0, 1.0)
+                                                : 0.0;
+                                        return FractionallySizedBox(
+                                          widthFactor: fraction,
+                                          child:
+                                              Container(color: tokens.accent),
+                                        );
+                                      },
                                     )
                                   : null,
                             ),

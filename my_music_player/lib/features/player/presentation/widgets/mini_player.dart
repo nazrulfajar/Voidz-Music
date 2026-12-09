@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../providers/player_controller.dart';
+import '../providers/player_progress_provider.dart';
 
 /// Mini-player from `docs/DESIGN_SYSTEM.md` §6.1: 66dp, r20, glass chrome,
 /// 1px border, 46dp artwork and 2dp progress. No colour.
@@ -198,11 +199,9 @@ class _MiniPlayerProgress extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final (position, duration) = ref.watch(
-      playerControllerProvider.select(
-        (state) => (state.position, state.duration),
-      ),
-    );
+    final playback = ref.watch(playerProgressProvider);
+    final position = playback.position;
+    final duration = playback.duration;
     final progress = duration.inMilliseconds > 0
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;

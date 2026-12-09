@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
+import '../../../player/presentation/providers/player_progress_provider.dart';
 import '../../domain/entities/lyrics.dart';
 import '../providers/lyrics_provider.dart';
 
@@ -122,6 +123,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     final lyricsAsync = ref.watch(currentLyricsProvider);
     final parsedLyrics = ref.watch(parsedLyricsProvider);
     final playerState = ref.watch(playerControllerProvider);
+    final progressPosition = ref.watch(playerProgressProvider).position;
     final theme = Theme.of(context);
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
@@ -202,7 +204,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
 
               final parsed = parsedLyrics!;
               final activeIndex = parsed.getActiveLineIndex(
-                playerState.position,
+                progressPosition,
               );
 
               WidgetsBinding.instance.addPostFrameCallback((_) {

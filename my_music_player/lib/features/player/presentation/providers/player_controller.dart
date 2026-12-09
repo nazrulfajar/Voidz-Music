@@ -43,7 +43,16 @@ class PlayerState {
   final List<Track> currentQueue;
   final int currentIndex;
   final bool isPlaying;
+
+  /// Snapshot of the engine position at the last state change.
+  ///
+  /// Live progress comes from `playerPositionProvider` / `playerProgressProvider`;
+  /// this value only seeds progress widgets before the engine streams its
+  /// first tick (for example a restored queue that is still paused). It is
+  /// never updated by the 200 ms position stream.
   final Duration position;
+
+  /// Snapshot of the media duration, see [position].
   final Duration duration;
   final LoopMode loopMode;
   final bool isShuffleEnabled;
@@ -334,26 +343,6 @@ class PlayerController extends StateNotifier<PlayerState> {
     _subscriptions.add(_audioService.player.playbackEventStream
         .listen((event) {}, onError: (Object e, StackTrace stackTrace) {
       _handlePlaybackError(e);
-    }));
-
-    // Throttle position update ke 200ms untuk hindari rebuild flood (lag local)
-    Duration lastPos = Duration.zero;
-    DateTime lastPosTime = DateTime.fromMillisecondsSinceEpoch(0);
-    _subscriptions.add(_audioService.player.positionStream.listen((pos) {
-      final now = DateTime.now();
-      if (pos.inMilliseconds - lastPos.inMilliseconds < 200 &&
-          now.difference(lastPosTime).inMilliseconds < 200) {
-        return;
-      }
-      lastPos = pos;
-      lastPosTime = now;
-      state = state.copyWith(position: pos);
-    }));
-
-    _subscriptions.add(_audioService.player.durationStream.listen((dur) {
-      if (dur != null) {
-        state = state.copyWith(duration: dur);
-      }
     }));
 
     _subscriptions.add(_audioService.player.loopModeStream.listen((mode) {
@@ -1015,6 +1004,12 @@ class PlayerController extends StateNotifier<PlayerState> {
   Map<String, String>? getHeaders(String sourceId) {
     return _trackHeaders[sourceId];
   }
+
+  /// Live progress streams exposed for the progress providers. [PlayerState]
+  /// intentionally does not carry position ticks: only widgets that render
+  /// progress should rebuild.
+  Stream<Duration> get positionStream => _audioService.player.positionStream;
+  Stream<Duration?> get durationStream => _audioService.player.durationStream;
 
   Future<void> play() async => await _audioService.play();
   Future<void> pause() async => await _audioService.pause();
