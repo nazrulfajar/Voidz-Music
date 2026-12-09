@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/lyrics/data/models/lyrics_cache_model.dart';
 import 'package:my_music_player/features/lyrics/data/repositories/lyrics_repository_impl.dart';
-import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart' as entity;
+import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart'
+    as entity;
 
 class _MemoryCache implements LyricsCacheStore {
   final Map<String, LyricsCacheModel> items = {};
