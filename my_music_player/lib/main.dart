@@ -16,6 +16,7 @@ import 'shared/widgets/app_empty_state.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'core/constants/enums.dart';
 import 'core/utils/cache_dir_helper.dart';
+import 'core/utils/database_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
 import 'features/player/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
@@ -175,6 +176,15 @@ Future<void> main() async {
       runApp(const DatabaseInitErrorApp());
       return;
     }
+  }
+
+  // Versioned schema migration: the single entry point for future upgrades.
+  try {
+    await migrateDatabaseSchema(isar);
+  } catch (e) {
+    appLogger.d('Database schema migration failed: $e');
+    runApp(const DatabaseInitErrorApp());
+    return;
   }
 
   runApp(
