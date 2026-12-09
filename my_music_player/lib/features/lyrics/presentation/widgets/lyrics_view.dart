@@ -271,7 +271,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                   color: isActive
                                       ? tokens.textPrimary
                                       : tokens.textPrimary.withValues(
-                                          alpha: isPassed ? 0.3 : 0.5,
+                                          alpha: isPassed ? 0.45 : 0.5,
                                         ),
                                   fontWeight: isActive
                                       ? FontWeight.w900
