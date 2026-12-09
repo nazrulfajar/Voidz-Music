@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
@@ -59,8 +61,12 @@ class _ResolvingApiService extends FakeApiService {
 
 class _NoLyricsRepository implements LyricsRepository {
   @override
-  Future<Lyrics> getLyrics(String sourceId, String title, String artist) async {
-    throw Exception('no lyrics in test');
+  Future<Either<Failure, Lyrics>> getLyrics(
+    String sourceId,
+    String title,
+    String artist,
+  ) async {
+    return const Left(CacheFailure('no lyrics in test'));
   }
 }
 

@@ -75,8 +75,13 @@ const AppSettingsModelSchema = CollectionSchema(
       name: r'resumeOnStartup',
       type: IsarType.bool,
     ),
-    r'wifiOnlyDownload': PropertySchema(
+    r'schemaVersion': PropertySchema(
       id: 11,
+      name: r'schemaVersion',
+      type: IsarType.long,
+    ),
+    r'wifiOnlyDownload': PropertySchema(
+      id: 12,
       name: r'wifiOnlyDownload',
       type: IsarType.bool,
     )
@@ -122,7 +127,8 @@ void _appSettingsModelSerialize(
   writer.writeLong(offsets[8], object.maxCacheSizeBytes);
   writer.writeByte(offsets[9], object.preferredAudioQuality.index);
   writer.writeBool(offsets[10], object.resumeOnStartup);
-  writer.writeBool(offsets[11], object.wifiOnlyDownload);
+  writer.writeLong(offsets[11], object.schemaVersion);
+  writer.writeBool(offsets[12], object.wifiOnlyDownload);
 }
 
 AppSettingsModel _appSettingsModelDeserialize(
@@ -151,7 +157,8 @@ AppSettingsModel _appSettingsModelDeserialize(
               reader.readByteOrNull(offsets[9])] ??
           AudioQuality.low;
   object.resumeOnStartup = reader.readBool(offsets[10]);
-  object.wifiOnlyDownload = reader.readBool(offsets[11]);
+  object.schemaVersion = reader.readLong(offsets[11]);
+  object.wifiOnlyDownload = reader.readBool(offsets[12]);
   return object;
 }
 
@@ -191,6 +198,8 @@ P _appSettingsModelDeserializeProp<P>(
     case 10:
       return (reader.readBool(offset)) as P;
     case 11:
+      return (reader.readLong(offset)) as P;
+    case 12:
       return (reader.readBool(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -845,6 +854,62 @@ extension AppSettingsModelQueryFilter
   }
 
   QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterFilterCondition>
+      schemaVersionEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'schemaVersion',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterFilterCondition>
+      schemaVersionGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'schemaVersion',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterFilterCondition>
+      schemaVersionLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'schemaVersion',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterFilterCondition>
+      schemaVersionBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'schemaVersion',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterFilterCondition>
       wifiOnlyDownloadEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -1014,6 +1079,20 @@ extension AppSettingsModelQuerySortBy
       sortByResumeOnStartupDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'resumeOnStartup', Sort.desc);
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterSortBy>
+      sortBySchemaVersion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'schemaVersion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterSortBy>
+      sortBySchemaVersionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'schemaVersion', Sort.desc);
     });
   }
 
@@ -1202,6 +1281,20 @@ extension AppSettingsModelQuerySortThenBy
   }
 
   QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterSortBy>
+      thenBySchemaVersion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'schemaVersion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterSortBy>
+      thenBySchemaVersionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'schemaVersion', Sort.desc);
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QAfterSortBy>
       thenByWifiOnlyDownload() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'wifiOnlyDownload', Sort.asc);
@@ -1297,6 +1390,13 @@ extension AppSettingsModelQueryWhereDistinct
   }
 
   QueryBuilder<AppSettingsModel, AppSettingsModel, QDistinct>
+      distinctBySchemaVersion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'schemaVersion');
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, AppSettingsModel, QDistinct>
       distinctByWifiOnlyDownload() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'wifiOnlyDownload');
@@ -1386,6 +1486,13 @@ extension AppSettingsModelQueryProperty
       resumeOnStartupProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'resumeOnStartup');
+    });
+  }
+
+  QueryBuilder<AppSettingsModel, int, QQueryOperations>
+      schemaVersionProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'schemaVersion');
     });
   }
 

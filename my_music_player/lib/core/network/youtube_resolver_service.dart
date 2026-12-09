@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../constants/endpoints.dart';
+import '../utils/app_logger.dart';
+
 final youtubeResolverServiceProvider = Provider<YoutubeResolverService>((ref) {
   final service = YoutubeResolverService();
   ref.onDispose(service.close);
@@ -26,9 +29,8 @@ const String visionOsUserAgent =
 class YoutubeResolverService {
   YoutubeResolverService();
 
-  static const _visionApiUrl =
-      'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
-  static const _visitorDataUrl = 'https://www.youtube.com/sw.js_data';
+  static const _visionApiUrl = youtubePlayerApiUrl;
+  static const _visitorDataUrl = youtubeVisitorDataUrl;
   static const _visitorDataTtl = Duration(hours: 1);
 
   /// Upper bound for one client's manifest fetch; fallback clients still run
@@ -166,6 +168,7 @@ class YoutubeResolverService {
       final value = data[0][2][0][0][13];
       return value is String && value.isNotEmpty ? value : null;
     } catch (_) {
+      // Malformed payload is a valid "no visitor data" result.
       return null;
     }
   }
@@ -202,7 +205,9 @@ class YoutubeResolverService {
         _visitorData = parsed;
         _visitorDataAt = DateTime.now();
       }
-    } catch (_) {}
+    } catch (e) {
+      appLogger.d('Visitor data fetch failed: $e');
+    }
     return _visitorData;
   }
 

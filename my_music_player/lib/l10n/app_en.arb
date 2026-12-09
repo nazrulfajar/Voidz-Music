@@ -818,5 +818,16 @@
   "miniPlayerDismiss": "Dismiss player",
   "errorRouteNotFoundTitle": "Page not found",
   "errorRouteNotFoundMessage": "We couldn't find that page. It may have moved or no longer exists.",
-  "errorRouteGoHome": "Go Home"
+  "errorRouteGoHome": "Go Home",
+  "playlistNameExists": "A playlist named \"{name}\" already exists.",
+  "@playlistNameExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseInitFailedTitle": "Database unavailable",
+  "databaseInitFailedMessage": "Your library couldn't be opened. Restart the app. If it keeps failing, free up storage or update the app.",
+  "databaseInitFailedFootnote": "Technical details were saved to the app log."
 }

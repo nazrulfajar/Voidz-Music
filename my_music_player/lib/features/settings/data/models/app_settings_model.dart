@@ -38,4 +38,10 @@ class AppSettingsModel {
   /// first enum value ([AppLanguageMode.system]) for unknown ordinals.
   @enumerated
   AppLanguageMode appLanguageMode = AppLanguageMode.system;
+
+  /// On-disk schema version used by startup migrations.
+  ///
+  /// 0 means the row predates versioning; startup marks it as
+  /// [kCurrentSchemaVersion] after running pending migrations.
+  int schemaVersion = 0;
 }

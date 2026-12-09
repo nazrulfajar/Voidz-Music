@@ -107,7 +107,9 @@ class CacheDownloadService {
           result.contains(ConnectivityResult.ethernet)) {
         return 3;
       }
-    } catch (_) {}
+    } catch (e) {
+      appLogger.d('Connectivity probe failed, using 2 downloads: $e');
+    }
     return 2;
   }
 
@@ -239,12 +241,14 @@ class CacheDownloadService {
       if (!await oldFile.exists()) return;
       try {
         await oldFile.rename(partial.path);
-      } catch (_) {
+      } catch (e) {
+        appLogger.d('Cache file rename failed, copying instead: $e');
         await oldFile.copy(partial.path);
         await oldFile.delete();
       }
-    } catch (_) {
+    } catch (e) {
       // Legacy migration is best effort; the download restarts cleanly.
+      appLogger.d('Legacy cache migration failed: $e');
     }
   }
 
@@ -536,7 +540,13 @@ class CacheDownloadService {
     if (!cancelToken.isCancelled) {
       try {
         final lyricsRepo = _ref.read(lyricsRepositoryProvider);
-        await lyricsRepo.getLyrics(track.sourceId, track.title, track.artist);
+        final lyrics =
+            await lyricsRepo.getLyrics(track.sourceId, track.title, track.artist);
+        lyrics.fold(
+          (failure) =>
+              appLogger.d('Silent lyrics cache failed: ${failure.message}'),
+          (_) {},
+        );
       } catch (e) {
         appLogger.d('Silent lyrics cache failed: $e');
       }

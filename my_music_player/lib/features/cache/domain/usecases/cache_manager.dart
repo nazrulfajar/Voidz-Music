@@ -91,7 +91,9 @@ class CacheManager {
     try {
       final file = File(path);
       if (await file.exists()) size = await file.length();
-    } catch (_) {}
+    } catch (e) {
+      appLogger.d('Cache size probe failed for ${track.sourceId}: $e');
+    }
     return size;
   }
 
@@ -113,6 +115,7 @@ class CacheManager {
         cachedAt: null,
       );
 
+
       final update = await _trackRepo.updateTrack(updatedTrack);
       if (update.isLeft()) {
         appLogger.d(
@@ -126,6 +129,9 @@ class CacheManager {
       await _deleteQuietly(track.localThumbnailPath);
       appLogger.d('Evicted track from cache: ${track.title}');
       return true;
+    } catch (e) {
+      appLogger.d('Failed to evict track ${track.sourceId}: $e');
+      return false;
     } finally {
       _evicting.remove(track.sourceId);
     }

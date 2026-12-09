@@ -1342,4 +1342,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get errorRouteGoHome => 'Ke Beranda';
+
+  @override
+  String playlistNameExists(String name) {
+    return 'Playlist dengan nama \"$name\" sudah ada.';
+  }
+
+  @override
+  String get databaseInitFailedTitle => 'Database tidak tersedia';
+
+  @override
+  String get databaseInitFailedMessage =>
+      'Library tidak bisa dibuka. Restart aplikasi. Jika terus gagal, kosongkan sebagian penyimpanan atau perbarui aplikasi.';
+
+  @override
+  String get databaseInitFailedFootnote =>
+      'Detail teknis tersimpan di log aplikasi.';
 }

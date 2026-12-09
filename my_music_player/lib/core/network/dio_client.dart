@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:dio_smart_retry/dio_smart_retry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../constants/endpoints.dart';
+
 /// Jumlah maksimum percobaan ulang untuk satu request HTTP.
 const int kDioMaxRetries = 2;
 
@@ -48,7 +50,7 @@ Dio createDio({
 }) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://lrclib.net',
+      baseUrl: lrclibBaseUrl,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 30),
       headers: const {'Accept': 'application/json'},
