@@ -1348,4 +1348,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String playlistNameExists(String name) {
     return 'A playlist named \"$name\" already exists.';
   }
+
+  @override
+  String get databaseInitFailedTitle => 'Database unavailable';
+
+  @override
+  String get databaseInitFailedMessage =>
+      'Your library couldn\'t be opened. Restart the app. If it keeps failing, free up storage or update the app.';
+
+  @override
+  String get databaseInitFailedFootnote =>
+      'Technical details were saved to the app log.';
 }

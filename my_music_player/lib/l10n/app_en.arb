@@ -826,5 +826,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "databaseInitFailedTitle": "Database unavailable",
+  "databaseInitFailedMessage": "Your library couldn't be opened. Restart the app. If it keeps failing, free up storage or update the app.",
+  "databaseInitFailedFootnote": "Technical details were saved to the app log."
 }

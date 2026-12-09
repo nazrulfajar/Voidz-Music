@@ -347,5 +347,8 @@
   "errorRouteNotFoundTitle": "Halaman tidak ditemukan",
   "errorRouteNotFoundMessage": "Kami tidak dapat menemukan halaman itu. Mungkin sudah dipindahkan atau tidak ada lagi.",
   "errorRouteGoHome": "Ke Beranda",
-  "playlistNameExists": "Playlist dengan nama \"{name}\" sudah ada."
+  "playlistNameExists": "Playlist dengan nama \"{name}\" sudah ada.",
+  "databaseInitFailedTitle": "Database tidak tersedia",
+  "databaseInitFailedMessage": "Library tidak bisa dibuka. Restart aplikasi. Jika terus gagal, kosongkan sebagian penyimpanan atau perbarui aplikasi.",
+  "databaseInitFailedFootnote": "Detail teknis tersimpan di log aplikasi."
 }

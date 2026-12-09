@@ -2185,6 +2185,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A playlist named \"{name}\" already exists.'**
   String playlistNameExists(String name);
+
+  /// No description provided for @databaseInitFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Database unavailable'**
+  String get databaseInitFailedTitle;
+
+  /// No description provided for @databaseInitFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library couldn\'t be opened. Restart the app. If it keeps failing, free up storage or update the app.'**
+  String get databaseInitFailedMessage;
+
+  /// No description provided for @databaseInitFailedFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details were saved to the app log.'**
+  String get databaseInitFailedFootnote;
 }
 
 class _AppLocalizationsDelegate
