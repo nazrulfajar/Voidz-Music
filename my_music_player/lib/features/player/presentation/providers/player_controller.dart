@@ -11,6 +11,7 @@ import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
 
 import '../../../../core/network/api_service.dart';
@@ -558,77 +559,28 @@ class PlayerController extends StateNotifier<PlayerState> {
       if (!allow) return;
     }
 
-    final candidates = <Track>[];
-
-    // Keep previous track if it was being downloaded (don't cancel mid-download)
-    if (_queue.currentIndex > 0) {
-      final prev = _queue.trackAt(_queue.currentIndex - 1);
-      if (prev != null &&
-          prev.streamUrl != null &&
-          !prev.isCached &&
-          _cacheDownloadService.isDownloading(prev.sourceId)) {
-        candidates.add(prev);
-      }
-    }
-
-    final current = _queue.currentTrack;
-    if (current != null &&
-        _queue.currentIndex >= 0 &&
-        _queue.currentIndex < _queue.length) {
-      if (current.streamUrl != null && !current.isCached) {
-        candidates.add(current);
-      }
-    }
-
-    for (int i = 1; i <= 4; i++) {
-      if (_queue.currentIndex + i < _queue.length) {
-        final t = _queue.trackAt(_queue.currentIndex + i);
-        if (t != null && t.streamUrl != null && !t.isCached) {
-          candidates.add(t);
-        }
-      }
-    }
-
-    // Dedup + policy skip (high-quality preserve) — single DB hit via batch
-    final seen = <String>{};
-    final deduped = candidates.where((t) => seen.add(t.sourceId)).toList();
-    if (deduped.isEmpty) {
+    final planner = CacheTargetPlanner(policy);
+    final candidates = planner.candidates(
+      queueTracks: _queue.tracks,
+      currentIndex: _queue.currentIndex,
+      isDownloading: _cacheDownloadService.isDownloading,
+    );
+    if (candidates.isEmpty) {
       _cacheDownloadService.setTargetTracks([]);
       return;
     }
-    final ids = deduped.map((t) => t.sourceId).toList();
+    // Single DB hit via batch: the quality policy needs the persisted copy.
+    final ids = candidates.map((t) => t.sourceId).toList();
     final existingTracks =
         (await _trackRepo.getTracksBySourceIds(ids)).orThrow();
     if (_disposed) return;
     final existingMap = {for (final t in existingTracks) t.sourceId: t};
 
-    final targets = <Track>[];
-    final pref = settings?.preferredAudioQuality.name ?? 'medium';
-    for (final t in deduped) {
-      final db = existingMap[t.sourceId];
-      if (db != null && db.isCached) {
-        // Policy: never overwrite a cached copy that is already better.
-        if (policy.shouldSkipDueToHigherQuality(
-            cachedQuality: db.cachedQuality, prefQuality: pref)) {
-          continue;
-        }
-        // Upgrade only when the in-memory track already carries a stream at
-        // the preferred quality; otherwise the old URL would be stored under
-        // the new quality label.
-        final canUpgrade = policy.shouldUpgradeCache(
-              cachedQuality: db.cachedQuality,
-              prefQuality: pref,
-            ) &&
-            t.cachedQuality == pref &&
-            t.streamUrl != null;
-        if (!canUpgrade) continue;
-        // Keep the DB entry (and the old file) until the replacement is
-        // verified; the download service updates it afterwards.
-        targets.add(t.copyWith(isCached: false));
-        continue;
-      }
-      targets.add(t);
-    }
+    final targets = planner.targets(
+      candidates: candidates,
+      existingBySourceId: existingMap,
+      preferredQuality: settings?.preferredAudioQuality.name ?? 'medium',
+    );
 
     _cacheDownloadService.setTargetTracks(targets);
   }
