@@ -14,6 +14,147 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    name: Format (dart format)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: my_music_player
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+
+      # Formatting debt is tracked in docs/BACKLOG.md (TASK-007). This job is
+      # intentionally blocking (no continue-on-error) so the debt cannot grow;
+      # it stays red until the format ticket lands.
+      - name: Check formatting (lib/test, non-generated)
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(
+            find lib test -name '*.dart' \
+              ! -name '*.g.dart' \
+              ! -name '*.freezed.dart' \
+              ! -name '*.gr.dart' \
+              ! -name '*.mocks.dart' | sort
+          )
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Dart files found to format-check"
+            exit 1
+          fi
+          echo "Checking ${#files[@]} Dart files"
+          dart format --output=none --set-exit-if-changed "${files[@]}"
+
+  guard-lite:
+    name: Guard (text rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Self-contained text guard. The repo's full guard script lives in
+      # tools/agent/ and is local-only (never published), so CI must not depend
+      # on it. All blocking patterns live in this single step on purpose.
+      - name: Guard-lite (print / secrets / http)
+        run: |
+          set -euo pipefail
+          LIB=my_music_player/lib
+          failures=0
+
+          check() {
+            local name="$1"
+            local pattern="$2"
+            shift 2
+            local hits rc=0
+            hits="$(grep -rnE "$@" --include='*.dart' -- "$pattern" "$LIB")" || rc=$?
+            if [ "$rc" -gt 1 ]; then
+              echo "::error::guard-lite: grep failed for rule: $name"
+              exit 2
+            fi
+            if [ -n "$hits" ]; then
+              echo "::error::guard-lite: $name"
+              printf '%s\n' "$hits"
+              failures=$((failures + 1))
+            fi
+          }
+
+          # print() is banned; the app logs through the `logger` package.
+          check "print() in lib" '(^|[^A-Za-z0-9_.])print[[:space:]]*\('
+
+          # Hardcoded credentials (high-signal patterns, mirrors the local guard).
+          check "Google API key" 'AIza[0-9A-Za-z_-]{20,}'
+          check "GitHub token" 'gh[pousr]_[0-9A-Za-z]{20,}'
+          check "OpenAI-style key" 'sk-[0-9A-Za-z]{20,}'
+          check "Bearer token" 'Bearer[[:space:]]+[0-9A-Za-z._~+/=-]{20,}'
+          check "Private key block" '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'
+          check "Secret assignment" "(api[_-]?key|apikey|secret|token|cookie|password)[[:space:]]*[:=][[:space:]]*[\"'][^\"']{8,}[\"']" -i
+
+          # Plain http:// is only allowed for loopback/dev hosts.
+          http_hits="$(grep -rnoE --include='*.dart' -- "http://[^\"'[:space:]]+" "$LIB" \
+            | grep -vE 'http://(localhost|127\.|\[::1\])' || true)"
+          if [ -n "$http_hits" ]; then
+            echo "::error::guard-lite: http:// to a non-loopback host"
+            printf '%s\n' "$http_hits"
+            failures=$((failures + 1))
+          fi
+
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::guard-lite failed with $failures rule(s)"
+            exit 1
+          fi
+          echo "guard-lite: all blocking rules clean"
+
+      # REPORT ONLY until the architecture spec is green: AGENTS.md requires
+      # cross-feature imports to go through shared/ or core/. This step prints
+      # counts and a warning but never fails the job; make it blocking in a
+      # separate PR once the count is zero.
+      - name: Report cross-feature imports (non-blocking)
+        run: |
+          set -euo pipefail
+          LIB=my_music_player/lib
+          cross=0
+          while IFS= read -r hit; do
+            file="${hit%%:*}"
+            rest="${hit#*:}"
+            line="${rest%%:*}"
+            import_line="${rest#*:}"
+            src="$(printf '%s' "$file" | sed -E 's#.*/features/([^/]+)/.*#\1#')"
+            target="$(printf '%s' "$import_line" | sed -E 's#.*features/([^/]+)/.*#\1#')"
+            if [ "$src" != "$target" ]; then
+              echo "$file:$line: $import_line"
+              cross=$((cross + 1))
+            fi
+          done < <(grep -rnE "^import ['\"]package:my_music_player/features/" "$LIB/features" --include='*.dart' || true)
+
+          core_to_feature="$(
+            grep -rcE "^import ['\"]package:my_music_player/features/" "$LIB/core" --include='*.dart' 2>/dev/null \
+              | awk -F: '{sum += $NF} END {print sum + 0}'
+          )" || core_to_feature=0
+
+          echo "Cross-feature imports (report only): $cross"
+          echo "core -> feature imports (report only): $core_to_feature"
+          echo "::warning::Architecture report: cross-feature=$cross core->feature=$core_to_feature (non-blocking)"
+          {
+            echo "### Architecture import report (mode: report)"
+            echo ""
+            echo "| Check | Count |"
+            echo "| --- | --- |"
+            echo "| feature -> feature | $cross |"
+            echo "| core -> feature | $core_to_feature |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Release builds are intentionally NOT part of PR CI:
+  # android/app/build.gradle.kts fails assembleRelease/bundleRelease hard when
+  # no real keystore is configured, and signing secrets only exist in the
+  # release workflow. PR CI keeps the debug APK as the compile gate.
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
