@@ -2,9 +2,9 @@ import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/constants/enums.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../domain/repositories/track_repository.dart';
-import '../models/track_model.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
 import '../mappers/track_mapper.dart';
 

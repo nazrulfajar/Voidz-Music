@@ -9,7 +9,7 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
 import '../../../player/di/player_providers.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/domain/repositories/track_repository.dart';
 import 'thumbnail_artwork_store.dart';
 

@@ -14,7 +14,7 @@ import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/di/lyrics_providers.dart';
 import 'package:my_music_player/features/lyrics/domain/repositories/lyrics_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 

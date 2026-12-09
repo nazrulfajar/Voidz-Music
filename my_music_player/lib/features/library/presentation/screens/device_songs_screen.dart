@@ -16,7 +16,7 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 

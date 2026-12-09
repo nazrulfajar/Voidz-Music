@@ -9,7 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../../player/presentation/providers/player_progress_provider.dart';
 import '../../domain/entities/lyrics.dart';

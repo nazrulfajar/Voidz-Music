@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/repository_guard.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';

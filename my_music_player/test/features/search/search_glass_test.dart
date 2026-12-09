@@ -11,7 +11,7 @@ import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';

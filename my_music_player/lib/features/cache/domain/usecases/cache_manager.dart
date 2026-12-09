@@ -2,7 +2,7 @@ import 'dart:io';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../../../features/player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../../features/player/domain/repositories/track_repository.dart';
 
 export '../../di/cache_providers.dart' show cacheManagerProvider;

@@ -15,7 +15,7 @@ import 'package:my_music_player/features/home/presentation/screens/daily_mix_scr
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';

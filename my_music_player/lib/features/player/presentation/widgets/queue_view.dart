@@ -11,7 +11,7 @@ import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../data/repositories/track_repository_impl.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
 
 class QueueView extends ConsumerWidget {

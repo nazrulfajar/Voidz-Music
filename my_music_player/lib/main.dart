@@ -18,7 +18,7 @@ import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
 import 'features/settings/data/database_schema_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
-import 'features/player/data/models/track_model.dart';
+import 'shared/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
 import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';

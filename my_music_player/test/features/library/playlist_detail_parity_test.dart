@@ -12,7 +12,7 @@ import 'package:my_music_player/features/library/data/repositories/playlist_repo
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_detail_provider.dart';
 import 'package:my_music_player/features/library/presentation/screens/playlist_detail_screen.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 

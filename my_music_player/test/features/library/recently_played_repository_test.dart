@@ -9,7 +9,7 @@ import 'package:isar/isar.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/library/data/models/play_history_model.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/models/track_model.dart';
+import 'package:my_music_player/shared/data/models/track_model.dart';
 
 Directory _packageRoot(String name) {
   final config = File('.dart_tool/package_config.json');

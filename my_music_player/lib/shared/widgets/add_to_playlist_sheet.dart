@@ -4,7 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../l10n/app_localizations.dart';
-import '../../features/player/domain/entities/track.dart';
+import '../domain/entities/track.dart';
 import '../../features/library/presentation/providers/playlist_provider.dart';
 import '../../features/library/di/library_providers.dart';
 import '../../features/library/presentation/widgets/create_playlist_dialog.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart';
 

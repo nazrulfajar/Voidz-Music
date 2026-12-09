@@ -19,7 +19,7 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../browse/domain/entities/browse_models.dart';
 import '../../../browse/presentation/widgets/browse_source_card.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../providers/search_provider.dart';
 

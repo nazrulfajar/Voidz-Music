@@ -8,7 +8,7 @@ import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';

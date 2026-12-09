@@ -1,5 +1,5 @@
-import 'package:my_music_player/features/player/data/models/track_model.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/data/models/track_model.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 
 /// Isar model <-> domain entity mapping for [Track].
 ///

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 
 Map<String, dynamic> flexColumn(List<Map<String, dynamic>> runs) => {
       'musicResponsiveListItemFlexColumnRenderer': {

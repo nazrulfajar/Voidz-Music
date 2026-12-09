@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
-import '../../../player/data/models/track_model.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../../../settings/data/models/app_settings_model.dart';
 
 /// Migrates old Documents/music_cache files to new Support/audio

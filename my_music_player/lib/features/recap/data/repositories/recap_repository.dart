@@ -3,8 +3,8 @@ import 'package:isar/isar.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
-import '../../../player/domain/entities/track.dart';
-import '../../../player/data/models/track_model.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../../../library/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';

@@ -1,6 +1,6 @@
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/queue/play_entry.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue_snapshot.dart';
 

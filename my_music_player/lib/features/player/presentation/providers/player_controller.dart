@@ -10,7 +10,7 @@ import 'package:logger/logger.dart';
 import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../domain/queue/play_queue.dart';
 
 import '../../../../core/network/api_service.dart';

@@ -8,7 +8,7 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/utils/artwork_url.dart';
 import 'package:my_music_player/features/cache/data/datasources/thumbnail_artwork_store.dart';
 import 'package:my_music_player/features/cache/data/datasources/thumbnail_upgrade_service.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
 
 class _MockTrackRepository extends Mock implements TrackRepository {}

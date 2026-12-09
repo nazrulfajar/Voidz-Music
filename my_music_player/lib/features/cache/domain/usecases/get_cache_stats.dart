@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/domain/repositories/track_repository.dart';
 import '../entities/cache_stats.dart';
 

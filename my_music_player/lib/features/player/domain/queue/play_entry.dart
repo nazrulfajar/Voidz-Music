@@ -1,4 +1,4 @@
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 
 /// Origin of a [PlayEntry]: added by the user or fetched by auto-queue.
 enum QueueOrigin { user, auto }

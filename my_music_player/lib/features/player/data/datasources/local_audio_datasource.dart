@@ -4,7 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 
 class LocalAudioDataSource {
   static const _channel =
