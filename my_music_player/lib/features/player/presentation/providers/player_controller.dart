@@ -26,6 +26,7 @@ import '../../../library/presentation/providers/playlist_provider.dart';
 import '../../../library/presentation/providers/playlist_detail_provider.dart';
 import '../../../library/di/library_providers.dart';
 import '../../../home/presentation/providers/home_provider.dart';
+import 'play_history_recorder.dart';
 import 'sleep_timer_provider.dart';
 
 final playerControllerProvider =
@@ -125,6 +126,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   final Logger _log = Logger();
   Timer? _saveDebounce;
   final List<StreamSubscription> _subscriptions = [];
+  late final PlayHistoryRecorder _historyRecorder;
   int _consecutiveResolveFailures = 0;
   String? _last403TrackId;
   DateTime? _last403RestartAt;
@@ -157,6 +159,20 @@ class PlayerController extends StateNotifier<PlayerState> {
   PlayerController(this._audioService, this._apiService, this._trackRepo,
       this._cacheDownloadService, this._ref)
       : super(PlayerState()) {
+    _historyRecorder = PlayHistoryRecorder(
+      trackRepository: _trackRepo,
+      addToHistory: (sourceId) async {
+        final plRepo = _ref.read(playlistRepositoryProvider);
+        (await plRepo.addToPlayHistory(sourceId)).orThrow();
+      },
+      invalidateConsumers: () {
+        _ref.invalidate(allPlaylistsProvider);
+        _ref.invalidate(playlistTracksProvider);
+        _ref.invalidate(recentlyPlayedProvider);
+        _ref.invalidate(quickPicksProvider);
+      },
+      isDisposed: () => _disposed,
+    );
     _initStreams();
     // Wire audio focus check to AudioPlayerService
     _audioService.setAudioFocusCheck(() {
@@ -372,7 +388,7 @@ class PlayerController extends StateNotifier<PlayerState> {
 
             // Premium konsisten: TrackModel update + PlayHistory log + queue save (survive hot restart)
             // Await agar tidak hilang saat hot restart langsung setelah auto-next
-            await _recordPlayHistory(newTrack);
+            await _historyRecorder.record(newTrack);
             _scheduleSaveQueue();
 
             // Resolve next track if needed
@@ -451,44 +467,6 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
   }
 
-  // History & RecentlyPlayed konsisten dengan antrean & survive hot restart (ponytail: atomik + handle track baru)
-  Future<void> _recordPlayHistory(Track track) async {
-    final sourceId = track.sourceId;
-    final source = track.source.name;
-    // 1. Update playCount/lastPlayedAt — jika track belum di DB (search YT baru), buat dulu
-    final updateRes = await _trackRepo.updateTrackPlayCount(sourceId, source);
-    // Jika tidak ada model (track baru), save dengan playCount 1
-    updateRes.fold((_) {}, (_) {});
-    try {
-      final check = await _trackRepo.getTrack(sourceId, source);
-      final exists = check.fold((_) => false, (t) => t != null);
-      if (!exists) {
-        await _trackRepo.saveTrack(
-            track.copyWith(playCount: 1, lastPlayedAt: DateTime.now()));
-        // Coba update lagi untuk increment yang terlewat (first play sudah 1, tidak perlu increment lagi)
-      } else {
-        // Jika update gagal karena model null sebelumnya (misal save concurrent), pastikan lastPlayedAt sudah ter-set
-        // updateTrackPlayCount sudah handle increment; jika track baru tadi sudah di-save, playCount sudah 1
-      }
-    } catch (e) {
-      _log.d('Play history track sync failed: $e');
-    }
-    if (_disposed) return;
-    // 2. PlayHistory (10000 limit) — untuk yearly Recap
-    try {
-      final plRepo = _ref.read(playlistRepositoryProvider);
-      (await plRepo.addToPlayHistory(sourceId)).orThrow();
-    } catch (e) {
-      _log.d('Play history save failed: $e');
-    }
-    if (_disposed) return;
-    // 3. Invalidate semua consumer history/recently — konsisten antrean ↔ UI
-    _ref.invalidate(allPlaylistsProvider);
-    _ref.invalidate(playlistTracksProvider);
-    _ref.invalidate(recentlyPlayedProvider);
-    _ref.invalidate(quickPicksProvider);
-  }
-
   @override
   void dispose() {
     _disposed = true;
@@ -551,7 +529,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     // Trigger background cache download targets
     _updateCacheTargets();
 
-    await _recordPlayHistory(resolvedTrack);
+    await _historyRecorder.record(resolvedTrack);
 
     _resolveAndAppendNextTrack();
     _scheduleSaveQueue();
@@ -1163,7 +1141,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     if (!_isCurrentSession(sessionId)) return;
     _updateCacheTargets();
 
-    await _recordPlayHistory(resolvedTrack);
+    await _historyRecorder.record(resolvedTrack);
 
     _resolveAndAppendNextTrack();
     _scheduleSaveQueue();
