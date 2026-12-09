@@ -18,7 +18,8 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/playlist_repository_impl.dart';
+import '../../../../core/errors/repository_guard.dart';
+import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
 import '../providers/playlist_provider.dart';
@@ -237,9 +238,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
 
                       final id = playlist.id;
                       if (id == null) return;
-                      await ref
-                          .read(playlistRepositoryProvider)
-                          .reorderTracks(id, oldIndex, newIndex);
+                      (await ref
+                              .read(playlistRepositoryProvider)
+                              .reorderTracks(id, oldIndex, newIndex))
+                          .orThrow();
                     },
                     itemBuilder: (context, index) {
                       final track = tracks[index];
@@ -610,9 +612,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
   Future<void> _removeTrack(WidgetRef ref, Track track) async {
     final id = playlist.id;
     if (id == null) return;
-    await ref
-        .read(playlistRepositoryProvider)
-        .removeTrackFromPlaylist(id, track.sourceId);
+    (await ref
+            .read(playlistRepositoryProvider)
+            .removeTrackFromPlaylist(id, track.sourceId))
+        .orThrow();
     ref.invalidate(playlistTracksProvider(playlist));
     ref.invalidate(allPlaylistsProvider);
   }
@@ -661,7 +664,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
     final id = playlist.id;
     if (id == null) return;
 
-    await ref.read(playlistRepositoryProvider).deletePlaylist(id);
+    (await ref.read(playlistRepositoryProvider).deletePlaylist(id)).orThrow();
     ref.invalidate(allPlaylistsProvider);
     if (context.mounted) context.pop();
   }

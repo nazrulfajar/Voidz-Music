@@ -11,18 +11,14 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
 import '../../../../features/library/presentation/providers/downloaded_provider.dart';
-import '../../../../features/lyrics/domain/repositories/lyrics_repository.dart';
-import '../../../../features/player/data/repositories/track_repository_impl.dart';
+import '../../../../features/lyrics/di/lyrics_providers.dart';
+import '../../../../features/player/di/player_providers.dart';
 import '../../../../features/player/domain/entities/track.dart';
 import '../../../../features/player/presentation/providers/player_controller.dart';
 import '../../domain/usecases/cache_manager.dart';
 import 'thumbnail_artwork_store.dart';
 
-final cacheDownloadServiceProvider = Provider<CacheDownloadService>((ref) {
-  final service = CacheDownloadService(ref);
-  ref.onDispose(service.dispose);
-  return service;
-});
+export '../../di/cache_providers.dart' show cacheDownloadServiceProvider;
 
 /// Fresh stream location returned by a retry re-resolve.
 class _RefreshedStream {

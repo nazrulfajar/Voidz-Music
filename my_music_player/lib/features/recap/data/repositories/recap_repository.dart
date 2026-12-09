@@ -1,6 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
-import '../../../../core/providers/isar_provider.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/data/models/track_model.dart';
 import '../../../library/data/models/play_history_model.dart';
@@ -8,10 +10,7 @@ import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
 import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
 
-final recapRepositoryProvider = Provider<RecapRepository>((ref) {
-  final isar = ref.read(isarProvider);
-  return RecapRepository(isar);
-});
+export '../../di/recap_providers.dart' show recapRepositoryProvider;
 
 class RecapRepository {
   final Isar isar;
@@ -21,7 +20,13 @@ class RecapRepository {
   ///
   /// `month` is `1..12`. The yearly behaviour is unchanged: the range is
   /// `[January 1, next January 1)`.
-  Future<Recap> getRecap(int year, {int? month}) async {
+  Future<Either<Failure, Recap>> getRecap(int year, {int? month}) =>
+      guardRepositoryCall(
+        () => _getRecap(year, month: month),
+        onError: (error) => CacheFailure('Failed to build recap: $error'),
+      );
+
+  Future<Recap> _getRecap(int year, {int? month}) async {
     final range = RecapPeriodRange.of(
       period: month == null ? RecapPeriod.year : RecapPeriod.month,
       year: year,
@@ -173,7 +178,12 @@ class RecapRepository {
     );
   }
 
-  Future<List<int>> getAvailableYears() async {
+  Future<Either<Failure, List<int>>> getAvailableYears() => guardRepositoryCall(
+        _getAvailableYears,
+        onError: (error) => CacheFailure('Failed to load recap years: $error'),
+      );
+
+  Future<List<int>> _getAvailableYears() async {
     final all = await isar.playHistoryModels.where().sortByPlayedAt().findAll();
     if (all.isEmpty) return [DateTime.now().year];
     final years = <int>{};

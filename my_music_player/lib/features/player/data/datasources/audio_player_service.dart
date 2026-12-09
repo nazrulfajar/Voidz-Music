@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'package:audio_session/audio_session.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../../../../core/network/local_proxy_server.dart';
@@ -11,11 +10,7 @@ import '../../../../core/utils/atomic_file_download.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
 import 'volume_fade_controller.dart';
 
-final audioPlayerServiceProvider = Provider<AudioPlayerService>((ref) {
-  final service = AudioPlayerService();
-  ref.onDispose(() => service.dispose());
-  return service;
-});
+export '../../di/player_providers.dart' show audioPlayerServiceProvider;
 
 class AudioPlayerService {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)

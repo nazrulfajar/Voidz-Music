@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../domain/entities/playlist.dart';
-import '../../domain/repositories/playlist_repository.dart';
-import '../../data/repositories/playlist_repository_impl.dart';
+
+import '../../../../core/errors/repository_guard.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/presentation/providers/device_songs_provider.dart';
+import '../../di/library_providers.dart';
+import '../../domain/entities/playlist.dart';
+import '../../domain/repositories/playlist_repository.dart';
 import 'downloaded_provider.dart';
 import 'playlist_detail_provider.dart';
 
@@ -11,12 +13,12 @@ final allPlaylistsProvider = FutureProvider<List<Playlist>>((ref) async {
   final repo = ref.watch(playlistRepositoryProvider);
 
   final virtuals = [
-    await repo.getVirtualPlaylist(VirtualPlaylists.likedSongs),
-    await repo.getVirtualPlaylist(VirtualPlaylists.recentlyPlayed),
-    await repo.getVirtualPlaylist(VirtualPlaylists.cachedSongs),
+    (await repo.getVirtualPlaylist(VirtualPlaylists.likedSongs)).orThrow(),
+    (await repo.getVirtualPlaylist(VirtualPlaylists.recentlyPlayed)).orThrow(),
+    (await repo.getVirtualPlaylist(VirtualPlaylists.cachedSongs)).orThrow(),
   ];
 
-  final users = await repo.getAllPlaylists();
+  final users = (await repo.getAllPlaylists()).orThrow();
 
   return [...virtuals, ...users];
 });
@@ -27,7 +29,7 @@ final playlistByIdProvider =
   final repo = ref.watch(playlistRepositoryProvider);
   // virtual playlists use synthetic id -1 — resolve from allPlaylists
   if (id == -1) return null;
-  return repo.getPlaylistById(id);
+  return (await repo.getPlaylistById(id)).orThrow();
 });
 
 /// Distinct tracks reachable from the library hub header.

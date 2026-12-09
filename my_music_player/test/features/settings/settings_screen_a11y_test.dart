@@ -52,12 +52,12 @@ void main() {
             (ref) => Stream.value(AppSettingsModel()),
           ),
           cacheStatsProvider.overrideWith(
-            (ref) async => CacheStats(
+            (ref) async => const CacheStats(
               totalCachedTracks: 2,
               totalCacheSizeBytes: 100 * 1024 * 1024,
               maxCacheSizeBytes: 1024 * 1024 * 1024,
               usagePercentage: 0.1,
-              pinnedTrackIds: const [],
+              pinnedTrackIds: [],
             ),
           ),
           settingsControllerProvider.overrideWithValue(
@@ -246,12 +246,12 @@ void main() {
               yield* updates.stream;
             }),
             cacheStatsProvider.overrideWith(
-              (ref) async => CacheStats(
+              (ref) async => const CacheStats(
                 totalCachedTracks: 2,
                 totalCacheSizeBytes: 100 * 1024 * 1024,
                 maxCacheSizeBytes: 1024 * 1024 * 1024,
                 usagePercentage: 0.1,
-                pinnedTrackIds: const [],
+                pinnedTrackIds: [],
               ),
             ),
             settingsControllerProvider.overrideWithValue(toggling),

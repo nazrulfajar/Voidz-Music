@@ -47,7 +47,9 @@ Future<void> migrateCacheIfNeeded(Isar isar) async {
             try {
               await f.copy(newPath);
               await f.delete();
-            } catch (_) {}
+            } catch (_) {
+              // Keep the old file when neither move nor copy works.
+            }
           }
         }
       }
@@ -97,8 +99,9 @@ Future<int> sweepOrphanCacheFiles(Isar isar) async {
     for (final track in tracks) {
       knownSourceIds.add(track.sourceId);
       for (final path in [track.localAudioPath, track.localThumbnailPath]) {
-        if (path != null && path.isNotEmpty)
+        if (path != null && path.isNotEmpty) {
           referenced.add(cacheFileBaseName(path));
+        }
       }
     }
     final fileNames = <String>[];

@@ -1,28 +1,27 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar/isar.dart';
+import 'package:dartz/dartz.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../domain/entities/playlist.dart';
+import '../../domain/failures/playlist_failures.dart';
 import '../../domain/repositories/playlist_repository.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../../player/data/models/track_model.dart';
 import '../../../../core/constants/enums.dart';
-import '../../../../core/providers/isar_provider.dart';
 import '../models/playlist_model.dart';
 import '../models/playlist_track_model.dart';
 import '../models/play_history_model.dart';
 import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
 
-final playlistRepositoryProvider = Provider<PlaylistRepository>((ref) {
-  final isar = ref.watch(isarProvider);
-  return PlaylistRepositoryImpl(isar);
-});
+export '../../di/library_providers.dart' show playlistRepositoryProvider;
 
 class PlaylistRepositoryImpl implements PlaylistRepository {
   final Isar isar;
 
   PlaylistRepositoryImpl(this.isar);
 
-  @override
-  Future<Playlist> createPlaylist(String name, {String? description}) async {
+  Future<Playlist> _createPlaylist(String name, {String? description}) async {
     final now = DateTime.now();
     final model = PlaylistModel()
       ..name = name
@@ -34,19 +33,18 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
       await isar.writeTxn(() async {
         final existing =
             await isar.playlistModels.filter().nameEqualTo(name).findFirst();
-        if (existing != null) throw PlaylistNameExistsException(name);
+        if (existing != null) throw PlaylistNameExistsFailure(name);
         await isar.playlistModels.put(model);
       });
     } on IsarUniqueViolationError {
       // The unique index still rejects the write under a race.
-      throw PlaylistNameExistsException(name);
+      throw PlaylistNameExistsFailure(name);
     }
 
     return _mapPlaylistModelToEntity(model, 0, const [], 0);
   }
 
-  @override
-  Future<void> updatePlaylist(Playlist playlist) async {
+  Future<void> _updatePlaylist(Playlist playlist) async {
     if (playlist.id == null) return;
 
     final model = await isar.playlistModels.get(playlist.id!);
@@ -61,8 +59,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     });
   }
 
-  @override
-  Future<void> deletePlaylist(int id) async {
+  Future<void> _deletePlaylist(int id) async {
     await isar.writeTxn(() async {
       await isar.playlistModels.delete(id);
       await isar.playlistTrackModels.filter().playlistIdEqualTo(id).deleteAll();
@@ -124,8 +121,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return total;
   }
 
-  @override
-  Future<List<Playlist>> getAllPlaylists() async {
+  Future<List<Playlist>> _getAllPlaylists() async {
     final models = await isar.playlistModels.where().findAll();
     final result = <Playlist>[];
     for (final model in models) {
@@ -147,8 +143,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return result;
   }
 
-  @override
-  Future<Playlist?> getPlaylistById(int id) async {
+  Future<Playlist?> _getPlaylistById(int id) async {
     final model = await isar.playlistModels.get(id);
     if (model == null) return null;
     final count =
@@ -163,8 +158,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     );
   }
 
-  @override
-  Future<List<Track>> getPlaylistTracks(int playlistId) async {
+  Future<List<Track>> _getPlaylistTracks(int playlistId) async {
     final ptModels = await isar.playlistTrackModels
         .filter()
         .playlistIdEqualTo(playlistId)
@@ -185,16 +179,14 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return tracks;
   }
 
-  @override
-  Future<void> addTrackToPlaylist(int playlistId, Track track) async {
-    final res = await addTracksToPlaylist(playlistId, [track]);
+  Future<void> _addTrackToPlaylist(int playlistId, Track track) async {
+    final res = await _addTracksToPlaylist(playlistId, [track]);
     if (res.existed > 0) {
       // No-op for UI, caller shows AlreadyExists
     }
   }
 
-  @override
-  Future<({int added, int existed})> addTracksToPlaylist(
+  Future<({int added, int existed})> _addTracksToPlaylist(
       int playlistId, List<Track> tracks) async {
     if (tracks.isEmpty) return (added: 0, existed: 0);
     // Batch check exists in single query
@@ -239,8 +231,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return (added: toAdd.length, existed: existed);
   }
 
-  @override
-  Future<void> removeTrackFromPlaylist(
+  Future<void> _removeTrackFromPlaylist(
       int playlistId, String trackSourceId) async {
     await isar.writeTxn(() async {
       await isar.playlistTrackModels
@@ -258,8 +249,8 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     });
   }
 
-  @override
-  Future<void> reorderTracks(int playlistId, int oldIndex, int newIndex) async {
+  Future<void> _reorderTracks(
+      int playlistId, int oldIndex, int newIndex) async {
     // Reorder logic
     if (oldIndex == newIndex) return;
 
@@ -286,8 +277,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     });
   }
 
-  @override
-  Future<Playlist> getVirtualPlaylist(String virtualId) async {
+  Future<Playlist> _getVirtualPlaylist(String virtualId) async {
     String name = 'Playlist';
     int count = 0;
     int totalDurationMs = 0;
@@ -337,8 +327,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     );
   }
 
-  @override
-  Future<void> addToPlayHistory(String trackSourceId) async {
+  Future<void> _addToPlayHistory(String trackSourceId) async {
     final model = PlayHistoryModel()
       ..trackSourceId = trackSourceId
       ..playedAt = DateTime.now();
@@ -363,8 +352,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     });
   }
 
-  @override
-  Future<List<Track>> getPlayHistory({int limit = 20}) async {
+  Future<List<Track>> _getPlayHistory({int limit = 20}) async {
     final trackModels = await isar.trackModels
         .filter()
         .lastPlayedAtIsNotNull()
@@ -375,8 +363,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return trackModels.map((m) => m.toTrack()).toList();
   }
 
-  @override
-  Future<List<Track>> getRecentlyPlayedTracks({
+  Future<List<Track>> _getRecentlyPlayedTracks({
     int days = 30,
     int limit = 100,
     DateTime? now,
@@ -401,8 +388,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     return tracks;
   }
 
-  @override
-  Future<int> getRecentlyPlayedCount({int days = 30, DateTime? now}) async {
+  Future<int> _getRecentlyPlayedCount({int days = 30, DateTime? now}) async {
     if (days <= 0) return 0;
     final history = await _playHistorySince(days: days, now: now);
     return history.map((entry) => entry.trackSourceId).toSet().length;
@@ -420,8 +406,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
         .findAll();
   }
 
-  @override
-  Future<void> clearPlayHistory() async {
+  Future<void> _clearPlayHistory() async {
     await isar.writeTxn(() async {
       await isar.playHistoryModels.clear();
       final tracks =
@@ -451,4 +436,143 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
       totalDurationMs: totalDurationMs,
     );
   }
+
+  Future<Either<Failure, T>> _guard<T>(
+    String context,
+    Future<T> Function() action,
+  ) {
+    return guardRepositoryCall(
+      action,
+      onError: (error) =>
+          error is Failure ? error : CacheFailure('$context failed: $error'),
+    );
+  }
+
+  @override
+  Future<Either<Failure, Playlist>> createPlaylist(
+    String name, {
+    String? description,
+  }) =>
+      _guard(
+        'create playlist',
+        () => _createPlaylist(name, description: description),
+      );
+
+  @override
+  Future<Either<Failure, void>> updatePlaylist(Playlist playlist) =>
+      _guard('update playlist', () => _updatePlaylist(playlist));
+
+  @override
+  Future<Either<Failure, void>> deletePlaylist(int id) =>
+      _guard('delete playlist', () => _deletePlaylist(id));
+
+  @override
+  Future<Either<Failure, List<Playlist>>> getAllPlaylists() =>
+      _guard('load playlists', _getAllPlaylists);
+
+  @override
+  Future<Either<Failure, Playlist?>> getPlaylistById(int id) =>
+      _guard('load playlist', () => _getPlaylistById(id));
+
+  @override
+  Future<Either<Failure, List<Track>>> getPlaylistTracks(int playlistId) =>
+      _guard('load playlist tracks', () => _getPlaylistTracks(playlistId));
+
+  @override
+  Future<Either<Failure, void>> addTrackToPlaylist(
+    int playlistId,
+    Track track,
+  ) =>
+      _guard(
+        'add track to playlist',
+        () => _addTrackToPlaylist(playlistId, track),
+      );
+
+  @override
+  Future<Either<Failure, ({int added, int existed})>> addTracksToPlaylist(
+    int playlistId,
+    List<Track> tracks,
+  ) =>
+      _guard(
+        'add tracks to playlist',
+        () => _addTracksToPlaylist(playlistId, tracks),
+      );
+
+  @override
+  Future<Either<Failure, void>> removeTrackFromPlaylist(
+    int playlistId,
+    String trackSourceId,
+  ) =>
+      _guard(
+        'remove track from playlist',
+        () => _removeTrackFromPlaylist(playlistId, trackSourceId),
+      );
+
+  @override
+  Future<Either<Failure, void>> reorderTracks(
+    int playlistId,
+    int oldIndex,
+    int newIndex,
+  ) =>
+      _guard(
+        'reorder playlist',
+        () => _reorderTracks(playlistId, oldIndex, newIndex),
+      );
+
+  @override
+  Future<Either<Failure, Playlist>> getVirtualPlaylist(String virtualId) =>
+      _guard('load virtual playlist', () => _getVirtualPlaylist(virtualId));
+
+  @override
+  Future<Either<Failure, void>> addToPlayHistory(String trackSourceId) =>
+      _guard('record play history', () => _addToPlayHistory(trackSourceId));
+
+  @override
+  Future<Either<Failure, List<Track>>> getPlayHistory({int limit = 20}) =>
+      _guard('load play history', () => _getPlayHistory(limit: limit));
+
+  @override
+  Future<Either<Failure, List<Track>>> getRecentlyPlayedTracks({
+    int days = 30,
+    int limit = 100,
+    DateTime? now,
+  }) =>
+      _guard(
+        'load recently played tracks',
+        () => _getRecentlyPlayedTracks(days: days, limit: limit, now: now),
+      );
+
+  @override
+  Future<Either<Failure, int>> getRecentlyPlayedCount({
+    int days = 30,
+    DateTime? now,
+  }) =>
+      _guard(
+        'count recently played tracks',
+        () => _getRecentlyPlayedCount(days: days, now: now),
+      );
+
+  @override
+  Future<Either<Failure, void>> clearPlayHistory() =>
+      _guard('clear play history', _clearPlayHistory);
+
+  @override
+  Future<Either<Failure, List<Track>>> getLikedTracks() => _guard(
+        'load liked tracks',
+        () async {
+          final models =
+              await isar.trackModels.filter().isLikedEqualTo(true).findAll();
+          return models.map((m) => m.toTrack()).toList();
+        },
+      );
+
+  @override
+  Future<Either<Failure, List<Track>>> getCachedTracks() => _guard(
+        'load cached tracks',
+        () async {
+          final models =
+              await isar.trackModels.filter().isCachedEqualTo(true).findAll();
+          return models.map((m) => m.toTrack()).toList();
+        },
+      );
 }

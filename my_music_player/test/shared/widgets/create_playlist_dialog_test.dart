@@ -1,9 +1,11 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
-import 'package:my_music_player/features/library/domain/repositories/playlist_repository.dart';
+import 'package:my_music_player/features/library/domain/failures/playlist_failures.dart';
 import 'package:my_music_player/shared/widgets/create_playlist_dialog.dart';
 
 import '../../helpers/pump_app.dart';
@@ -12,8 +14,11 @@ import '../../features/player/presentation/providers/fakes.dart';
 /// Repository whose unique name index rejects a duplicate.
 class _DuplicatePlaylistRepository extends FakePlaylistRepository {
   @override
-  Future<Playlist> createPlaylist(String name, {String? description}) async {
-    throw PlaylistNameExistsException(name);
+  Future<Either<Failure, Playlist>> createPlaylist(
+    String name, {
+    String? description,
+  }) async {
+    return Left(PlaylistNameExistsFailure(name));
   }
 }
 

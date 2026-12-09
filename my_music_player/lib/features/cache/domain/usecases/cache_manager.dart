@@ -1,27 +1,14 @@
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../features/player/domain/entities/track.dart';
 import '../../../../features/player/domain/repositories/track_repository.dart';
-import '../../../../features/player/data/repositories/track_repository_impl.dart';
 
-import '../../../settings/presentation/providers/settings_provider.dart';
+export '../../di/cache_providers.dart' show cacheManagerProvider;
 
 /// Cache budget used before settings finish loading.
 const int defaultMaxCacheSizeBytes = 1024 * 1024 * 1024;
-
-final cacheManagerProvider = Provider<CacheManager>((ref) {
-  final repo = ref.read(trackRepositoryProvider);
-  return CacheManager(
-    repo,
-    maxCacheSizeBytes: () =>
-        ref.read(appSettingsProvider).value?.maxCacheSizeBytes ??
-        defaultMaxCacheSizeBytes,
-  );
-});
 
 class CacheManager {
   final TrackRepository _trackRepo;

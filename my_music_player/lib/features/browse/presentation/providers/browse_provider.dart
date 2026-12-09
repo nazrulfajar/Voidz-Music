@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_service.dart';
-import '../../../player/data/repositories/track_repository_impl.dart';
+import '../../../player/di/player_providers.dart';
 import '../../../player/domain/entities/track.dart';
 import '../../domain/entities/browse_models.dart';
 

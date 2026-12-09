@@ -98,12 +98,12 @@ void main() {
             (ref) => Stream.value(settings ?? AppSettingsModel()),
           ),
           cacheStatsProvider.overrideWith(
-            (ref) async => CacheStats(
+            (ref) async => const CacheStats(
               totalCachedTracks: 2,
               totalCacheSizeBytes: _usageBytes,
               maxCacheSizeBytes: _maxBytes,
               usagePercentage: 0.6,
-              pinnedTrackIds: const [],
+              pinnedTrackIds: [],
             ),
           ),
           settingsControllerProvider.overrideWithValue(controller),

@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../domain/entities/track.dart';
-import '../../data/repositories/track_repository_impl.dart';
-import '../../data/datasources/local_audio_datasource.dart';
+import '../../../../core/errors/repository_guard.dart';
+import '../../di/player_providers.dart';
 
 /// Read-only permission state used by entry points that must not prompt.
 ///
@@ -28,7 +28,7 @@ final devicePermissionStatusProvider =
 
 final deviceSongsProvider = FutureProvider<List<Track>>((ref) async {
   final repo = ref.read(trackRepositoryProvider);
-  final tracks = await repo.getDeviceTracks();
+  final tracks = (await repo.getDeviceTracks()).orThrow();
   // Ponytail: jangan blok UI dengan existsSync per-lagu (puluhan/puluhan ribu stat).
   // Stale entries sudah dibersihkan di scanAndSyncLocalTracks; jika ada yang terhapus di luar scan,
   // akan ter-filter saat play (resolveTrack) dan dibersihkan next scan. Return langsung.

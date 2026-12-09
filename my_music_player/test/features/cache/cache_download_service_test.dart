@@ -11,6 +11,7 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
+import 'package:my_music_player/features/lyrics/di/lyrics_providers.dart';
 import 'package:my_music_player/features/lyrics/domain/repositories/lyrics_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/features/player/domain/entities/track.dart';

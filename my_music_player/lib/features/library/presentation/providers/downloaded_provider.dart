@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../player/domain/entities/track.dart';
-import '../../../player/data/repositories/track_repository_impl.dart';
+import '../../../player/di/player_providers.dart';
 
 final downloadedTracksProvider = FutureProvider<List<Track>>((ref) async {
   final repo = ref.read(trackRepositoryProvider);

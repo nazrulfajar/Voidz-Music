@@ -354,12 +354,12 @@ void main() {
               libraryTrackTotalProvider.overrideWith((ref) async => 0),
               deviceSongsProvider.overrideWith((ref) async => const <Track>[]),
               cacheStatsProvider.overrideWith(
-                (ref) async => CacheStats(
+                (ref) async => const CacheStats(
                   totalCachedTracks: 0,
                   totalCacheSizeBytes: 0,
                   maxCacheSizeBytes: 1024 * 1024,
                   usagePercentage: 0,
-                  pinnedTrackIds: const <String>[],
+                  pinnedTrackIds: <String>[],
                 ),
               ),
             ],

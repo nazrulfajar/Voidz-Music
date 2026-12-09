@@ -8,23 +8,23 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';
 import '../../data/datasources/audio_player_service.dart';
+import '../../../../core/errors/repository_guard.dart';
+import '../../di/player_providers.dart';
 import '../../domain/entities/track.dart';
 import '../../domain/queue/play_queue.dart';
 
 import '../../../../core/network/api_service.dart';
 import '../../domain/repositories/track_repository.dart';
-import '../../data/repositories/track_repository_impl.dart';
 
 import '../../../cache/data/datasources/cache_download_service.dart';
 import '../../data/mappers/queue_snapshot_mapper.dart';
-import '../../data/repositories/queue_repository.dart';
 import '../../../cache/domain/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../library/presentation/providers/playlist_provider.dart';
 import '../../../library/presentation/providers/playlist_detail_provider.dart';
-import '../../../library/data/repositories/playlist_repository_impl.dart';
+import '../../../library/di/library_providers.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import 'sleep_timer_provider.dart';
 
@@ -477,7 +477,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     // 2. PlayHistory (10000 limit) — untuk yearly Recap
     try {
       final plRepo = _ref.read(playlistRepositoryProvider);
-      await plRepo.addToPlayHistory(sourceId);
+      (await plRepo.addToPlayHistory(sourceId)).orThrow();
     } catch (e) {
       _log.d('Play history save failed: $e');
     }
@@ -619,7 +619,8 @@ class PlayerController extends StateNotifier<PlayerState> {
       return;
     }
     final ids = deduped.map((t) => t.sourceId).toList();
-    final existingTracks = await _trackRepo.getTracksBySourceIds(ids);
+    final existingTracks =
+        (await _trackRepo.getTracksBySourceIds(ids)).orThrow();
     if (_disposed) return;
     final existingMap = {for (final t in existingTracks) t.sourceId: t};
 
@@ -1237,7 +1238,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     // clear persisted queue
     try {
       final queueRepo = _ref.read(queueRepositoryProvider);
-      await queueRepo.clear();
+      (await queueRepo.clear()).orThrow();
     } catch (e) {
       _log.d('Queue clear failed: $e');
     }
@@ -1289,7 +1290,7 @@ class PlayerController extends StateNotifier<PlayerState> {
         _windowStartQueueIndex = 0;
         _clearPlayerState();
         try {
-          await _ref.read(queueRepositoryProvider).clear();
+          (await _ref.read(queueRepositoryProvider).clear()).orThrow();
         } catch (e) {
           _log.w('Persisted queue clear failed', error: e);
         }
@@ -1343,7 +1344,7 @@ class PlayerController extends StateNotifier<PlayerState> {
       currentPositionMs: _audioService.player.position.inMilliseconds,
     );
     // Atomic: clear + putAll dalam satu txn via repository (crash-safe)
-    await queueRepo.replaceQueue(items: items, state: qState);
+    (await queueRepo.replaceQueue(items: items, state: qState)).orThrow();
   }
 
   Future<void> restoreQueueState() async {
@@ -1352,17 +1353,17 @@ class PlayerController extends StateNotifier<PlayerState> {
     // remaining restore step a no-op.
     final sessionId = _beginSession();
     final queueRepo = _ref.read(queueRepositoryProvider);
-    final qState = await queueRepo.getState();
+    final qState = (await queueRepo.getState()).orThrow();
     if (!_isCurrentSession(sessionId)) return;
     if (qState == null) return;
 
-    final items = await queueRepo.getItems();
+    final items = (await queueRepo.getItems()).orThrow();
     if (!_isCurrentSession(sessionId)) return;
     if (items.isEmpty) return;
 
     // Premium single OR query per chunk 80 — tidak N+1
     final trackIds = items.map((i) => i.trackId).toSet().toList();
-    final tracks = await _trackRepo.getTracksBySourceIds(trackIds);
+    final tracks = (await _trackRepo.getTracksBySourceIds(trackIds)).orThrow();
     if (!_isCurrentSession(sessionId)) return;
     if (tracks.isEmpty) return;
 

@@ -501,16 +501,19 @@ class FakeTrackRepository implements TrackRepository {
   }
 
   @override
-  Future<List<Track>> getTracksBySourceIds(List<String> sourceIds) async {
-    return [
+  Future<Either<Failure, List<Track>>> getTracksBySourceIds(
+    List<String> sourceIds,
+  ) async {
+    return Right([
       for (final id in sourceIds)
         if (tracks[id] != null) tracks[id]!,
-    ];
+    ]);
   }
 
   @override
-  Future<List<Track>> getDeviceTracks() async =>
-      tracks.values.where((track) => track.source.name == 'local').toList();
+  Future<Either<Failure, List<Track>>> getDeviceTracks() async => Right(
+        tracks.values.where((track) => track.source.name == 'local').toList(),
+      );
 
   @override
   Future<Either<Failure, List<Track>>> scanAndSyncLocalTracks() async {
@@ -530,7 +533,7 @@ class FakeQueueRepository extends QueueRepository {
   QueueStateModel? lastState;
 
   @override
-  Future<void> replaceQueue({
+  Future<Either<Failure, void>> replaceQueue({
     required List<QueueItemModel> items,
     required QueueStateModel state,
   }) async {
@@ -538,19 +541,22 @@ class FakeQueueRepository extends QueueRepository {
     lastState = state;
     this.items = items;
     this.state = state;
+    return const Right(null);
   }
 
   @override
-  Future<QueueStateModel?> getState() async => state;
+  Future<Either<Failure, QueueStateModel?>> getState() async => Right(state);
 
   @override
-  Future<List<QueueItemModel>> getItems() async => List.of(items);
+  Future<Either<Failure, List<QueueItemModel>>> getItems() async =>
+      Right(List.of(items));
 
   @override
-  Future<void> clear() async {
+  Future<Either<Failure, void>> clear() async {
     clearCalls++;
     items = [];
     state = null;
+    return const Right(null);
   }
 }
 
@@ -562,79 +568,107 @@ class FakePlaylistRepository implements PlaylistRepository {
   String? lastRecentNowSource;
 
   @override
-  Future<void> addToPlayHistory(String trackSourceId) async {
+  Future<Either<Failure, void>> addToPlayHistory(String trackSourceId) async {
     addToPlayHistoryCalls++;
+    return const Right(null);
   }
 
   @override
-  Future<List<Track>> getRecentlyPlayedTracks({
+  Future<Either<Failure, List<Track>>> getRecentlyPlayedTracks({
     int days = 30,
     int limit = 100,
     DateTime? now,
   }) async {
     lastRecentNowSource = now?.toIso8601String();
-    return recentTracks.take(limit).toList();
+    return Right(recentTracks.take(limit).toList());
   }
 
   @override
-  Future<int> getRecentlyPlayedCount({int days = 30, DateTime? now}) async {
-    return recentCount;
+  Future<Either<Failure, int>> getRecentlyPlayedCount({
+    int days = 30,
+    DateTime? now,
+  }) async {
+    return Right(recentCount);
   }
 
   @override
-  Future<void> clearPlayHistory() async {
+  Future<Either<Failure, void>> clearPlayHistory() async {
     clearPlayHistoryCalls++;
     recentTracks = [];
     recentCount = 0;
+    return const Right(null);
   }
 
   @override
-  Future<Playlist> createPlaylist(String name, {String? description}) =>
+  Future<Either<Failure, Playlist>> createPlaylist(
+    String name, {
+    String? description,
+  }) =>
       throw UnimplementedError();
 
   @override
-  Future<void> updatePlaylist(Playlist playlist) => throw UnimplementedError();
+  Future<Either<Failure, void>> updatePlaylist(Playlist playlist) =>
+      throw UnimplementedError();
 
   @override
-  Future<void> deletePlaylist(int id) => throw UnimplementedError();
+  Future<Either<Failure, void>> deletePlaylist(int id) =>
+      throw UnimplementedError();
 
   @override
-  Future<List<Playlist>> getAllPlaylists() async => const [];
+  Future<Either<Failure, List<Playlist>>> getAllPlaylists() async =>
+      const Right([]);
 
   @override
-  Future<Playlist?> getPlaylistById(int id) async => null;
+  Future<Either<Failure, Playlist?>> getPlaylistById(int id) async =>
+      const Right(null);
 
   @override
-  Future<List<Track>> getPlaylistTracks(int playlistId) async => const [];
+  Future<Either<Failure, List<Track>>> getPlaylistTracks(
+          int playlistId) async =>
+      const Right([]);
 
   @override
-  Future<void> addTrackToPlaylist(int playlistId, Track track) async {}
+  Future<Either<Failure, void>> addTrackToPlaylist(
+    int playlistId,
+    Track track,
+  ) async =>
+      const Right(null);
 
   @override
-  Future<({int added, int existed})> addTracksToPlaylist(
+  Future<Either<Failure, ({int added, int existed})>> addTracksToPlaylist(
     int playlistId,
     List<Track> tracks,
-  ) async {
-    return (added: 0, existed: 0);
-  }
+  ) async =>
+      const Right((added: 0, existed: 0));
 
   @override
-  Future<void> removeTrackFromPlaylist(
+  Future<Either<Failure, void>> removeTrackFromPlaylist(
     int playlistId,
     String trackSourceId,
-  ) async {}
+  ) async =>
+      const Right(null);
 
   @override
-  Future<void> reorderTracks(
+  Future<Either<Failure, void>> reorderTracks(
     int playlistId,
     int oldIndex,
     int newIndex,
-  ) async {}
+  ) async =>
+      const Right(null);
 
   @override
-  Future<Playlist> getVirtualPlaylist(String virtualId) =>
+  Future<Either<Failure, Playlist>> getVirtualPlaylist(String virtualId) =>
       throw UnimplementedError();
 
   @override
-  Future<List<Track>> getPlayHistory({int limit = 20}) async => const [];
+  Future<Either<Failure, List<Track>>> getPlayHistory({int limit = 20}) async =>
+      const Right([]);
+
+  @override
+  Future<Either<Failure, List<Track>>> getLikedTracks() async =>
+      const Right([]);
+
+  @override
+  Future<Either<Failure, List<Track>>> getCachedTracks() async =>
+      const Right([]);
 }

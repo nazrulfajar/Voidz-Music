@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/app_localizations.dart';
-import '../../features/library/data/repositories/playlist_repository_impl.dart';
+import '../../features/library/di/library_providers.dart';
 import '../../features/library/domain/entities/playlist.dart';
-import '../../features/library/domain/repositories/playlist_repository.dart';
+import '../../features/library/domain/failures/playlist_failures.dart';
 import '../../features/library/presentation/providers/playlist_provider.dart';
 
 void _showNameExists(BuildContext context, String name) {
@@ -63,16 +63,21 @@ Future<String?> showCreatePlaylistDialog(
       },
     );
     if (name != null && name.trim().isNotEmpty) {
-      try {
-        await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
-      } on PlaylistNameExistsException {
-        if (context.mounted) {
-          _showNameExists(context, name.trim());
-        }
-        return null;
-      }
-      ref.invalidate(allPlaylistsProvider);
-      return name.trim();
+      final result = await ref
+          .read(playlistRepositoryProvider)
+          .createPlaylist(name.trim());
+      return await result.fold(
+        (failure) {
+          if (failure is PlaylistNameExistsFailure && context.mounted) {
+            _showNameExists(context, failure.name);
+          }
+          return null;
+        },
+        (_) {
+          ref.invalidate(allPlaylistsProvider);
+          return name.trim();
+        },
+      );
     }
     return null;
   } finally {
@@ -137,22 +142,30 @@ Future<void> showCreateAndAddDialog(
       },
     );
     if (name == null || name.trim().isEmpty) return;
-    final Playlist playlist;
-    try {
-      playlist = await ref
-          .read(playlistRepositoryProvider)
-          .createPlaylist(name.trim());
-    } on PlaylistNameExistsException {
-      if (context.mounted) {
-        _showNameExists(context, name.trim());
-      }
-      return;
-    }
-    final res = await ref
+    final createResult =
+        await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+    final playlist = createResult.fold<Playlist?>(
+      (failure) {
+        if (failure is PlaylistNameExistsFailure && context.mounted) {
+          _showNameExists(context, failure.name);
+        }
+        return null;
+      },
+      (playlist) => playlist,
+    );
+    if (playlist == null) return;
+    final addResult = await ref
         .read(playlistRepositoryProvider)
         .addTracksToPlaylist(playlist.id!, tracks.cast());
     ref.invalidate(allPlaylistsProvider);
     if (context.mounted) {
+      final res = addResult.fold((failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+        return null;
+      }, (value) => value);
+      if (res == null) return;
       Navigator.pop(context); // close bottom sheet
       final String msg;
       if (res.added == 0) {

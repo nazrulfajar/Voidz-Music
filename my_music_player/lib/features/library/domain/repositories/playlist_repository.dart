@@ -1,56 +1,63 @@
+import 'package:dartz/dartz.dart';
+
+import '../../../../core/errors/failures.dart';
 import '../../../player/domain/entities/track.dart';
 import '../entities/playlist.dart';
 
-/// Thrown when a playlist name collides with the unique name index.
-class PlaylistNameExistsException implements Exception {
-  const PlaylistNameExistsException(this.name);
-
-  final String name;
-
-  @override
-  String toString() => 'PlaylistNameExistsException: $name';
-}
-
 abstract class PlaylistRepository {
-  Future<Playlist> createPlaylist(String name, {String? description});
-  Future<void> updatePlaylist(Playlist playlist);
-  Future<void> deletePlaylist(int id);
-  Future<List<Playlist>> getAllPlaylists();
-  Future<Playlist?> getPlaylistById(int id);
+  Future<Either<Failure, Playlist>> createPlaylist(
+    String name, {
+    String? description,
+  });
+  Future<Either<Failure, void>> updatePlaylist(Playlist playlist);
+  Future<Either<Failure, void>> deletePlaylist(int id);
+  Future<Either<Failure, List<Playlist>>> getAllPlaylists();
+  Future<Either<Failure, Playlist?>> getPlaylistById(int id);
 
   // Track operations inside playlist
-  Future<List<Track>> getPlaylistTracks(int playlistId);
-  Future<void> addTrackToPlaylist(int playlistId, Track track);
+  Future<Either<Failure, List<Track>>> getPlaylistTracks(int playlistId);
+  Future<Either<Failure, void>> addTrackToPlaylist(int playlistId, Track track);
 
   /// Premium batch: single writeTxn, return {added, existed}
-  Future<({int added, int existed})> addTracksToPlaylist(
+  Future<Either<Failure, ({int added, int existed})>> addTracksToPlaylist(
       int playlistId, List<Track> tracks);
-  Future<void> removeTrackFromPlaylist(int playlistId, String trackSourceId);
-  Future<void> reorderTracks(int playlistId, int oldIndex, int newIndex);
+  Future<Either<Failure, void>> removeTrackFromPlaylist(
+      int playlistId, String trackSourceId);
+  Future<Either<Failure, void>> reorderTracks(
+      int playlistId, int oldIndex, int newIndex);
 
   // Virtual Playlists (System)
-  Future<Playlist> getVirtualPlaylist(String virtualId);
+  Future<Either<Failure, Playlist>> getVirtualPlaylist(String virtualId);
 
   // Play History
-  Future<void> addToPlayHistory(String trackSourceId);
-  Future<List<Track>> getPlayHistory({int limit = 20});
+  Future<Either<Failure, void>> addToPlayHistory(String trackSourceId);
+  Future<Either<Failure, List<Track>>> getPlayHistory({int limit = 20});
 
   /// Distinct tracks played since [now] minus [days], newest first.
   ///
   /// [now] is injectable so tests can pin the cutoff.
-  Future<List<Track>> getRecentlyPlayedTracks({
+  Future<Either<Failure, List<Track>>> getRecentlyPlayedTracks({
     int days = 30,
     int limit = 100,
     DateTime? now,
   });
 
   /// Distinct `trackSourceId` values played since [now] minus [days].
-  Future<int> getRecentlyPlayedCount({int days = 30, DateTime? now});
+  Future<Either<Failure, int>> getRecentlyPlayedCount({
+    int days = 30,
+    DateTime? now,
+  });
 
   /// Deletes the play history and clears `lastPlayedAt`.
   ///
   /// `playCount` is intentionally preserved for recap and track stats.
-  Future<void> clearPlayHistory();
+  Future<Either<Failure, void>> clearPlayHistory();
+
+  /// Liked tracks, newest-first ordering independent (virtual playlist).
+  Future<Either<Failure, List<Track>>> getLikedTracks();
+
+  /// Cached (downloaded) tracks, including local device copies.
+  Future<Either<Failure, List<Track>>> getCachedTracks();
 }
 
 // Constants for virtual playlists

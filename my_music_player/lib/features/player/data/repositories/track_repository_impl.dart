@@ -1,6 +1,5 @@
 import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/constants/enums.dart';
 import '../../domain/entities/track.dart';
@@ -9,11 +8,7 @@ import '../models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
 import '../mappers/track_mapper.dart';
 
-// Provider placeholder, requires Isar instance
-final trackRepositoryProvider = Provider<TrackRepository>((ref) {
-  throw UnimplementedError(
-      'trackRepositoryProvider must be overridden with Isar instance');
-});
+export '../../di/player_providers.dart' show trackRepositoryProvider;
 
 /// Merges local cache metadata from [existing] into [incoming].
 ///
@@ -218,33 +213,42 @@ class TrackRepositoryImpl implements TrackRepository {
 
   /// Premium: single OR query per chunk (50 ids) — jauh lebih cepat dari N sequential getTrackBySourceId
   @override
-  Future<List<Track>> getTracksBySourceIds(List<String> sourceIds) async {
-    if (sourceIds.isEmpty) return [];
-    final result = <Track>[];
-    // Chunk 80 ids per OR query to keep query size reasonable
-    for (int i = 0; i < sourceIds.length; i += 80) {
-      final chunk = sourceIds.sublist(i, (i + 80).clamp(0, sourceIds.length));
-      if (chunk.isEmpty) continue;
-      var q = _isar.trackModels.filter().sourceIdEqualTo(chunk[0]);
-      for (int j = 1; j < chunk.length; j++) {
-        q = q.or().sourceIdEqualTo(chunk[j]);
+  Future<Either<Failure, List<Track>>> getTracksBySourceIds(
+      List<String> sourceIds) async {
+    if (sourceIds.isEmpty) return const Right([]);
+    try {
+      final result = <Track>[];
+      // Chunk 80 ids per OR query to keep query size reasonable
+      for (int i = 0; i < sourceIds.length; i += 80) {
+        final chunk = sourceIds.sublist(i, (i + 80).clamp(0, sourceIds.length));
+        if (chunk.isEmpty) continue;
+        var q = _isar.trackModels.filter().sourceIdEqualTo(chunk[0]);
+        for (int j = 1; j < chunk.length; j++) {
+          q = q.or().sourceIdEqualTo(chunk[j]);
+        }
+        final models = await q.findAll();
+        result.addAll(models.map((m) => m.toTrack()));
       }
-      final models = await q.findAll();
-      result.addAll(models.map((m) => m.toTrack()));
+      return Right(result);
+    } catch (e) {
+      return Left(CacheFailure('Failed to get tracks by source ids: $e'));
     }
-    return result;
   }
 
   @override
-  Future<List<Track>> getDeviceTracks() async {
-    final models = await _isar.trackModels
-        .filter()
-        .sourceEqualTo(TrackSource.local)
-        .findAll();
-    // Sort by title ASC for stable UI
-    models
-        .sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    return models.map((m) => m.toTrack()).toList();
+  Future<Either<Failure, List<Track>>> getDeviceTracks() async {
+    try {
+      final models = await _isar.trackModels
+          .filter()
+          .sourceEqualTo(TrackSource.local)
+          .findAll();
+      // Sort by title ASC for stable UI
+      models.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      return Right(models.map((m) => m.toTrack()).toList());
+    } catch (e) {
+      return Left(CacheFailure('Failed to get device tracks: $e'));
+    }
   }
 
   @override

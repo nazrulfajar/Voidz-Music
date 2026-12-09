@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/lyrics.dart';
-import '../../domain/repositories/lyrics_repository.dart';
+import '../../di/lyrics_providers.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../utils/lrc_parser.dart';
 

@@ -13,7 +13,8 @@ abstract class TrackRepository {
   Future<Either<Failure, List<Track>>> getRecentlyPlayedTracks(
       {int limit = 10});
   Future<Either<Failure, List<Track>>> getQuickPicksTracks({int limit = 10});
-  Future<List<Track>> getTracksBySourceIds(List<String> sourceIds);
-  Future<List<Track>> getDeviceTracks();
+  Future<Either<Failure, List<Track>>> getTracksBySourceIds(
+      List<String> sourceIds);
+  Future<Either<Failure, List<Track>>> getDeviceTracks();
   Future<Either<Failure, List<Track>>> scanAndSyncLocalTracks();
 }
