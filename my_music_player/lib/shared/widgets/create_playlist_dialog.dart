@@ -139,8 +139,9 @@ Future<void> showCreateAndAddDialog(
     if (name == null || name.trim().isEmpty) return;
     final Playlist playlist;
     try {
-      playlist =
-          await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+      playlist = await ref
+          .read(playlistRepositoryProvider)
+          .createPlaylist(name.trim());
     } on PlaylistNameExistsException {
       if (context.mounted) {
         _showNameExists(context, name.trim());

@@ -78,8 +78,8 @@ class LocalProxyServer {
   //
   // It receives the stable owner id (the track source id) instead of the
   // mutable stream URL, so the caller never has to guess by URL equality.
-  Future<ProxyResolvedSource?> Function(
-      String ownerId, String expiredUrl)? onResolveExpired;
+  Future<ProxyResolvedSource?> Function(String ownerId, String expiredUrl)?
+      onResolveExpired;
 
   static LocalProxyServer get instance {
     _instance ??= LocalProxyServer._();
@@ -154,8 +154,8 @@ class LocalProxyServer {
             try {
               await response.data?.stream.drain<void>();
             } catch (_) {}
-            final fresh = await onResolveExpired!(
-              target.ownerId ?? token, target.url);
+            final fresh =
+                await onResolveExpired!(target.ownerId ?? token, target.url);
             if (fresh != null) {
               // Re-resolve replaces the URL *and* its headers: the old
               // signed headers do not belong to the new URL.

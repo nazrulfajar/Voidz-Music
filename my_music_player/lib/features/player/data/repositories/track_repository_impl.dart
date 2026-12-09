@@ -143,7 +143,8 @@ class TrackRepositoryImpl implements TrackRepository {
       final models =
           await _isar.trackModels.where().isCachedEqualTo(true).findAll();
       // Exclude local device songs — they use same isCached flag but stored externally
-      final filtered = models.where((m) => m.source != TrackSource.local).toList();
+      final filtered =
+          models.where((m) => m.source != TrackSource.local).toList();
       return Right(filtered.map((m) => Track.fromModel(m)).toList());
     } catch (e) {
       return Left(CacheFailure('Failed to get cached tracks: $e'));
@@ -151,7 +152,8 @@ class TrackRepositoryImpl implements TrackRepository {
   }
 
   /// Explicit downloaded-only (same as getAllCachedTracks but name makes intent clear)
-  Future<Either<Failure, List<Track>>> getDownloadedTracks() => getAllCachedTracks();
+  Future<Either<Failure, List<Track>>> getDownloadedTracks() =>
+      getAllCachedTracks();
 
   @override
   Future<Either<Failure, void>> updateTrackPlayCount(
@@ -191,8 +193,7 @@ class TrackRepositoryImpl implements TrackRepository {
 
       return Right(models.map((m) => Track.fromModel(m)).toList());
     } catch (e) {
-      return Left(
-          CacheFailure('Failed to get recently played tracks: $e'));
+      return Left(CacheFailure('Failed to get recently played tracks: $e'));
     }
   }
 
@@ -240,7 +241,8 @@ class TrackRepositoryImpl implements TrackRepository {
         .sourceEqualTo(TrackSource.local)
         .findAll();
     // Sort by title ASC for stable UI
-    models.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    models
+        .sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return models.map((m) => Track.fromModel(m)).toList();
   }
 
@@ -267,7 +269,8 @@ class TrackRepositoryImpl implements TrackRepository {
             model.lastPlayedAt = existing.lastPlayedAt;
             model.isLiked = existing.isLiked;
             // Preserve existing thumb jika scan belum punya (asumsikan cache masih valid, tidak perlu stat)
-            if (model.localThumbnailPath == null && existing.localThumbnailPath != null) {
+            if (model.localThumbnailPath == null &&
+                existing.localThumbnailPath != null) {
               model.localThumbnailPath = existing.localThumbnailPath;
             }
             model.updatedAt = DateTime.now();

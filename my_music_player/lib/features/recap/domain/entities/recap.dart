@@ -42,7 +42,8 @@ class ArtistCount with _$ArtistCount {
     String? thumbLocal,
   }) = _ArtistCount;
 
-  factory ArtistCount.fromJson(Map<String, dynamic> json) => _$ArtistCountFromJson(json);
+  factory ArtistCount.fromJson(Map<String, dynamic> json) =>
+      _$ArtistCountFromJson(json);
 }
 
 @freezed
@@ -55,5 +56,6 @@ class AlbumCount with _$AlbumCount {
     String? thumbLocal,
   }) = _AlbumCount;
 
-  factory AlbumCount.fromJson(Map<String, dynamic> json) => _$AlbumCountFromJson(json);
+  factory AlbumCount.fromJson(Map<String, dynamic> json) =>
+      _$AlbumCountFromJson(json);
 }

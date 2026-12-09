@@ -2,8 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/features/player/data/datasources/volume_fade_controller.dart';
 
 void main() {
-  test('restores volume when playback stops in the middle of a fade',
-      () async {
+  test('restores volume when playback stops in the middle of a fade', () async {
     var playing = true;
     final volumes = <double>[];
     final fade = VolumeFadeController(

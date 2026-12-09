@@ -324,7 +324,8 @@ void main() {
     for (final id in ['a', 'b', 'c']) {
       trackRepo.tracks[id] = _track(id: id);
     }
-    service.setTargetTracks([_track(id: 'a'), _track(id: 'b'), _track(id: 'c')]);
+    service
+        .setTargetTracks([_track(id: 'a'), _track(id: 'b'), _track(id: 'c')]);
     await _waitFor(() => adapter.requests.length == 2);
 
     // Two downloads are active (the default limit off Wi-Fi); the third

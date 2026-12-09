@@ -39,7 +39,8 @@ class RecapRepository {
     for (final h in histories) {
       countMap[h.trackSourceId] = (countMap[h.trackSourceId] ?? 0) + 1;
     }
-    final sortedEntries = countMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sortedEntries = countMap.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     final totalPlays = histories.length;
     final totalTracks = countMap.length;
 
@@ -79,7 +80,8 @@ class RecapRepository {
     final allIds = countMap.keys.toList();
     // Fetch all tracks for artist/album grouping (chunked)
     final allTracksById = <String, Track>{}..addAll(tracksById);
-    final missingIds = allIds.where((id) => !allTracksById.containsKey(id)).toList();
+    final missingIds =
+        allIds.where((id) => !allTracksById.containsKey(id)).toList();
     for (int i = 0; i < missingIds.length; i += 80) {
       final chunk = missingIds.sublist(i, (i + 80).clamp(0, missingIds.length));
       if (chunk.isEmpty) continue;
@@ -110,8 +112,16 @@ class RecapRepository {
         }
       }
     }
-    final sortedArtists = artistCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final topArtists = sortedArtists.take(5).map((e) => ArtistCount(name: e.key, count: e.value, thumb: artistThumb[e.key], thumbLocal: artistThumbLocal[e.key])).toList();
+    final sortedArtists = artistCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topArtists = sortedArtists
+        .take(5)
+        .map((e) => ArtistCount(
+            name: e.key,
+            count: e.value,
+            thumb: artistThumb[e.key],
+            thumbLocal: artistThumbLocal[e.key]))
+        .toList();
 
     // Top albums
     final albumCounts = <String, int>{}; // key album|||artist
@@ -121,8 +131,11 @@ class RecapRepository {
     for (final e in countMap.entries) {
       final t = allTracksById[e.key];
       if (t == null) continue;
-      final album = (t.album == null || t.album!.trim().isEmpty) ? 'Unknown Album' : t.album!.trim();
-      final artist = t.artist.trim().isEmpty ? 'Unknown Artist' : t.artist.trim();
+      final album = (t.album == null || t.album!.trim().isEmpty)
+          ? 'Unknown Album'
+          : t.album!.trim();
+      final artist =
+          t.artist.trim().isEmpty ? 'Unknown Artist' : t.artist.trim();
       final key = '$album|||$artist';
       albumCounts[key] = (albumCounts[key] ?? 0) + e.value;
       if (!albumThumb.containsKey(key) || albumThumb[key] == null) {
@@ -131,12 +144,19 @@ class RecapRepository {
         albumArtist[key] = artist;
       }
     }
-    final sortedAlbums = albumCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sortedAlbums = albumCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     final topAlbums = sortedAlbums.take(5).map((e) {
       final parts = e.key.split('|||');
       final album = parts.first;
-      final artist = albumArtist[e.key] ?? (parts.length > 1 ? parts[1] : 'Unknown Artist');
-      return AlbumCount(album: album, artist: artist, count: e.value, thumb: albumThumb[e.key], thumbLocal: albumThumbLocal[e.key]);
+      final artist = albumArtist[e.key] ??
+          (parts.length > 1 ? parts[1] : 'Unknown Artist');
+      return AlbumCount(
+          album: album,
+          artist: artist,
+          count: e.value,
+          thumb: albumThumb[e.key],
+          thumbLocal: albumThumbLocal[e.key]);
     }).toList();
 
     return Recap(

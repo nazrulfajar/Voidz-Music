@@ -260,8 +260,7 @@ class CacheDownloadService {
     Map<String, String>? freshHeaders;
     final cacheDir = await _cacheDirectory();
     final quality = currentTrack.cachedQuality;
-    final fileExtension =
-        (currentTrack.audioFormat ?? 'opus').toLowerCase();
+    final fileExtension = (currentTrack.audioFormat ?? 'opus').toLowerCase();
 
     while (attempts < maxAttempts && !cancelToken.isCancelled) {
       attempts++;
@@ -496,7 +495,8 @@ class CacheDownloadService {
     await partial.rename(target.path);
 
     final repo = _ref.read(trackRepositoryProvider);
-    final previousResult = await repo.getTrack(track.sourceId, track.source.name);
+    final previousResult =
+        await repo.getTrack(track.sourceId, track.source.name);
     final previousTrack = previousResult.fold((_) => null, (t) => t);
 
     final thumbnailPath = await _cacheThumbnail(track, cancelToken);
@@ -517,8 +517,7 @@ class CacheDownloadService {
       try {
         await target.rename(partial.path);
       } catch (_) {}
-      throw const _CacheTransferException(
-          'Failed to persist cache metadata');
+      throw const _CacheTransferException('Failed to persist cache metadata');
     }
 
     _targetTracks = _targetTracks
@@ -540,8 +539,8 @@ class CacheDownloadService {
     if (!cancelToken.isCancelled) {
       try {
         final lyricsRepo = _ref.read(lyricsRepositoryProvider);
-        final lyrics =
-            await lyricsRepo.getLyrics(track.sourceId, track.title, track.artist);
+        final lyrics = await lyricsRepo.getLyrics(
+            track.sourceId, track.title, track.artist);
         lyrics.fold(
           (failure) =>
               appLogger.d('Silent lyrics cache failed: ${failure.message}'),

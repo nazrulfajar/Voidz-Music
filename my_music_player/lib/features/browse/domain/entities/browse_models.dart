@@ -15,7 +15,8 @@ class ArtistItem with _$ArtistItem {
     String? subscribers,
   }) = _ArtistItem;
 
-  factory ArtistItem.fromJson(Map<String, dynamic> json) => _$ArtistItemFromJson(json);
+  factory ArtistItem.fromJson(Map<String, dynamic> json) =>
+      _$ArtistItemFromJson(json);
 }
 
 @freezed
@@ -29,7 +30,8 @@ class AlbumItem with _$AlbumItem {
     String? thumbnailUrl,
   }) = _AlbumItem;
 
-  factory AlbumItem.fromJson(Map<String, dynamic> json) => _$AlbumItemFromJson(json);
+  factory AlbumItem.fromJson(Map<String, dynamic> json) =>
+      _$AlbumItemFromJson(json);
 }
 
 @freezed
@@ -48,7 +50,8 @@ class ArtistDetails with _$ArtistDetails {
     @Default([]) List<PlaylistItem> playlists,
   }) = _ArtistDetails;
 
-  factory ArtistDetails.fromJson(Map<String, dynamic> json) => _$ArtistDetailsFromJson(json);
+  factory ArtistDetails.fromJson(Map<String, dynamic> json) =>
+      _$ArtistDetailsFromJson(json);
 }
 
 @freezed
@@ -65,7 +68,8 @@ class AlbumDetails with _$AlbumDetails {
     @Default([]) List<Track> tracks,
   }) = _AlbumDetails;
 
-  factory AlbumDetails.fromJson(Map<String, dynamic> json) => _$AlbumDetailsFromJson(json);
+  factory AlbumDetails.fromJson(Map<String, dynamic> json) =>
+      _$AlbumDetailsFromJson(json);
 }
 
 @freezed
@@ -79,7 +83,8 @@ class PlaylistItem with _$PlaylistItem {
     String? thumbnailUrl,
   }) = _PlaylistItem;
 
-  factory PlaylistItem.fromJson(Map<String, dynamic> json) => _$PlaylistItemFromJson(json);
+  factory PlaylistItem.fromJson(Map<String, dynamic> json) =>
+      _$PlaylistItemFromJson(json);
 }
 
 @freezed
@@ -94,5 +99,6 @@ class PlaylistDetails with _$PlaylistDetails {
     @Default([]) List<Track> tracks,
   }) = _PlaylistDetails;
 
-  factory PlaylistDetails.fromJson(Map<String, dynamic> json) => _$PlaylistDetailsFromJson(json);
+  factory PlaylistDetails.fromJson(Map<String, dynamic> json) =>
+      _$PlaylistDetailsFromJson(json);
 }

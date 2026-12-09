@@ -105,8 +105,7 @@ void main() {
     expect(resolveCalls, 1);
   });
 
-  test('re-resolve replaces the upstream headers for the owner id',
-      () async {
+  test('re-resolve replaces the upstream headers for the owner id', () async {
     final seenSignatures = <String?>[];
     upstream.listen((request) async {
       seenSignatures.add(request.headers.value('x-signature'));

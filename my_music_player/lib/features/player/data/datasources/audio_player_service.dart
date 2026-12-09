@@ -263,8 +263,8 @@ class AudioPlayerService {
     if (isLocal) {
       return AudioSource.file(url, tag: mediaItem);
     } else {
-      final proxiedUrl = LocalProxyServer.instance
-          .addUrl(url, headers: headers, ownerId: id);
+      final proxiedUrl =
+          LocalProxyServer.instance.addUrl(url, headers: headers, ownerId: id);
       return AudioSource.uri(Uri.parse(proxiedUrl), tag: mediaItem);
     }
   }
@@ -312,8 +312,8 @@ class AudioPlayerService {
       );
     } else {
       // Use our LocalProxyServer to fetch the stream, bypassing ExoPlayer's HTTP limitations!
-      final proxiedUrl = LocalProxyServer.instance
-          .addUrl(url, headers: headers, ownerId: id);
+      final proxiedUrl =
+          LocalProxyServer.instance.addUrl(url, headers: headers, ownerId: id);
 
       return AudioSource.uri(
         Uri.parse(proxiedUrl),
@@ -429,8 +429,7 @@ class AudioPlayerService {
           if (_fades.isDisposed || !_player.playing) return;
           await _fades.wait(Duration(milliseconds: (seconds * 500).round()));
           if (_fades.isDisposed || !_player.playing) return;
-          await _fades.fade(
-              from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
+          await _fades.fade(from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
         } finally {
           _autoFadeActive = false;
         }

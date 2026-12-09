@@ -14,6 +14,6 @@ class QueueItemModel {
   late String trackId;
 
   late int originalIndex;
-  
+
   int? shuffledIndex;
 }

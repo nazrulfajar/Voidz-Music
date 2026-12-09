@@ -32,9 +32,11 @@ final cacheStatsProvider = FutureProvider<CacheStats>((ref) async {
   final settings = await isar.appSettingsModels.get(1);
   final maxBytes = settings?.maxCacheSizeBytes ?? (1024 * 1024 * 1024);
 
-  final allCached = await isar.trackModels.where().isCachedEqualTo(true).findAll();
+  final allCached =
+      await isar.trackModels.where().isCachedEqualTo(true).findAll();
   // Exclude local device songs from cache stats
-  final cachedTracks = allCached.where((t) => t.source != TrackSource.local).toList();
+  final cachedTracks =
+      allCached.where((t) => t.source != TrackSource.local).toList();
   int totalSize = 0;
   DateTime? oldest;
   final pinned = <String>[];

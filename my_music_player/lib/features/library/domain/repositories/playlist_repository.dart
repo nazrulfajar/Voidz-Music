@@ -17,18 +17,20 @@ abstract class PlaylistRepository {
   Future<void> deletePlaylist(int id);
   Future<List<Playlist>> getAllPlaylists();
   Future<Playlist?> getPlaylistById(int id);
-  
+
   // Track operations inside playlist
   Future<List<Track>> getPlaylistTracks(int playlistId);
   Future<void> addTrackToPlaylist(int playlistId, Track track);
+
   /// Premium batch: single writeTxn, return {added, existed}
-  Future<({int added, int existed})> addTracksToPlaylist(int playlistId, List<Track> tracks);
+  Future<({int added, int existed})> addTracksToPlaylist(
+      int playlistId, List<Track> tracks);
   Future<void> removeTrackFromPlaylist(int playlistId, String trackSourceId);
   Future<void> reorderTracks(int playlistId, int oldIndex, int newIndex);
-  
+
   // Virtual Playlists (System)
   Future<Playlist> getVirtualPlaylist(String virtualId);
-  
+
   // Play History
   Future<void> addToPlayHistory(String trackSourceId);
   Future<List<Track>> getPlayHistory({int limit = 20});

@@ -163,11 +163,12 @@ void main() {
         reason: 'playback should start before saving');
     await controller.seek(const Duration(milliseconds: 750));
     await _waitFor(
-      () => container
-          .read(audioPlayerServiceProvider)
-          .player
-          .position
-          .inMilliseconds >=
+      () =>
+          container
+              .read(audioPlayerServiceProvider)
+              .player
+              .position
+              .inMilliseconds >=
           700,
       reason: 'engine should report the seeked position',
     );

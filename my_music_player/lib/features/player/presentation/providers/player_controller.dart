@@ -428,12 +428,10 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
     if (!_isCurrentSession(sessionId)) return;
     state = state.copyWith(
-        errorMessage:
-            'Network error: Please check your internet connection.');
+        errorMessage: 'Network error: Please check your internet connection.');
   }
 
-  bool _isExpiredStreamError(Object error) =>
-      error.toString().contains('403');
+  bool _isExpiredStreamError(Object error) => error.toString().contains('403');
 
   void _scheduleSaveQueue() {
     _saveDebounce?.cancel();
@@ -1038,6 +1036,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     _beginSession();
     await _audioService.stop();
   }
+
   Future<void> seek(Duration position) async =>
       await _audioService.seek(position);
 

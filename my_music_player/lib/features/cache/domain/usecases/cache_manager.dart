@@ -115,7 +115,6 @@ class CacheManager {
         cachedAt: null,
       );
 
-
       final update = await _trackRepo.updateTrack(updatedTrack);
       if (update.isLeft()) {
         appLogger.d(

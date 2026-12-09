@@ -11,24 +11,24 @@ class TrackModel {
   late String sourceId;
 
   late String title;
-  
+
   String artist = 'Unknown Artist';
-  
+
   String? album;
-  
+
   late int durationMs;
-  
+
   String? thumbnailUrl;
-  
+
   String? localThumbnailPath;
 
   @enumerated
   late TrackSource source;
 
   String? streamUrl;
-  
+
   DateTime? streamUrlExpiresAt;
-  
+
   String? localAudioPath;
 
   @Index()
@@ -40,15 +40,15 @@ class TrackModel {
   bool isPinned = false;
 
   int? fileSizeBytes;
-  
+
   String? audioFormat;
-  
+
   int? bitrateKbps;
-  
+
   String? cachedQuality;
 
   String? cacheEtag; // For checksum / dedup verification
-  
+
   DateTime? cachedAt;
 
   @Index()
@@ -61,6 +61,6 @@ class TrackModel {
   int? year;
 
   late DateTime createdAt;
-   
+
   late DateTime updatedAt;
 }

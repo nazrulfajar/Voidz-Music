@@ -71,14 +71,21 @@ Future<void> migrateCacheIfNeeded(Isar isar) async {
     }
 
     // Update DB localAudioPath / localThumbnailPath
-    final tracks = await isar.trackModels.where().isCachedEqualTo(true).findAll();
+    final tracks =
+        await isar.trackModels.where().isCachedEqualTo(true).findAll();
     await isar.writeTxn(() async {
       for (final m in tracks) {
-        if (m.localAudioPath != null && m.localAudioPath!.contains('music_cache')) {
-          m.localAudioPath = m.localAudioPath!.replaceAll('music_cache', 'audio').replaceAll(docDir.path, supportDir.path);
+        if (m.localAudioPath != null &&
+            m.localAudioPath!.contains('music_cache')) {
+          m.localAudioPath = m.localAudioPath!
+              .replaceAll('music_cache', 'audio')
+              .replaceAll(docDir.path, supportDir.path);
         }
-        if (m.localThumbnailPath != null && m.localThumbnailPath!.contains('music_cache')) {
-          m.localThumbnailPath = m.localThumbnailPath!.replaceAll('music_cache', 'audio').replaceAll(docDir.path, supportDir.path);
+        if (m.localThumbnailPath != null &&
+            m.localThumbnailPath!.contains('music_cache')) {
+          m.localThumbnailPath = m.localThumbnailPath!
+              .replaceAll('music_cache', 'audio')
+              .replaceAll(docDir.path, supportDir.path);
         }
         await isar.trackModels.put(m);
       }
