@@ -363,10 +363,12 @@ class AudioPlayerService {
 
   /// Auto crossfade when position nears end — cancelable via _fadeId
   StreamSubscription<Duration>? _autoCrossfadeSub;
+  StreamSubscription<Duration?>? _durationSub;
   void enableAutoCrossfade(int Function() crossfadeSecondsProvider) {
     _autoCrossfadeSub?.cancel();
+    _durationSub?.cancel();
     Duration? lastDuration;
-    _player.durationStream.listen((d) => lastDuration = d);
+    _durationSub = _player.durationStream.listen((d) => lastDuration = d);
     _autoCrossfadeSub = _player.positionStream.listen((pos) async {
       final dur = lastDuration ?? _player.duration;
       if (dur == null) return;
@@ -409,6 +411,7 @@ class AudioPlayerService {
     _interruptionSub?.cancel();
     _becomingNoisySub?.cancel();
     _autoCrossfadeSub?.cancel();
+    _durationSub?.cancel();
     _session?.setActive(false);
     _player.dispose();
   }
