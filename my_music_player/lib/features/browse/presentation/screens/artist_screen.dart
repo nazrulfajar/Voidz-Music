@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/palette_provider.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -70,6 +71,10 @@ class ArtistScreen extends ConsumerWidget {
                   CachedNetworkImage(
                     imageUrl: artist.thumbnailUrl!,
                     fit: BoxFit.cover,
+                    memCacheWidth: artworkPixelWidth(
+                      MediaQuery.sizeOf(context).width,
+                      MediaQuery.devicePixelRatioOf(context),
+                    ),
                   )
                 else
                   ColoredBox(
@@ -238,6 +243,10 @@ class ArtistScreen extends ConsumerWidget {
                             width: 48,
                             height: 48,
                             fit: BoxFit.cover,
+                            memCacheWidth: artworkPixelWidth(
+                              48,
+                              MediaQuery.devicePixelRatioOf(context),
+                            ),
                             errorWidget: (_, __, ___) => Container(
                               width: 48,
                               height: 48,
@@ -425,7 +434,13 @@ class ArtistScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 image: album.thumbnailUrl != null
                     ? DecorationImage(
-                        image: CachedNetworkImageProvider(album.thumbnailUrl!),
+                        image: CachedNetworkImageProvider(
+                          album.thumbnailUrl!,
+                          maxWidth: artworkPixelWidth(
+                            140,
+                            MediaQuery.devicePixelRatioOf(context),
+                          ),
+                        ),
                         fit: BoxFit.cover,
                       )
                     : null,
@@ -482,6 +497,10 @@ class ArtistScreen extends ConsumerWidget {
                     ? DecorationImage(
                         image: CachedNetworkImageProvider(
                           playlist.thumbnailUrl!,
+                          maxWidth: artworkPixelWidth(
+                            140,
+                            MediaQuery.devicePixelRatioOf(context),
+                          ),
                         ),
                         fit: BoxFit.cover,
                       )

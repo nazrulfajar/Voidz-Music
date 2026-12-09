@@ -9,6 +9,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -775,6 +776,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   width: 48,
                                   height: 48,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: artworkPixelWidth(
+                                    48,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
                                   errorWidget: (_, __, ___) => Icon(
                                     Icons.person_rounded,
                                     color: t.textSecondary,

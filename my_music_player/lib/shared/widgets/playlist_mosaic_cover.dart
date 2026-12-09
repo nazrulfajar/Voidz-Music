@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/artwork_url.dart';
 
 /// Renders up to four artwork images in a 2×2 mosaic.
 ///
@@ -36,12 +37,23 @@ class PlaylistMosaicCover extends StatelessWidget {
     double? height,
   }) {
     final tokens = AppColors.of(context);
+    final logicalWidth = width ?? _resolvedWidth;
+    final logicalHeight = height ?? _resolvedHeight;
+    final longestSide =
+        logicalWidth > logicalHeight ? logicalWidth : logicalHeight;
+    final cacheWidth = artworkPixelWidth(
+      longestSide,
+      MediaQuery.devicePixelRatioOf(context),
+    );
     if (url.startsWith('http')) {
       return CachedNetworkImage(
         imageUrl: url,
         width: width,
         height: height,
         fit: BoxFit.cover,
+        memCacheWidth: cacheWidth,
+        maxWidthDiskCache: cacheWidth,
+        maxHeightDiskCache: cacheWidth,
         errorWidget: (context, error, stackTrace) =>
             ColoredBox(color: tokens.surface),
       );
@@ -51,6 +63,7 @@ class PlaylistMosaicCover extends StatelessWidget {
       width: width,
       height: height,
       fit: BoxFit.cover,
+      cacheWidth: cacheWidth,
       errorBuilder: (context, error, stackTrace) =>
           ColoredBox(color: tokens.surface),
     );
@@ -103,16 +116,16 @@ class PlaylistMosaicCover extends StatelessWidget {
                   child: _buildImage(
                     context,
                     imageUrls[0],
-                    width: double.infinity,
-                    height: double.infinity,
+                    width: resolvedWidth / 2,
+                    height: resolvedHeight / 2,
                   ),
                 ),
                 Expanded(
                   child: _buildImage(
                     context,
                     imageUrls[1],
-                    width: double.infinity,
-                    height: double.infinity,
+                    width: resolvedWidth / 2,
+                    height: resolvedHeight / 2,
                   ),
                 ),
               ],
@@ -125,16 +138,16 @@ class PlaylistMosaicCover extends StatelessWidget {
                   child: _buildImage(
                     context,
                     imageUrls[2],
-                    width: double.infinity,
-                    height: double.infinity,
+                    width: resolvedWidth / 2,
+                    height: resolvedHeight / 2,
                   ),
                 ),
                 Expanded(
                   child: _buildImage(
                     context,
                     imageUrls[3],
-                    width: double.infinity,
-                    height: double.infinity,
+                    width: resolvedWidth / 2,
+                    height: resolvedHeight / 2,
                   ),
                 ),
               ],

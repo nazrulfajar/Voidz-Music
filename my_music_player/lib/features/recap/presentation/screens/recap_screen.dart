@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -478,6 +479,10 @@ class _MostPlayedCard extends StatelessWidget {
                                   width: 96,
                                   height: 96,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: artworkPixelWidth(
+                                    96,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
                                   errorWidget: (_, __, ___) =>
                                       _fallback96(tokens),
                                 )
@@ -660,6 +665,10 @@ class _SongTile extends StatelessWidget {
                               width: 56,
                               height: 56,
                               fit: BoxFit.cover,
+                              memCacheWidth: artworkPixelWidth(
+                                56,
+                                MediaQuery.devicePixelRatioOf(context),
+                              ),
                               errorWidget: (_, __, ___) =>
                                   _thumbFallback(tokens),
                             )
@@ -773,7 +782,13 @@ class _ArtistTile extends StatelessWidget {
                           )
                         : data.thumb != null
                             ? DecorationImage(
-                                image: CachedNetworkImageProvider(data.thumb!),
+                                image: CachedNetworkImageProvider(
+                                  data.thumb!,
+                                  maxWidth: artworkPixelWidth(
+                                    56,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
+                                ),
                                 fit: BoxFit.cover,
                               )
                             : null,
@@ -885,6 +900,10 @@ class _AlbumTile extends StatelessWidget {
                               width: 56,
                               height: 56,
                               fit: BoxFit.cover,
+                              memCacheWidth: artworkPixelWidth(
+                                56,
+                                MediaQuery.devicePixelRatioOf(context),
+                              ),
                               errorWidget: (_, __, ___) =>
                                   _thumbFallback(tokens),
                             )

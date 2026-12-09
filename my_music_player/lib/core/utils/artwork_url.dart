@@ -4,6 +4,16 @@
 /// what the UI can render.
 const int maxCachedArtworkWidth = 1024;
 
+/// Physical pixel width for an artwork box of [logicalSize] dp, capped at
+/// [maxCachedArtworkWidth] so a thumbnail is never decoded beyond what the
+/// display can show.
+int artworkPixelWidth(double logicalSize, double devicePixelRatio) {
+  return (logicalSize * devicePixelRatio).ceil().clamp(
+        1,
+        maxCachedArtworkWidth,
+      );
+}
+
 /// Returns [url] resized to [width] when it is a square YouTube thumbnail.
 ///
 /// Only `https://yt3.googleusercontent.com` URLs without user info/extra port
