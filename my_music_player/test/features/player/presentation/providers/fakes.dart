@@ -418,12 +418,14 @@ class FakeAudioPlayerService implements AudioPlayerService {
 
 class FakeCacheDownloadService extends Mock implements CacheDownloadService {
   List<Track>? lastTargets;
+  int setTargetCalls = 0;
 
   @override
   bool isDownloading(String trackId) => false;
 
   @override
   void setTargetTracks(List<Track> targets) {
+    setTargetCalls++;
     lastTargets = List<Track>.of(targets);
   }
 }

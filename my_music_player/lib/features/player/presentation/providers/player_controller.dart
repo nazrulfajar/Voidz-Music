@@ -129,6 +129,12 @@ class PlayerController extends StateNotifier<PlayerState> {
   String? _last403TrackId;
   DateTime? _last403RestartAt;
 
+  /// Set once the provider/container owning this controller is disposed.
+  ///
+  /// Async work that outlives the controller (resolve-next, auto-fetch,
+  /// cache targets, history) must stop touching `_ref` or `state` after it.
+  bool _disposed = false;
+
   /// Starts a new playback session.
   ///
   /// Every async operation that can change the queue or the audio takes the
@@ -143,6 +149,10 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   bool _isCurrentSession(int sessionId) => sessionId == _queueSessionId;
+
+  /// A session is stale when a newer session started or the controller was
+  /// disposed; late async results must be dropped in both cases.
+  bool _isStale(int sessionId) => _disposed || !_isCurrentSession(sessionId);
 
   PlayerController(this._audioService, this._apiService, this._trackRepo,
       this._cacheDownloadService, this._ref)
@@ -465,6 +475,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     } catch (e) {
       _log.d('Play history track sync failed: $e');
     }
+    if (_disposed) return;
     // 2. PlayHistory (10000 limit) — untuk yearly Recap
     try {
       final plRepo = _ref.read(playlistRepositoryProvider);
@@ -472,6 +483,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     } catch (e) {
       _log.d('Play history save failed: $e');
     }
+    if (_disposed) return;
     // 3. Invalidate semua consumer history/recently — konsisten antrean ↔ UI
     _ref.invalidate(allPlaylistsProvider);
     _ref.invalidate(playlistTracksProvider);
@@ -481,6 +493,7 @@ class PlayerController extends StateNotifier<PlayerState> {
 
   @override
   void dispose() {
+    _disposed = true;
     _saveDebounce?.cancel();
     for (final s in _subscriptions) {
       s.cancel();
@@ -547,6 +560,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   Future<void> _updateCacheTargets() async {
+    if (_disposed) return;
     final settings = _ref.read(appSettingsProvider).value;
     final policy = _ref.read(cachePolicyProvider);
     // Single guard via CachePolicy — cache_download_service tidak lagi cek wifi
@@ -558,6 +572,7 @@ class PlayerController extends StateNotifier<PlayerState> {
         // A failing connectivity plugin must not break background caching.
         results = const [];
       }
+      if (_disposed) return;
       // policy expects List<ConnectivityResult> or single
       final allow = policy.shouldAllowDownloadFromResults(
         autoCacheEnabled: settings.autoCacheEnabled,
@@ -607,6 +622,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
     final ids = deduped.map((t) => t.sourceId).toList();
     final existingTracks = await _trackRepo.getTracksBySourceIds(ids);
+    if (_disposed) return;
     final existingMap = {for (final t in existingTracks) t.sourceId: t};
 
     final targets = <Track>[];
@@ -643,6 +659,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   bool _needsResolve = false;
 
   Future<void> _resolveAndAppendNextTrack() async {
+    if (_disposed) return;
     if (_queue.currentIndex < 0) return;
     _needsResolve = true;
     if (_isResolvingNext) return;
@@ -654,7 +671,7 @@ class PlayerController extends StateNotifier<PlayerState> {
         final int sessionId = _queueSessionId;
 
         while (true) {
-          if (sessionId != _queueSessionId) break;
+          if (_isStale(sessionId)) break;
 
           final int currentPlaylistLen =
               _audioService.player.sequence?.length ?? 0;
@@ -674,7 +691,7 @@ class PlayerController extends StateNotifier<PlayerState> {
               final nextUserTrack = userQueueTracks[nextUserIndex];
 
               final resolvedTrack = await _resolveTrack(nextUserTrack);
-              if (sessionId != _queueSessionId) break;
+              if (_isStale(sessionId)) break;
 
               if (resolvedTrack != null) {
                 _consecutiveResolveFailures = 0;
@@ -694,7 +711,7 @@ class PlayerController extends StateNotifier<PlayerState> {
                     headers: _trackHeaders[resolvedTrack.sourceId],
                     isLocal: isLocal);
                 await _audioService.appendToPlaylist(source);
-                if (sessionId != _queueSessionId) break;
+                if (_isStale(sessionId)) break;
                 _updateCacheTargets();
                 continue; // check again
               } else {
@@ -703,7 +720,7 @@ class PlayerController extends StateNotifier<PlayerState> {
                     'Resolve failed (repeat-all) $_consecutiveResolveFailures/3');
                 if (_consecutiveResolveFailures < 3) {
                   await Future.delayed(const Duration(seconds: 2));
-                  if (sessionId != _queueSessionId) break;
+                  if (_isStale(sessionId)) break;
                   continue;
                 } else {
                   state = state.copyWith(
@@ -720,7 +737,7 @@ class PlayerController extends StateNotifier<PlayerState> {
             final int nextIndex = _windowStartQueueIndex + currentPlaylistLen;
             if (nextIndex >= _queue.length) {
               await _fetchAndAppendAutoQueue();
-              if (sessionId != _queueSessionId) break;
+              if (_isStale(sessionId)) break;
             } else if (_queue.length - nextIndex <= 2) {
               _fetchAndAppendAutoQueue(); // fire and forget
             }
@@ -736,7 +753,7 @@ class PlayerController extends StateNotifier<PlayerState> {
               break;
             }
             final resolvedTrack = await _resolveTrack(nextTrack);
-            if (sessionId != _queueSessionId) break;
+            if (_isStale(sessionId)) break;
 
             if (resolvedTrack != null) {
               _consecutiveResolveFailures = 0;
@@ -752,7 +769,7 @@ class PlayerController extends StateNotifier<PlayerState> {
                   headers: _trackHeaders[resolvedTrack.sourceId],
                   isLocal: isLocal);
               await _audioService.appendToPlaylist(source);
-              if (sessionId != _queueSessionId) break;
+              if (_isStale(sessionId)) break;
               _updateCacheTargets();
               continue; // check again
             } else {
@@ -764,7 +781,7 @@ class PlayerController extends StateNotifier<PlayerState> {
                 _queue.removeAt(nextIndex);
                 _syncQueueState();
                 await Future.delayed(const Duration(seconds: 2));
-                if (sessionId != _queueSessionId) break;
+                if (_isStale(sessionId)) break;
                 continue;
               } else {
                 state = state.copyWith(
@@ -819,6 +836,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   Future<void> _fetchAndAppendAutoQueue() async {
+    if (_disposed) return;
     if (_isFetchingUpNext) return;
     if (_queue.isEmpty) return;
     // Premium tradeoff #5: Shuffle ON → auto-queue OFF (Spotify)
@@ -833,7 +851,7 @@ class PlayerController extends StateNotifier<PlayerState> {
 
       final upNextData = await _apiService.getUpNext(seedTrack.sourceId);
       // A newer session owns the queue now: never append its results.
-      if (!_isCurrentSession(sessionId)) return;
+      if (_isStale(sessionId)) return;
 
       if (upNextData.isNotEmpty) {
         final newTracks = upNextData
@@ -864,6 +882,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   Future<Track?> _resolveTrack(Track track) async {
+    if (_disposed) return null;
     // Local device songs: ponytail — jangan blok dengan File.exists per track (lag).
     // File stat dihapus; jika file hilang, playback akan fail dan akan di-clean next scan atau saat error.
     if (track.source == TrackSource.local) {
@@ -910,6 +929,7 @@ class PlayerController extends StateNotifier<PlayerState> {
       }
     }
 
+    if (_disposed) return null;
     final isOnline = _ref.read(connectivityProvider).value ?? true;
     if (!isOnline) {
       if (upgradePending) {
@@ -948,7 +968,7 @@ class PlayerController extends StateNotifier<PlayerState> {
           .resolve(track.sourceId,
               source: track.source.name, quality: prefQualityStr)
           .then((fresh) {
-        if (!_isCurrentSession(sessionId)) return;
+        if (_disposed || !_isCurrentSession(sessionId)) return;
         final idx = _queue.indexOfSourceId(track.sourceId);
         if (idx != -1) {
           final queued = _queue.trackAt(idx);

@@ -259,6 +259,31 @@ void main() {
     });
   });
 
+  group('dispose gate', () {
+    test('a resolve-next that finishes after dispose is dropped', () async {
+      final current = _localTrack('current');
+      final next = _remoteTrack('next');
+
+      await controller.playTrack(current, queue: [current, next]);
+      await pumpEventQueue();
+
+      // resolve-next is now waiting on the API for the next track.
+      expect(api.pendingCount('next'), 1);
+      final appendCallsBeforeDispose = audio.appendToPlaylistCalls;
+      final cacheCallsBeforeDispose = cacheService.setTargetCalls;
+
+      container.dispose();
+
+      api.complete('next');
+      await pumpEventQueue();
+
+      expect(audio.appendToPlaylistCalls, appendCallsBeforeDispose,
+          reason: 'a disposed controller must not append to the playlist');
+      expect(cacheService.setTargetCalls, cacheCallsBeforeDispose,
+          reason: 'a disposed controller must not update cache targets');
+    });
+  });
+
   group('403 recovery session gate', () {
     test('a slow 403 recovery is discarded after the player is dismissed',
         () async {
