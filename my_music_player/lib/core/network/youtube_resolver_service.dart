@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../utils/app_logger.dart';
+
 final youtubeResolverServiceProvider = Provider<YoutubeResolverService>((ref) {
   final service = YoutubeResolverService();
   ref.onDispose(service.close);
@@ -160,6 +162,7 @@ class YoutubeResolverService {
       final value = data[0][2][0][0][13];
       return value is String && value.isNotEmpty ? value : null;
     } catch (_) {
+      // Malformed payload is a valid "no visitor data" result.
       return null;
     }
   }
@@ -196,7 +199,9 @@ class YoutubeResolverService {
         _visitorData = parsed;
         _visitorDataAt = DateTime.now();
       }
-    } catch (_) {}
+    } catch (e) {
+      appLogger.d('Visitor data fetch failed: $e');
+    }
     return _visitorData;
   }
 

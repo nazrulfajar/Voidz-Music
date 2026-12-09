@@ -44,7 +44,7 @@ class TrackRepositoryImpl implements TrackRepository {
       });
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to save track: \$e'));
+      return Left(CacheFailure('Failed to save track: $e'));
     }
   }
 
@@ -90,7 +90,7 @@ class TrackRepositoryImpl implements TrackRepository {
       }
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to get track: \$e'));
+      return Left(CacheFailure('Failed to get track: $e'));
     }
   }
 
@@ -107,7 +107,7 @@ class TrackRepositoryImpl implements TrackRepository {
       }
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to get track by source id: \$e'));
+      return Left(CacheFailure('Failed to get track by source id: $e'));
     }
   }
 
@@ -120,7 +120,7 @@ class TrackRepositoryImpl implements TrackRepository {
       final filtered = models.where((m) => m.source != TrackSource.local).toList();
       return Right(filtered.map((m) => Track.fromModel(m)).toList());
     } catch (e) {
-      return const Left(CacheFailure('Failed to get cached tracks: \$e'));
+      return Left(CacheFailure('Failed to get cached tracks: $e'));
     }
   }
 
@@ -148,7 +148,7 @@ class TrackRepositoryImpl implements TrackRepository {
       });
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to update play count: \$e'));
+      return Left(CacheFailure('Failed to update play count: $e'));
     }
   }
 
@@ -165,8 +165,8 @@ class TrackRepositoryImpl implements TrackRepository {
 
       return Right(models.map((m) => Track.fromModel(m)).toList());
     } catch (e) {
-      return const Left(
-          CacheFailure('Failed to get recently played tracks: \$e'));
+      return Left(
+          CacheFailure('Failed to get recently played tracks: $e'));
     }
   }
 
@@ -184,7 +184,7 @@ class TrackRepositoryImpl implements TrackRepository {
 
       return Right(models.map((m) => Track.fromModel(m)).toList());
     } catch (e) {
-      return const Left(CacheFailure('Failed to get quick picks tracks: \$e'));
+      return Left(CacheFailure('Failed to get quick picks tracks: $e'));
     }
   }
 

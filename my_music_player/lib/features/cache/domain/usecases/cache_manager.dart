@@ -23,7 +23,8 @@ class CacheManager {
   Future<void> checkAndEvictCache() async {
     final result = await _trackRepo.getAllCachedTracks();
     result.fold(
-      (failure) => appLogger.d('Failed to get cached tracks: \${failure.message}'),
+      (failure) =>
+          appLogger.d('Failed to get cached tracks: ${failure.message}'),
       (tracks) async {
         int totalSize = 0;
         final unpinnedTracks = <Track>[];
@@ -35,7 +36,10 @@ class CacheManager {
             try {
               final f = File(track.localAudioPath!);
               if (await f.exists()) realSize = await f.length();
-            } catch (_) {}
+            } catch (e) {
+              appLogger.d(
+                  'Cache size probe failed for ${track.sourceId}: $e');
+            }
           }
           totalSize += realSize;
           if (!track.isPinned) {
@@ -61,7 +65,10 @@ class CacheManager {
               try {
                 final f = File(t.localAudioPath!);
                 if (await f.exists()) rs = await f.length();
-              } catch (_) {}
+              } catch (e) {
+                appLogger.d(
+                    'Cache size probe failed for ${t.sourceId}: $e');
+              }
             }
             sizeMap[t.sourceId] = rs;
           }
@@ -101,9 +108,9 @@ class CacheManager {
       );
       
       await _trackRepo.updateTrack(updatedTrack);
-      appLogger.d('Evicted track from cache: \${track.title}');
+      appLogger.d('Evicted track from cache: ${track.title}');
     } catch (e) {
-      appLogger.d('Failed to evict track \${track.sourceId}: \$e');
+      appLogger.d('Failed to evict track ${track.sourceId}: $e');
     }
   }
 }

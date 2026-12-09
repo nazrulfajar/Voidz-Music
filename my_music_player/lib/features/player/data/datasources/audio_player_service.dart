@@ -110,7 +110,7 @@ class AudioPlayerService {
       await _player.setAudioSource(_playlist!,
           initialIndex: initialIndex, preload: true);
     } catch (e) {
-      appLogger.d("Error setting audio source: \$e");
+      appLogger.d("Error setting audio source: $e");
       rethrow;
     }
   }
@@ -155,7 +155,9 @@ class AudioPlayerService {
             localPath.startsWith('https://')) {
           return Uri.parse(localPath);
         }
-      } catch (_) {}
+      } catch (e) {
+        appLogger.d('Ignored invalid local artwork path: $e');
+      }
     }
     // 2. Remote thumbnail_url
     if (remoteUrl != null && remoteUrl.isNotEmpty) {
@@ -163,19 +165,25 @@ class AudioPlayerService {
       if (t.startsWith('http://') || t.startsWith('https://')) {
         try {
           return Uri.parse(t);
-        } catch (_) {}
+        } catch (e) {
+          appLogger.d('Ignored invalid artwork URL: $e');
+        }
       } else if (t.startsWith('/')) {
         // Tanpa stat — langsung file
         try {
           return Uri.file(t);
-        } catch (_) {}
+        } catch (e) {
+          appLogger.d('Ignored invalid artwork file path: $e');
+        }
       }
     }
     // 3. Fallback transparan 1x1 hanya jika benar-benar tidak ada art
     if (transparentArtPath != null) {
       try {
         return Uri.file(transparentArtPath!);
-      } catch (_) {}
+      } catch (e) {
+        appLogger.d('Ignored invalid transparent artwork path: $e');
+      }
     }
     return null;
   }
@@ -195,7 +203,9 @@ class AudioPlayerService {
             connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 15)));
         await dio.download(remoteUrl, thumbPath);
-      } catch (_) {}
+      } catch (e) {
+        appLogger.d('Thumbnail cache failed for $sourceId: $e');
+      }
     });
   }
 
@@ -249,7 +259,9 @@ class AudioPlayerService {
       if (t.startsWith('http://') || t.startsWith('https://')) {
         try {
           art = Uri.parse(t);
-        } catch (_) {}
+        } catch (e) {
+          appLogger.d('Ignored invalid artwork URL for $id: $e');
+        }
         _ensureThumbCached(id, t);
       } else if (t.startsWith('/')) {
         art = _resolveArtUri(localPath: t, remoteUrl: null);

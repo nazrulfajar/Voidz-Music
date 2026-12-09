@@ -436,7 +436,9 @@ class PlayerController extends StateNotifier<PlayerState> {
             state = state.clearError();
             return;
           }
-        } catch (_) {}
+        } catch (e) {
+          _log.d('Session recovery failed: $e');
+        }
       }
     }
     if (!_isCurrentSession(sessionId)) return;
@@ -461,7 +463,9 @@ class PlayerController extends StateNotifier<PlayerState> {
       if (status.isDenied) {
         await Permission.notification.request();
       }
-    } catch (_) {}
+    } catch (e) {
+      _log.d('Notification permission request failed: $e');
+    }
   }
 
   // History & RecentlyPlayed konsisten dengan antrean & survive hot restart (ponytail: atomik + handle track baru)
@@ -483,12 +487,16 @@ class PlayerController extends StateNotifier<PlayerState> {
         // Jika update gagal karena model null sebelumnya (misal save concurrent), pastikan lastPlayedAt sudah ter-set
         // updateTrackPlayCount sudah handle increment; jika track baru tadi sudah di-save, playCount sudah 1
       }
-    } catch (_) {}
+    } catch (e) {
+      _log.d('Play history track sync failed: $e');
+    }
     // 2. PlayHistory (10000 limit) — untuk yearly Recap
     try {
       final plRepo = _ref.read(playlistRepositoryProvider);
       await plRepo.addToPlayHistory(sourceId);
-    } catch (_) {}
+    } catch (e) {
+      _log.d('Play history save failed: $e');
+    }
     // 3. Invalidate semua consumer history/recently — konsisten antrean ↔ UI
     _ref.invalidate(allPlaylistsProvider);
     _ref.invalidate(playlistTracksProvider);
@@ -899,7 +907,7 @@ class PlayerController extends StateNotifier<PlayerState> {
           try {
             await File(track.localAudioPath!).delete();
           } catch (e) {
-            _log.d("Failed to delete old cache: \$e");
+            _log.d("Failed to delete old cache: $e");
           }
           // Clear memory cache flag to force streaming/re-downloading
           track = track.copyWith(isCached: false, localAudioPath: null);
@@ -1200,11 +1208,15 @@ class PlayerController extends StateNotifier<PlayerState> {
     _beginSession();
     try {
       await _audioService.stop();
-    } catch (_) {}
+    } catch (_) {
+      // Best-effort stop; there is no state to clean up here.
+    }
     // Cancel sleep timer yang masih aktif
     try {
       _ref.read(sleepTimerProvider.notifier).cancelIfActive();
-    } catch (_) {}
+    } catch (e) {
+      _log.d('Sleep timer cancel failed: $e');
+    }
     _queue.clear();
     _windowStartQueueIndex = 0;
     _clearPlayerState();
@@ -1212,7 +1224,9 @@ class PlayerController extends StateNotifier<PlayerState> {
     try {
       final queueRepo = _ref.read(queueRepositoryProvider);
       await queueRepo.clear();
-    } catch (_) {}
+    } catch (e) {
+      _log.d('Queue clear failed: $e');
+    }
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
