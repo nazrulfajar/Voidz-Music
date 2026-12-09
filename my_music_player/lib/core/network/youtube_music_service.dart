@@ -5,7 +5,10 @@ import 'dart:io';
 class YoutubeMusicException implements Exception {
   final String message;
 
-  const YoutubeMusicException(this.message);
+  /// HTTP status when the failure came from a response, else null.
+  final int? statusCode;
+
+  const YoutubeMusicException(this.message, {this.statusCode});
 
   @override
   String toString() => 'YoutubeMusicException: $message';
@@ -183,6 +186,7 @@ class YoutubeMusicService {
     if (response.statusCode != HttpStatus.ok) {
       throw YoutubeMusicException(
         'HTTP ${response.statusCode} pada $endpoint',
+        statusCode: response.statusCode,
       );
     }
 
