@@ -6,10 +6,10 @@ import 'package:my_music_player/features/library/data/repositories/playlist_repo
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/domain/failures/playlist_failures.dart';
-import 'package:my_music_player/shared/widgets/create_playlist_dialog.dart';
+import 'package:my_music_player/features/library/presentation/widgets/create_playlist_dialog.dart';
 
-import '../../helpers/pump_app.dart';
-import '../../features/player/presentation/providers/fakes.dart';
+import '../../../../helpers/pump_app.dart';
+import '../../../player/presentation/providers/fakes.dart';
 
 /// Repository whose unique name index rejects a duplicate.
 class _DuplicatePlaylistRepository extends FakePlaylistRepository {

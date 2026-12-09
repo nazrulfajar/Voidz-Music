@@ -11,7 +11,7 @@ import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_section_header.dart';
-import '../../../../shared/widgets/create_playlist_dialog.dart';
+import '../widgets/create_playlist_dialog.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
 import '../../domain/entities/playlist.dart';

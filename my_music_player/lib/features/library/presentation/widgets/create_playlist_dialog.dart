@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/theme/app_colors.dart';
-import '../../l10n/app_localizations.dart';
-import '../../features/library/di/library_providers.dart';
-import '../../features/library/domain/entities/playlist.dart';
-import '../../features/library/domain/failures/playlist_failures.dart';
-import '../../features/library/presentation/providers/playlist_provider.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../di/library_providers.dart';
+import '../../domain/entities/playlist.dart';
+import '../../domain/failures/playlist_failures.dart';
+import '../providers/playlist_provider.dart';
 
 void _showNameExists(BuildContext context, String name) {
   final l10n = AppLocalizations.of(context);
