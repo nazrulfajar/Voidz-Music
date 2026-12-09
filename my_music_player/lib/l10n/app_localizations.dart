@@ -2179,6 +2179,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go Home'**
   String get errorRouteGoHome;
+
+  /// No description provided for @playlistNameExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A playlist named \"{name}\" already exists.'**
+  String playlistNameExists(String name);
 }
 
 class _AppLocalizationsDelegate

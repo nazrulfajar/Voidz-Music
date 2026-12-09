@@ -1342,4 +1342,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get errorRouteGoHome => 'Ke Beranda';
+
+  @override
+  String playlistNameExists(String name) {
+    return 'Playlist dengan nama \"$name\" sudah ada.';
+  }
 }

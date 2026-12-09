@@ -3,7 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/app_localizations.dart';
 import '../../features/library/data/repositories/playlist_repository_impl.dart';
+import '../../features/library/domain/entities/playlist.dart';
+import '../../features/library/domain/repositories/playlist_repository.dart';
 import '../../features/library/presentation/providers/playlist_provider.dart';
+
+void _showNameExists(BuildContext context, String name) {
+  final l10n = AppLocalizations.of(context);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(l10n.playlistNameExists(name))),
+  );
+}
 
 /// Single reusable dialog — tidak duplikat di library_screen & add_to_playlist_sheet
 Future<String?> showCreatePlaylistDialog(
@@ -54,7 +63,14 @@ Future<String?> showCreatePlaylistDialog(
       },
     );
     if (name != null && name.trim().isNotEmpty) {
-      await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+      try {
+        await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+      } on PlaylistNameExistsException {
+        if (context.mounted) {
+          _showNameExists(context, name.trim());
+        }
+        return null;
+      }
       ref.invalidate(allPlaylistsProvider);
       return name.trim();
     }
@@ -121,8 +137,16 @@ Future<void> showCreateAndAddDialog(
       },
     );
     if (name == null || name.trim().isEmpty) return;
-    final playlist =
-        await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+    final Playlist playlist;
+    try {
+      playlist =
+          await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+    } on PlaylistNameExistsException {
+      if (context.mounted) {
+        _showNameExists(context, name.trim());
+      }
+      return;
+    }
     final res = await ref
         .read(playlistRepositoryProvider)
         .addTracksToPlaylist(playlist.id!, tracks.cast());

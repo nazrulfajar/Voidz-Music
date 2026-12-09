@@ -346,5 +346,6 @@
   "miniPlayerDismiss": "Tutup pemutar",
   "errorRouteNotFoundTitle": "Halaman tidak ditemukan",
   "errorRouteNotFoundMessage": "Kami tidak dapat menemukan halaman itu. Mungkin sudah dipindahkan atau tidak ada lagi.",
-  "errorRouteGoHome": "Ke Beranda"
+  "errorRouteGoHome": "Ke Beranda",
+  "playlistNameExists": "Playlist dengan nama \"{name}\" sudah ada."
 }

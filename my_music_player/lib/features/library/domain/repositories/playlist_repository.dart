@@ -1,6 +1,16 @@
 import '../../../player/domain/entities/track.dart';
 import '../entities/playlist.dart';
 
+/// Thrown when a playlist name collides with the unique name index.
+class PlaylistNameExistsException implements Exception {
+  const PlaylistNameExistsException(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'PlaylistNameExistsException: $name';
+}
+
 abstract class PlaylistRepository {
   Future<Playlist> createPlaylist(String name, {String? description});
   Future<void> updatePlaylist(Playlist playlist);

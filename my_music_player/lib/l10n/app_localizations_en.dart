@@ -1343,4 +1343,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorRouteGoHome => 'Go Home';
+
+  @override
+  String playlistNameExists(String name) {
+    return 'A playlist named \"$name\" already exists.';
+  }
 }

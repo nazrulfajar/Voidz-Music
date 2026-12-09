@@ -818,5 +818,13 @@
   "miniPlayerDismiss": "Dismiss player",
   "errorRouteNotFoundTitle": "Page not found",
   "errorRouteNotFoundMessage": "We couldn't find that page. It may have moved or no longer exists.",
-  "errorRouteGoHome": "Go Home"
+  "errorRouteGoHome": "Go Home",
+  "playlistNameExists": "A playlist named \"{name}\" already exists.",
+  "@playlistNameExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

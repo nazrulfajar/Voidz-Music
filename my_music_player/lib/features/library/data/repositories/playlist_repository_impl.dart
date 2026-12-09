@@ -29,9 +29,19 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
       ..createdAt = now
       ..updatedAt = now;
 
-    await isar.writeTxn(() async {
-      await isar.playlistModels.put(model);
-    });
+    try {
+      await isar.writeTxn(() async {
+        final existing = await isar.playlistModels
+            .filter()
+            .nameEqualTo(name)
+            .findFirst();
+        if (existing != null) throw PlaylistNameExistsException(name);
+        await isar.playlistModels.put(model);
+      });
+    } on IsarUniqueViolationError {
+      // The unique index still rejects the write under a race.
+      throw PlaylistNameExistsException(name);
+    }
 
     return _mapPlaylistModelToEntity(model, 0, const [], 0);
   }
