@@ -12,7 +12,6 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../../../player/presentation/providers/player_state.dart';
 import 'device_songs_helpers.dart';
 
@@ -25,7 +24,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
   const DeviceSongsContentSliver({
     super.key,
     required this.tracks,
-    required this.scanState,
+    required this.scanCompleted,
     required this.playerState,
     required this.isArtistAlbums,
     required this.isAlbumDetail,
@@ -42,7 +41,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
   });
 
   final List<Track> tracks;
-  final DeviceScanState scanState;
+  final bool scanCompleted;
   final PlayerState playerState;
   final bool isArtistAlbums;
   final bool isAlbumDetail;
@@ -77,7 +76,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     if (tracks.isEmpty) {
-      final scannedEmpty = scanState.scanCompleted;
+      final scannedEmpty = scanCompleted;
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.only(top: 80),

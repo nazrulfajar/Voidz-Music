@@ -165,7 +165,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                     deviceAsync.when(
                       data: (tracks) => DeviceSongsContentSliver(
                         tracks: tracks,
-                        scanState: scanState,
+                        scanCompleted: scanState.scanCompleted,
                         playerState: playerState,
                         isArtistAlbums: isArtistAlbums,
                         isAlbumDetail: isAlbumDetail,
