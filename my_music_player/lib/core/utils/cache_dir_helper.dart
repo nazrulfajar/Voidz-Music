@@ -93,12 +93,35 @@ Future<void> migrateCacheIfNeeded(Isar isar) async {
   }
 }
 
-/// Builds format-aware filename to keep multiple qualities (Spotify keeps 96/160/320)
-String buildCacheFileName(String sourceId, String? audioFormat, String? extOverride) {
+/// Sanitizes a source id so it can never contain a path separator or a
+/// character that is invalid in a file name.
+String sanitizeCacheFileStem(String value) {
+  final sanitized = value.replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
+  return sanitized.isEmpty ? 'track' : sanitized;
+}
+
+/// Builds format- and quality-aware filename so one quality never overwrites
+/// another before its replacement is verified.
+///
+/// e.g., `abc123_high_opus.opus`, `abc123_medium_aac.aac`
+String buildCacheFileName(
+  String sourceId,
+  String? audioFormat,
+  String? extOverride, {
+  String? quality,
+}) {
+  final stem = sanitizeCacheFileStem(sourceId);
   final fmt = (audioFormat ?? 'opus').toLowerCase();
-  final ext = extOverride ?? fmt;
-  // e.g., abc123_opus.webm, abc123_aac.m4a
-  return '${sourceId}_$fmt.$ext';
+  final ext = (extOverride ?? fmt).toLowerCase();
+  final qualityPart = quality == null || quality.isEmpty ? '' : '${quality}_';
+  return '${stem}_$qualityPart$fmt.$ext';
+}
+
+/// Start offset of a `Content-Range: bytes start-end/total` header, or null.
+int? contentRangeStart(String? header) {
+  if (header == null) return null;
+  final match = RegExp(r'bytes\s+(\d+)-').firstMatch(header);
+  return match == null ? null : int.tryParse(match.group(1)!);
 }
 
 /// Builds thumbnail filename — consistent across download service & player

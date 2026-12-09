@@ -1,0 +1,292 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
+import 'package:my_music_player/features/lyrics/domain/repositories/lyrics_repository.dart';
+import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+
+import '../player/presentation/providers/fakes.dart';
+
+class FakeHttpAdapter implements HttpClientAdapter {
+  FakeHttpAdapter(this.handler);
+
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    requests.add(options);
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _ResolvingApiService extends FakeApiService {
+  _ResolvingApiService(this.responses);
+
+  final List<Map<String, dynamic>> responses;
+  int calls = 0;
+
+  @override
+  Future<Map<String, dynamic>> resolve(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) async {
+    if (responses.isEmpty) {
+      throw StateError('no resolve responses in test');
+    }
+    calls++;
+    return responses[(calls - 1).clamp(0, responses.length - 1)];
+  }
+}
+
+class _NoLyricsRepository implements LyricsRepository {
+  @override
+  Future<Lyrics> getLyrics(String sourceId, String title, String artist) async {
+    throw Exception('no lyrics in test');
+  }
+}
+
+Track _track({int? fileSizeBytes = 300000}) {
+  return Track(
+    sourceId: 'a',
+    title: 'Track A',
+    durationMs: 1000,
+    source: TrackSource.youtube,
+    streamUrl: 'https://stream.example/a',
+    audioFormat: 'opus',
+    cachedQuality: 'high',
+    fileSizeBytes: fileSizeBytes,
+  );
+}
+
+Uint8List _bytes(int length, int fill) {
+  return Uint8List.fromList(List<int>.filled(length, fill));
+}
+
+Future<void> _waitFor(bool Function() condition) async {
+  for (var i = 0; i < 500 && !condition(); i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(condition(), isTrue, reason: 'condition did not become true');
+}
+
+final _downloadServiceProvider = Provider<CacheDownloadService>(
+  (ref) => throw UnimplementedError('overridden in tests'),
+);
+
+void main() {
+  late Directory tempDir;
+  late FakeTrackRepository trackRepo;
+  late Dio dio;
+  late FakeHttpAdapter adapter;
+  ProviderContainer? container;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('voidz_cache_test');
+    trackRepo = FakeTrackRepository();
+    dio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 400));
+  });
+
+  tearDown(() async {
+    container?.dispose();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  CacheDownloadService buildService({ApiService? api}) {
+    container?.dispose();
+    dio.httpClientAdapter = adapter;
+    container = ProviderContainer(
+      overrides: [
+        trackRepositoryProvider.overrideWithValue(trackRepo),
+        apiServiceProvider
+            .overrideWithValue(api ?? _ResolvingApiService(const [])),
+        lyricsRepositoryProvider.overrideWithValue(_NoLyricsRepository()),
+        appSettingsProvider.overrideWith(
+          (ref) => const Stream<AppSettingsModel>.empty(),
+        ),
+        _downloadServiceProvider.overrideWith(
+          (ref) => CacheDownloadService(
+            ref,
+            dio: dio,
+            cacheDirectory: () async => tempDir,
+            headersFor: (_) => {'User-Agent': 'old-agent'},
+            retryBackoff: (_) => Duration.zero,
+          ),
+        ),
+      ],
+    );
+    return container!.read(_downloadServiceProvider);
+  }
+
+  File cachedFile(String name) => File('${tempDir.path}/$name');
+
+  test('a 200 response to a Range request restarts cleanly and is cached',
+      () async {
+    // A leftover partial from an earlier interrupted attempt.
+    final partial = cachedFile('a_high_opus.opus.part');
+    await partial.writeAsBytes(_bytes(150000, 0));
+
+    adapter = FakeHttpAdapter((options) async {
+      expect(options.headers['Range'], 'bytes=150000-');
+      return ResponseBody(
+        Stream.value(_bytes(300000, 7)),
+        HttpStatus.ok,
+      );
+    });
+
+    final service = buildService();
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(() => adapter.requests.isNotEmpty);
+    await _waitFor(() => !service.isDownloading('a'));
+
+    final target = cachedFile('a_high_opus.opus');
+    expect(await target.exists(), isTrue);
+    final bytes = await target.readAsBytes();
+    expect(bytes.length, 300000);
+    expect(bytes.every((b) => b == 7), isTrue);
+    expect(await partial.exists(), isFalse);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+    expect(trackRepo.tracks['a']?.localAudioPath, endsWith('a_high_opus.opus'));
+  });
+
+  test('a 206 resume appends only the remainder', () async {
+    final partial = cachedFile('a_high_opus.opus.part');
+    await partial.writeAsBytes(_bytes(150000, 0));
+
+    adapter = FakeHttpAdapter((options) async {
+      expect(options.headers['Range'], 'bytes=150000-');
+      return ResponseBody(
+        Stream.value(_bytes(150000, 9)),
+        HttpStatus.partialContent,
+        headers: {
+          'content-range': ['bytes 150000-299999/300000'],
+        },
+      );
+    });
+
+    final service = buildService();
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(() => adapter.requests.isNotEmpty);
+    await _waitFor(() => !service.isDownloading('a'));
+
+    final bytes = await cachedFile('a_high_opus.opus').readAsBytes();
+    expect(bytes.length, 300000);
+    expect(bytes.sublist(0, 150000).every((b) => b == 0), isTrue);
+    expect(bytes.sublist(150000).every((b) => b == 9), isTrue);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('a cut body keeps the partial and resumes on the next attempt',
+      () async {
+    var calls = 0;
+    adapter = FakeHttpAdapter((options) async {
+      calls++;
+      if (calls == 1) {
+        return ResponseBody(
+          Stream<Uint8List>.multi((controller) {
+            controller.add(_bytes(120000, 3));
+            controller.addError(Exception('connection closed'));
+            controller.close();
+          }),
+          HttpStatus.ok,
+        );
+      }
+      expect(options.headers['Range'], 'bytes=120000-');
+      return ResponseBody(
+        Stream.value(_bytes(180000, 4)),
+        HttpStatus.partialContent,
+        headers: {
+          'content-range': ['bytes 120000-299999/300000'],
+        },
+      );
+    });
+
+    final service = buildService();
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(() => adapter.requests.length >= 2);
+    await _waitFor(() => !service.isDownloading('a'));
+
+    final bytes = await cachedFile('a_high_opus.opus').readAsBytes();
+    expect(bytes.length, 300000);
+    expect(bytes.sublist(0, 120000).every((b) => b == 3), isTrue);
+    expect(bytes.sublist(120000).every((b) => b == 4), isTrue);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('retry re-resolves and uses the fresh headers', () async {
+    var calls = 0;
+    adapter = FakeHttpAdapter((options) async {
+      calls++;
+      if (calls == 1) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      }
+      expect(options.headers['User-Agent'], 'fresh-agent');
+      return ResponseBody(Stream.value(_bytes(300000, 5)), HttpStatus.ok);
+    });
+
+    final api = _ResolvingApiService([
+      {
+        'stream_url': 'https://stream.example/a?fresh=1',
+        'headers': {'User-Agent': 'fresh-agent'},
+        'format': 'opus',
+        'file_size_bytes': 300000,
+      },
+    ]);
+    final service = buildService(api: api);
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(() => calls >= 2);
+    await _waitFor(() => !service.isDownloading('a'));
+
+    expect(api.calls, 1);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('dispose cancels running downloads and removes their partial file',
+      () async {
+    final body = StreamController<Uint8List>();
+    adapter = FakeHttpAdapter((options) async {
+      body.add(_bytes(120000, 1));
+      return ResponseBody(body.stream, HttpStatus.ok);
+    });
+
+    final service = buildService();
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(() => adapter.requests.isNotEmpty);
+    await _waitFor(() => service.isDownloading('a'));
+
+    await service.dispose();
+    await body.close();
+
+    expect(await cachedFile('a_high_opus.opus.part').exists(), isFalse);
+    expect(await cachedFile('a_high_opus.opus').exists(), isFalse);
+    expect(trackRepo.tracks['a']?.isCached, isFalse);
+  });
+}
