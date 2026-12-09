@@ -1,10 +1,40 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 import 'range_header.dart';
+
+/// Capability token for one proxied stream URL.
+///
+/// The loopback proxy route is guarded only by this token, so it is 128 bits
+/// drawn entirely from the supplied (cryptographically secure) random source.
+String generateProxyToken(Random random) {
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  return base64UrlEncode(bytes).replaceAll('=', '');
+}
+
+/// Host and path of [url] only.
+///
+/// Signed stream queries carry credentials and must never reach the log.
+String _safeUrlForLog(String url) {
+  try {
+    final uri = Uri.parse(url);
+    if (uri.host.isEmpty) return '<non-network-url>';
+    return '${uri.host}${uri.path}';
+  } catch (_) {
+    return '<invalid-url>';
+  }
+}
+
+/// Error text with any URL query string stripped, so signed parameters in an
+/// exception message cannot leak into the log.
+String _safeErrorForLog(Object error) {
+  final message = error.toString().split('?').first;
+  return error is DioException ? '$message (${error.type.name})' : message;
+}
 
 class _ProxyTarget {
   _ProxyTarget(this.url, this.headers);
@@ -85,7 +115,7 @@ class LocalProxyServer {
         final range = buildBoundedRange(request.headers.value('range'));
         headers['Range'] = range;
 
-        _log.i('LocalProxyServer fetching: ${target.url}');
+        _log.i('LocalProxyServer fetching: ${_safeUrlForLog(target.url)}');
 
         Response<ResponseBody> response = await dio.get<ResponseBody>(
           target.url,
@@ -122,7 +152,8 @@ class LocalProxyServer {
               _log.i('LocalProxyServer retry status: ${response.statusCode}');
             }
           } catch (e) {
-            _log.e('LocalProxyServer re-resolve failed: $e');
+            _log.e(
+                'LocalProxyServer re-resolve failed: ${_safeErrorForLog(e)}');
           }
         }
 
@@ -147,9 +178,9 @@ class LocalProxyServer {
         } else {
           await request.response.close();
         }
-        _log.d('LocalProxyServer finished streaming for $token');
+        _log.d('LocalProxyServer finished streaming');
       } catch (e) {
-        _log.e('LocalProxyServer error: $e');
+        _log.e('LocalProxyServer error: ${_safeErrorForLog(e)}');
         try {
           request.response.statusCode = HttpStatus.internalServerError;
           await request.response.close();
@@ -175,10 +206,8 @@ class LocalProxyServer {
   }
 
   String addUrl(String url, {Map<String, String>? headers}) {
-    // Secure random token
-    final rand = Random.secure();
-    final token =
-        '${DateTime.now().millisecondsSinceEpoch}_${rand.nextInt(1 << 32)}_${url.hashCode}';
+    // 128-bit capability token from a cryptographically secure source.
+    final token = generateProxyToken(Random.secure());
     _urlMap[token] = _ProxyTarget(
       url,
       headers == null ? const {} : Map<String, String>.from(headers),

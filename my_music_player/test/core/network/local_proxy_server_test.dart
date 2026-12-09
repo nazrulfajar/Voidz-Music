@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/network/local_proxy_server.dart';
@@ -99,5 +101,50 @@ void main() {
     }
 
     expect(resolveCalls, 1);
+  });
+
+  test('token is 128 bits drawn only from the supplied RNG', () {
+    final token = generateProxyToken(Random(42));
+    expect(base64Url.decode(base64Url.normalize(token)).length, 16);
+    expect(generateProxyToken(Random(42)), token);
+    expect(generateProxyToken(Random(43)), isNot(token));
+  });
+
+  test('never logs the signed stream URL', () async {
+    final logs = <String>[];
+    final seen = Completer<void>();
+    upstream.listen((request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.add(List<int>.filled(16, 0));
+      await request.response.close();
+      if (!seen.isCompleted) seen.complete();
+    });
+
+    await runZoned(
+      () async {
+        final proxy = LocalProxyServer.instance;
+        await proxy.start();
+        final proxyUrl = proxy.addUrl(
+          'http://127.0.0.1:${upstream.port}/audio?expire=1700000000&sig=SUPER_SECRET',
+        );
+
+        final client = HttpClient();
+        try {
+          final request = await client.getUrl(Uri.parse(proxyUrl));
+          final response = await request.close();
+          await response.drain<void>();
+        } finally {
+          client.close(force: true);
+        }
+        await seen.future;
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (_, __, ___, line) => logs.add(line),
+      ),
+    );
+
+    final joined = logs.join('\n');
+    expect(joined, isNot(contains('SUPER_SECRET')));
+    expect(joined, isNot(contains('expire=')));
   });
 }

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'dart:io';
 import 'dart:convert';
@@ -73,19 +72,8 @@ Future<void> main() async {
     appLogger.d('LocalProxyServer start failed (non-fatal): $e');
   }
 
-  // Request notification permission for Android 13+ — non-blocking.
-  // iOS tidak memakai notifikasi lokal untuk playback; audio background
-  // ditangani UIBackgroundModes.
-  if (Platform.isAndroid) {
-    try {
-      await Permission.notification
-          .request()
-          .timeout(const Duration(seconds: 3));
-    } catch (e) {
-      appLogger.d('Permission request timeout/non-fatal: $e');
-    }
-  }
-
+  // Notification permission (Android 13+) is requested on the first
+  // playback in PlayerController, not at startup.
   // Initialize JustAudioBackground for background playback — premium MediaStyle (artcover + 3 controls)
   try {
     await JustAudioBackground.init(
