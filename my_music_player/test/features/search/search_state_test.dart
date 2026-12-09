@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
@@ -36,13 +37,13 @@ class _ControlledSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<Track>> search(
+  Future<List<TrackSearchResult>> search(
     String query, {
     String source = 'youtube',
     int limit = 20,
   }) async {
     final results = await _hold(query);
-    return results.cast<Track>();
+    return results.cast<TrackSearchResult>();
   }
 
   @override
@@ -65,20 +66,18 @@ class _ControlledSearchApi extends Fake implements ApiService {
   }
 }
 
-const _firstTrack = Track(
+const _firstTrack = TrackSearchResult(
   sourceId: 'yt-first',
   title: 'First Song',
   artist: 'First Artist',
   durationMs: 200000,
-  source: TrackSource.youtube,
 );
 
-const _secondTrack = Track(
+const _secondTrack = TrackSearchResult(
   sourceId: 'yt-second',
   title: 'Second Song',
   artist: 'Second Artist',
   durationMs: 180000,
-  source: TrackSource.youtube,
 );
 
 Future<ProviderContainer> _pumpSearchScreen(

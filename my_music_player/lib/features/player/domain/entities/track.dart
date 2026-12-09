@@ -1,7 +1,7 @@
 // ignore_for_file: invalid_annotation_target
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/features/player/data/models/track_model.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 
 part 'track.freezed.dart';
 part 'track.g.dart';
@@ -40,66 +40,14 @@ class Track with _$Track {
 
   factory Track.fromJson(Map<String, dynamic> json) => _$TrackFromJson(json);
 
-  // Mapper to Isar Model
-  TrackModel toModel() {
-    return TrackModel()
-      ..sourceId = sourceId
-      ..title = title
-      ..artist = artist
-      ..album = album
-      ..durationMs = durationMs
-      ..thumbnailUrl = thumbnailUrl
-      ..localThumbnailPath = localThumbnailPath
-      ..source = source
-      ..streamUrl = streamUrl
-      ..streamUrlExpiresAt = streamUrlExpiresAt
-      ..localAudioPath = localAudioPath
-      ..isCached = isCached
-      ..isLiked = isLiked
-      ..isPinned = isPinned
-      ..fileSizeBytes = fileSizeBytes
-      ..audioFormat = audioFormat
-      ..bitrateKbps = bitrateKbps
-      ..cachedQuality = cachedQuality
-      ..cacheEtag = cacheEtag
-      ..cachedAt = cachedAt
-      ..lastPlayedAt = lastPlayedAt
-      ..playCount = playCount
-      ..trackNumber = trackNumber
-      ..discNumber = discNumber
-      ..year = year
-      ..createdAt = DateTime.now()
-      ..updatedAt = DateTime.now();
-  }
-
-  // Mapper from Isar Model
-  factory Track.fromModel(TrackModel model) {
-    return Track(
-      sourceId: model.sourceId,
-      title: model.title,
-      artist: model.artist,
-      album: model.album,
-      durationMs: model.durationMs,
-      thumbnailUrl: model.thumbnailUrl,
-      localThumbnailPath: model.localThumbnailPath,
-      source: model.source,
-      streamUrl: model.streamUrl,
-      streamUrlExpiresAt: model.streamUrlExpiresAt,
-      localAudioPath: model.localAudioPath,
-      isCached: model.isCached,
-      isLiked: model.isLiked,
-      isPinned: model.isPinned,
-      fileSizeBytes: model.fileSizeBytes,
-      audioFormat: model.audioFormat,
-      bitrateKbps: model.bitrateKbps,
-      cachedQuality: model.cachedQuality,
-      cacheEtag: model.cacheEtag,
-      cachedAt: model.cachedAt,
-      lastPlayedAt: model.lastPlayedAt,
-      playCount: model.playCount,
-      trackNumber: model.trackNumber,
-      discNumber: model.discNumber,
-      year: model.year,
-    );
-  }
+  /// Maps a typed network search result into the domain entity.
+  factory Track.fromSearchResult(TrackSearchResult result) => Track(
+        sourceId: result.sourceId,
+        title: result.title,
+        artist: result.artist,
+        album: result.album,
+        durationMs: result.durationMs,
+        thumbnailUrl: result.thumbnailUrl,
+        source: TrackSource.youtube,
+      );
 }

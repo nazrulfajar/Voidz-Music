@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/player/domain/entities/track.dart';
 import '../errors/failures.dart';
+import 'track_search_result.dart';
 import 'youtube_music_service.dart';
 import 'youtube_resolver_service.dart';
 
@@ -30,7 +30,7 @@ class ApiService {
   final YoutubeMusicService _music;
   final YoutubeResolverService _resolver;
 
-  Future<List<Track>> search(
+  Future<List<TrackSearchResult>> search(
     String query, {
     String source = 'youtube',
     int limit = 20,
@@ -41,7 +41,7 @@ class ApiService {
         filter: 'songs',
         limit: limit,
       );
-      return results.map(Track.fromJson).toList();
+      return results.map(TrackSearchResult.fromJson).toList();
     } catch (error) {
       throw _mapped(
         error,

@@ -9,6 +9,7 @@ import '../../../../core/providers/isar_provider.dart';
 import '../models/playlist_model.dart';
 import '../models/playlist_track_model.dart';
 import '../models/play_history_model.dart';
+import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
 
 final playlistRepositoryProvider = Provider<PlaylistRepository>((ref) {
   final isar = ref.watch(isarProvider);
@@ -177,7 +178,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
       final trackModel =
           await isar.trackModels.filter().sourceIdEqualTo(id).findFirst();
       if (trackModel != null) {
-        tracks.add(Track.fromModel(trackModel));
+        tracks.add(trackModel.toTrack());
       }
     }
 
@@ -371,7 +372,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
         .limit(limit)
         .findAll();
 
-    return trackModels.map((m) => Track.fromModel(m)).toList();
+    return trackModels.map((m) => m.toTrack()).toList();
   }
 
   @override
@@ -395,7 +396,7 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
     for (final sourceId in sourceIds) {
       final model =
           await isar.trackModels.filter().sourceIdEqualTo(sourceId).findFirst();
-      if (model != null) tracks.add(Track.fromModel(model));
+      if (model != null) tracks.add(model.toTrack());
     }
     return tracks;
   }

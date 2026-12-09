@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar/isar.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/providers/isar_provider.dart';
+import '../../../player/domain/entities/track.dart';
 import '../../data/models/search_history_model.dart';
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -59,7 +60,8 @@ final searchResultsProvider =
 
   final apiService = ref.read(apiServiceProvider);
   if (filter == 'songs') {
-    return apiService.search(query, limit: limit);
+    final results = await apiService.search(query, limit: limit);
+    return results.map(Track.fromSearchResult).toList();
   }
   return apiService.searchArtistsOrAlbums(query, filter, limit: limit);
 });

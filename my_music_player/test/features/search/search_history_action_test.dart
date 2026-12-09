@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
@@ -16,12 +16,12 @@ class _MockSearchHistoryController extends Mock
 
 class _StubSearchApi extends Fake implements ApiService {
   @override
-  Future<List<Track>> search(
+  Future<List<TrackSearchResult>> search(
     String query, {
     String source = 'youtube',
     int limit = 20,
   }) async {
-    return const <Track>[];
+    return const <TrackSearchResult>[];
   }
 
   @override

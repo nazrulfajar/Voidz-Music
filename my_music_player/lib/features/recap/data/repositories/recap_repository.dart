@@ -6,6 +6,7 @@ import '../../../player/data/models/track_model.dart';
 import '../../../library/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
+import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
 
 final recapRepositoryProvider = Provider<RecapRepository>((ref) {
   final isar = ref.read(isarProvider);
@@ -58,7 +59,7 @@ class RecapRepository {
       }
       final models = await q.findAll();
       for (final m in models) {
-        tracksById[m.sourceId] = Track.fromModel(m);
+        tracksById[m.sourceId] = m.toTrack();
       }
     }
     // For missing tracks (deleted cache?), create placeholder fallback
@@ -91,7 +92,7 @@ class RecapRepository {
       }
       final models = await q.findAll();
       for (final m in models) {
-        allTracksById[m.sourceId] = Track.fromModel(m);
+        allTracksById[m.sourceId] = m.toTrack();
       }
     }
     final artistCounts = <String, int>{};

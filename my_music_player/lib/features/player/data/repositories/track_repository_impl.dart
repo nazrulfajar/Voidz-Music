@@ -7,6 +7,7 @@ import '../../domain/entities/track.dart';
 import '../../domain/repositories/track_repository.dart';
 import '../models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
+import '../mappers/track_mapper.dart';
 
 // Provider placeholder, requires Isar instance
 final trackRepositoryProvider = Provider<TrackRepository>((ref) {
@@ -55,7 +56,7 @@ class TrackRepositoryImpl implements TrackRepository {
 
         final merged = existing == null
             ? track
-            : mergeTrackForSave(track, Track.fromModel(existing));
+            : mergeTrackForSave(track, existing.toTrack());
         final trackModel = merged.toModel();
 
         if (existing != null) {
@@ -112,7 +113,7 @@ class TrackRepositoryImpl implements TrackRepository {
           .findFirst();
 
       if (model != null) {
-        return Right(Track.fromModel(model));
+        return Right(model.toTrack());
       }
       return const Right(null);
     } catch (e) {
@@ -129,7 +130,7 @@ class TrackRepositoryImpl implements TrackRepository {
           .findFirst();
 
       if (model != null) {
-        return Right(Track.fromModel(model));
+        return Right(model.toTrack());
       }
       return const Right(null);
     } catch (e) {
@@ -145,7 +146,7 @@ class TrackRepositoryImpl implements TrackRepository {
       // Exclude local device songs — they use same isCached flag but stored externally
       final filtered =
           models.where((m) => m.source != TrackSource.local).toList();
-      return Right(filtered.map((m) => Track.fromModel(m)).toList());
+      return Right(filtered.map((m) => m.toTrack()).toList());
     } catch (e) {
       return Left(CacheFailure('Failed to get cached tracks: $e'));
     }
@@ -191,7 +192,7 @@ class TrackRepositoryImpl implements TrackRepository {
           .limit(limit)
           .findAll();
 
-      return Right(models.map((m) => Track.fromModel(m)).toList());
+      return Right(models.map((m) => m.toTrack()).toList());
     } catch (e) {
       return Left(CacheFailure('Failed to get recently played tracks: $e'));
     }
@@ -209,7 +210,7 @@ class TrackRepositoryImpl implements TrackRepository {
           .limit(limit)
           .findAll();
 
-      return Right(models.map((m) => Track.fromModel(m)).toList());
+      return Right(models.map((m) => m.toTrack()).toList());
     } catch (e) {
       return Left(CacheFailure('Failed to get quick picks tracks: $e'));
     }
@@ -229,7 +230,7 @@ class TrackRepositoryImpl implements TrackRepository {
         q = q.or().sourceIdEqualTo(chunk[j]);
       }
       final models = await q.findAll();
-      result.addAll(models.map((m) => Track.fromModel(m)));
+      result.addAll(models.map((m) => m.toTrack()));
     }
     return result;
   }
@@ -243,7 +244,7 @@ class TrackRepositoryImpl implements TrackRepository {
     // Sort by title ASC for stable UI
     models
         .sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    return models.map((m) => Track.fromModel(m)).toList();
+    return models.map((m) => m.toTrack()).toList();
   }
 
   @override
