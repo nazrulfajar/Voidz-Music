@@ -8,6 +8,8 @@ import '../models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
 import '../mappers/track_mapper.dart';
 
+// Compatibility re-export for importers that wave A may not touch
+// (blocked by files owned by another session); remove in wave B.
 export '../../di/player_providers.dart' show trackRepositoryProvider;
 
 /// Merges local cache metadata from [existing] into [incoming].

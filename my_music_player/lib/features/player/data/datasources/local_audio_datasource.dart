@@ -6,8 +6,6 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/track.dart';
 
-export '../../di/player_providers.dart' show localAudioDataSourceProvider;
-
 class LocalAudioDataSource {
   static const _channel =
       MethodChannel('io.github.nazrulfajar.voidzmusic/media');

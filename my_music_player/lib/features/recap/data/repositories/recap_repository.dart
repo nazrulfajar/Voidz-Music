@@ -10,8 +10,6 @@ import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
 import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
 
-export '../../di/recap_providers.dart' show recapRepositoryProvider;
-
 class RecapRepository {
   final Isar isar;
   RecapRepository(this.isar);

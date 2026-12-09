@@ -18,6 +18,8 @@ import '../../../../features/player/presentation/providers/player_controller.dar
 import '../../domain/usecases/cache_manager.dart';
 import 'thumbnail_artwork_store.dart';
 
+// Compatibility re-export for importers that wave A may not touch
+// (blocked by files owned by another session); remove in wave B.
 export '../../di/cache_providers.dart' show cacheDownloadServiceProvider;
 
 /// Fresh stream location returned by a retry re-resolve.

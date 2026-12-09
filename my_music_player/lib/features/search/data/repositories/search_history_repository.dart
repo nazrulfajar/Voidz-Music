@@ -28,10 +28,8 @@ class SearchHistoryRepository {
       // Keep only the 10 most recent queries.
       final allCount = await _isar.searchHistoryModels.count();
       if (allCount > 10) {
-        final oldest = await _isar.searchHistoryModels
-            .where()
-            .sortByTimestamp()
-            .findAll();
+        final oldest =
+            await _isar.searchHistoryModels.where().sortByTimestamp().findAll();
         final toDelete = oldest.take(allCount - 10).map((e) => e.id).toList();
         await _isar.searchHistoryModels.deleteAll(toDelete);
       }

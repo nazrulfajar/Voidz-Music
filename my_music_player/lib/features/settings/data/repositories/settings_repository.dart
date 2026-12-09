@@ -19,7 +19,8 @@ class SettingsRepository {
 
   Future<void> update(void Function(AppSettingsModel settings) change) async {
     await _isar.writeTxn(() async {
-      final settings = await _isar.appSettingsModels.get(1) ?? AppSettingsModel();
+      final settings =
+          await _isar.appSettingsModels.get(1) ?? AppSettingsModel();
       change(settings);
       await _isar.appSettingsModels.put(settings);
     });
