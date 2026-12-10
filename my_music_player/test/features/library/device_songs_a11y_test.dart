@@ -28,6 +28,7 @@ import 'package:my_music_player/features/library/presentation/providers/device_s
 import 'package:my_music_player/features/library/presentation/widgets/device_songs_content_sliver.dart';
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
+import 'package:my_music_player/shared/widgets/app_track_options_sheet.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
@@ -424,6 +425,16 @@ void main() {
     Future<void> choose(String action, String confirmation) async {
       await tester.tap(find.bySemanticsLabel('Opsi lagu').first);
       await tester.pumpAndSettle();
+      // Device options go through the shared sheet, metadata included.
+      expect(find.byType(AppTrackOptionsSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppTrackOptionsSheet),
+          matching: find.textContaining('320 kbps'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('/music/sunset.mp3'), findsOneWidget);
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
       expect(find.text(confirmation), findsOneWidget);
