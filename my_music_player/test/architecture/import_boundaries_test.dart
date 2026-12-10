@@ -16,17 +16,6 @@ class _Import {
   final String? target;
 }
 
-/// Cross-layer edges from `shared/` into `features/` that are still open.
-///
-/// The add-to-playlist sheet lives in the library feature now. The shared
-/// track options menu (used by browse and library screens) still opens it;
-/// moving the menu or injecting the action from its callers is a separate
-/// ticket. The exception is pinned edge by edge: it may not grow.
-const Set<String> _sharedFeatureAllowlist = {
-  'shared/widgets/app_track_options_menu.dart -> '
-      'features/library/presentation/widgets/add_to_playlist_sheet.dart',
-};
-
 /// Presentation files that may still import a data implementation.
 ///
 /// Wave A moved every provider definition into feature DI modules. These
@@ -152,21 +141,21 @@ void main() {
     );
   });
 
-  test('shared imports features only through the named exception', () {
-    final edges = imports
+  test('shared imports no features', () {
+    final violations = imports
         .where((edge) =>
             edge.importer.startsWith('shared/') &&
             edge.target != null &&
             _isFeature(edge.target!))
         .map((edge) => '${edge.importer} -> ${edge.target}')
-        .toSet();
+        .toList();
 
     expect(
-      edges,
-      equals(_sharedFeatureAllowlist),
-      reason: 'shared must depend on core/, never on a feature. The single '
-          'pinned edge is the shared track options menu opening the '
-          'library-owned add-to-playlist sheet; do not widen it.',
+      violations,
+      isEmpty,
+      reason: 'shared must depend on core/, never on a feature. Screens '
+          'inject feature actions (e.g. add-to-playlist) into shared '
+          'widgets as callbacks.',
     );
   });
 

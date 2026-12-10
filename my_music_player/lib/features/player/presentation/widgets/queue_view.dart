@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
+import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../data/repositories/track_repository_impl.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
@@ -474,7 +475,7 @@ class _TrackOptions extends ConsumerWidget {
         ref.read(playerControllerProvider).currentIndex == queueIndex;
 
     return AppTrackOptionsMenu(
-      track: track,
+      onAddToPlaylist: () => showAddToPlaylistSheet(context, track: track),
       tooltip: l10n.commonTrackOptions,
       likeLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
       onLike: () {
