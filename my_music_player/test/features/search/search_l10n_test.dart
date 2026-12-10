@@ -8,6 +8,7 @@ import 'package:my_music_player/features/cache/data/datasources/cache_download_s
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
+import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -16,13 +17,13 @@ import 'package:my_music_player/features/settings/presentation/providers/setting
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
 
-class _MockSearchHistoryController extends Mock
-    implements SearchHistoryController {}
+class _MockSearchHistoryRepository extends Mock
+    implements SearchHistoryRepository {}
 
 Future<void> _pumpSearch(WidgetTester tester, Locale locale) async {
-  final historyController = _MockSearchHistoryController();
-  when(() => historyController.deleteHistory(any())).thenAnswer((_) async {});
-  when(() => historyController.clearHistory()).thenAnswer((_) async {});
+  final historyController = _MockSearchHistoryRepository();
+  when(() => historyController.delete(any())).thenAnswer((_) async {});
+  when(() => historyController.clear()).thenAnswer((_) async {});
 
   await pumpApp(
     tester,
@@ -32,7 +33,7 @@ Future<void> _pumpSearch(WidgetTester tester, Locale locale) async {
         searchHistoryProvider.overrideWith(
           (ref) => Stream.value(const <SearchHistoryModel>[]),
         ),
-        searchHistoryControllerProvider.overrideWith(
+        searchHistoryRepositoryProvider.overrideWith(
           (ref) => historyController,
         ),
         appSettingsProvider.overrideWith(

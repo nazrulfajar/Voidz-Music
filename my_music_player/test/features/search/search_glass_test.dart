@@ -13,6 +13,7 @@ import 'package:my_music_player/features/player/data/datasources/audio_player_se
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
+import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -22,8 +23,8 @@ import 'package:my_music_player/shared/widgets/glass_surface.dart';
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
 
-class _MockSearchHistoryController extends Mock
-    implements SearchHistoryController {}
+class _MockSearchHistoryRepository extends Mock
+    implements SearchHistoryRepository {}
 
 const _track = Track(
   sourceId: 'yt-one-more-time',
@@ -57,9 +58,9 @@ Future<void> _pumpSearch(
   double textScale = 1.0,
   bool disableAnimations = false,
 }) async {
-  final historyController = _MockSearchHistoryController();
-  when(() => historyController.deleteHistory(any())).thenAnswer((_) async {});
-  when(() => historyController.clearHistory()).thenAnswer((_) async {});
+  final historyController = _MockSearchHistoryRepository();
+  when(() => historyController.delete(any())).thenAnswer((_) async {});
+  when(() => historyController.clear()).thenAnswer((_) async {});
 
   final container = ProviderContainer(
     overrides: [
@@ -68,7 +69,7 @@ Future<void> _pumpSearch(
       searchFilterProvider.overrideWith((ref) => filter),
       searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
       searchHistoryProvider.overrideWith((ref) => Stream.value(history)),
-      searchHistoryControllerProvider.overrideWith(
+      searchHistoryRepositoryProvider.overrideWith(
         (ref) => historyController,
       ),
       appSettingsProvider.overrideWith(

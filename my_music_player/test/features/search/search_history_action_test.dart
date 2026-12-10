@@ -6,13 +6,14 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
+import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 
 import '../../helpers/pump_app.dart';
 
-class _MockSearchHistoryController extends Mock
-    implements SearchHistoryController {}
+class _MockSearchHistoryRepository extends Mock
+    implements SearchHistoryRepository {}
 
 class _StubSearchApi extends Fake implements ApiService {
   @override
@@ -35,12 +36,12 @@ class _StubSearchApi extends Fake implements ApiService {
   }
 }
 
-Future<({ProviderContainer container, _MockSearchHistoryController history})>
+Future<({ProviderContainer container, _MockSearchHistoryRepository history})>
     _pumpSearch(WidgetTester tester) async {
-  final history = _MockSearchHistoryController();
-  when(() => history.addHistory(any())).thenAnswer((_) async {});
-  when(() => history.deleteHistory(any())).thenAnswer((_) async {});
-  when(() => history.clearHistory()).thenAnswer((_) async {});
+  final history = _MockSearchHistoryRepository();
+  when(() => history.add(any())).thenAnswer((_) async {});
+  when(() => history.delete(any())).thenAnswer((_) async {});
+  when(() => history.clear()).thenAnswer((_) async {});
 
   final container = ProviderContainer(
     overrides: [
@@ -49,7 +50,7 @@ Future<({ProviderContainer container, _MockSearchHistoryController history})>
       searchHistoryProvider.overrideWith(
         (ref) => Stream.value(const <SearchHistoryModel>[]),
       ),
-      searchHistoryControllerProvider.overrideWith((ref) => history),
+      searchHistoryRepositoryProvider.overrideWith((ref) => history),
     ],
   );
   addTearDown(container.dispose);
@@ -79,7 +80,7 @@ void main() {
     harness.container.read(searchFilterProvider.notifier).state = 'songs';
     await tester.pumpAndSettle();
 
-    verify(() => harness.history.addHistory('daft punk')).called(1);
+    verify(() => harness.history.add('daft punk')).called(1);
   });
 
   testWidgets('the results provider never writes history by itself',
@@ -89,6 +90,6 @@ void main() {
     harness.container.read(searchQueryProvider.notifier).state = 'programmatic';
     await tester.pumpAndSettle();
 
-    verifyNever(() => harness.history.addHistory('programmatic'));
+    verifyNever(() => harness.history.add('programmatic'));
   });
 }

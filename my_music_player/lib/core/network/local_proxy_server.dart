@@ -253,12 +253,4 @@ class LocalProxyServer {
 
     return 'http://127.0.0.1:$_port/?token=$token';
   }
-
-  /// Update URL for existing token (used after re-resolve)
-  void updateUrl(String token, String newUrl) {
-    final target = _urlMap[token];
-    if (target != null) {
-      target.url = newUrl;
-    }
-  }
 }

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
@@ -21,6 +22,7 @@ import '../../../browse/domain/entities/browse_models.dart';
 import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
+import '../../data/repositories/search_history_repository.dart';
 import '../providers/search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -88,18 +90,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     ref.read(searchQueryProvider.notifier).state = trimmed;
-    ref.read(searchHistoryControllerProvider).addHistory(trimmed);
-  }
-
-  String _formatDuration(int ms) {
-    if (ms <= 0) return '—';
-    final d = Duration(milliseconds: ms);
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    if (d.inHours > 0) {
-      final m = (d.inMinutes % 60).toString().padLeft(2, '0');
-      return '${d.inHours}:$m:$s';
-    }
-    return '${d.inMinutes}:$s';
+    ref.read(searchHistoryRepositoryProvider).add(trimmed);
   }
 
   @override
@@ -449,7 +440,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
                 onAction: () =>
-                    ref.read(searchHistoryControllerProvider).clearHistory(),
+                    ref.read(searchHistoryRepositoryProvider).clear(),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -761,9 +752,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: () => ref
-                        .read(searchHistoryControllerProvider)
-                        .deleteHistory(id),
+                    onPressed: () =>
+                        ref.read(searchHistoryRepositoryProvider).delete(id),
                   ),
                 ),
               ),
@@ -1137,7 +1127,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           )
                         else
                           Text(
-                            _formatDuration(track.durationMs),
+                            formatTrackDuration(track.durationMs),
                             style: TextStyle(
                               fontSize: 12,
                               color: t.textSecondary,

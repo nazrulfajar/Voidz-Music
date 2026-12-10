@@ -95,19 +95,3 @@ final searchHistoryProvider =
     StreamProvider.autoDispose<List<SearchHistoryModel>>((ref) {
   return ref.watch(searchHistoryRepositoryProvider).watch();
 });
-
-final searchHistoryControllerProvider = Provider.autoDispose((ref) {
-  return SearchHistoryController(ref.watch(searchHistoryRepositoryProvider));
-});
-
-/// Thin presentation facade over [SearchHistoryRepository].
-class SearchHistoryController {
-  final SearchHistoryRepository _repository;
-  SearchHistoryController(this._repository);
-
-  Future<void> addHistory(String query) => _repository.add(query);
-
-  Future<void> deleteHistory(int id) => _repository.delete(id);
-
-  Future<void> clearHistory() => _repository.clear();
-}
