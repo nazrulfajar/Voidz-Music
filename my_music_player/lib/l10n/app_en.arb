@@ -83,6 +83,7 @@
   "settingsVersion": "Version",
   "settingsLicenses": "Licenses",
   "settingsError": "Error: {message}",
+  "settingsLoadError": "Could not load settings",
   "@settingsError": {
     "placeholders": {
       "message": {
@@ -156,6 +157,7 @@
   "searchOfflineTitle": "You're offline",
   "searchOfflineMessage": "Search is available when connected",
   "searchError": "Check your connection and try again.",
+  "searchResultUnavailable": "This result can't be shown",
   "searchNoResultsTitle": "No results found",
   "searchNoResultsMessage": "No results for \"{query}\"",
   "@searchNoResultsMessage": {
@@ -318,6 +320,8 @@
   "libraryLoadError": "Check your connection and try again.",
   "playlistsTitle": "Your playlists",
   "playlistsLoadError": "Failed to load playlists",
+  "playlistsEmptyTitle": "No playlists yet",
+  "playlistsEmptySubtitle": "Create a playlist to start collecting your music.",
   "playlistsNew": "New playlist",
   "playlistsDurationMinutes": "{minutes} min",
   "@playlistsDurationMinutes": {
@@ -447,6 +451,7 @@
   "deviceSongsAllowAccess": "Allow access",
   "deviceSongsPermissionFootnote": "You can change this in system settings.",
   "playlistDetailNotFound": "Playlist not found",
+  "playlistDetailLoadError": "Could not load playlist",
   "playlistDetailTagline": "Your collection, your soundtrack",
   "playlistDetailOptions": "Playlist options",
   "playlistDetailPlayAll": "Play all",

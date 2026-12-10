@@ -7,6 +7,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
@@ -82,7 +83,7 @@ class PlaylistsScreen extends ConsumerWidget {
     final tokens = AppColors.of(context);
     final action = await showModalBottomSheet<_PlaylistAction>(
       context: context,
-      backgroundColor: tokens.row,
+      backgroundColor: tokens.panel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.xxxl),
@@ -133,11 +134,11 @@ class _Header extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
-        AppIconButton(
+        AppBackButton(
           icon: Icons.arrow_back_ios_new_rounded,
+          iconSize: 18,
           semanticLabel: l10n.commonBack,
           onPressed: onBack,
-          iconSize: 18,
         ),
         const SizedBox(width: AppSpacing.space3),
         Expanded(
@@ -201,21 +202,29 @@ class _PlaylistsBody extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: GridView.builder(
-            padding: EdgeInsets.only(
-              bottom: AppChromeInsets.bottomOf(context),
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: AppSpacing.space3,
-              mainAxisSpacing: AppSpacing.space3,
-              childAspectRatio: 0.74,
-            ),
-            itemCount: playlists.length,
-            itemBuilder: (context, index) => _PlaylistCard(
-              playlist: playlists[index],
-            ),
-          ),
+          child: playlists.isEmpty
+              ? AppEmptyState(
+                  icon: Icons.queue_music_rounded,
+                  title: l10n.playlistsEmptyTitle,
+                  subtitle: l10n.playlistsEmptySubtitle,
+                  actionLabel: l10n.playlistsNew,
+                  onAction: onCreate,
+                )
+              : GridView.builder(
+                  padding: EdgeInsets.only(
+                    bottom: AppChromeInsets.bottomOf(context),
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: AppSpacing.space3,
+                    mainAxisSpacing: AppSpacing.space3,
+                    childAspectRatio: 0.74,
+                  ),
+                  itemCount: playlists.length,
+                  itemBuilder: (context, index) => _PlaylistCard(
+                    playlist: playlists[index],
+                  ),
+                ),
         ),
       ],
     );

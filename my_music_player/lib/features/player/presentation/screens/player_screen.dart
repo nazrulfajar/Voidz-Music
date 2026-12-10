@@ -1212,6 +1212,12 @@ class _DoubleTapArtworkState extends State<DoubleTapArtwork>
 
   void _handleDoubleTap() {
     widget.onDoubleTap();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Reduced motion: the like still happens, the 600ms heart overlay
+      // does not animate.
+      _controller.value = 0;
+      return;
+    }
     _controller.forward(from: 0.0);
   }
 

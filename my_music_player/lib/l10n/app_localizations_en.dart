@@ -184,6 +184,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Could not load settings';
+
+  @override
   String get commonPlay => 'Play';
 
   @override
@@ -301,6 +304,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchError => 'Check your connection and try again.';
+
+  @override
+  String get searchResultUnavailable => 'This result can\'t be shown';
 
   @override
   String get searchNoResultsTitle => 'No results found';
@@ -549,6 +555,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistsLoadError => 'Failed to load playlists';
 
   @override
+  String get playlistsEmptyTitle => 'No playlists yet';
+
+  @override
+  String get playlistsEmptySubtitle =>
+      'Create a playlist to start collecting your music.';
+
+  @override
   String get playlistsNew => 'New playlist';
 
   @override
@@ -728,6 +741,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistDetailNotFound => 'Playlist not found';
+
+  @override
+  String get playlistDetailLoadError => 'Could not load playlist';
 
   @override
   String get playlistDetailTagline => 'Your collection, your soundtrack';

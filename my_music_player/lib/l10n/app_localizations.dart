@@ -386,6 +386,12 @@ abstract class AppLocalizations {
   /// **'Error: {message}'**
   String settingsError(String message);
 
+  /// No description provided for @settingsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load settings'**
+  String get settingsLoadError;
+
   /// No description provided for @commonPlay.
   ///
   /// In en, this message translates to:
@@ -529,6 +535,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check your connection and try again.'**
   String get searchError;
+
+  /// No description provided for @searchResultUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This result can\'t be shown'**
+  String get searchResultUnavailable;
 
   /// No description provided for @searchNoResultsTitle.
   ///
@@ -926,6 +938,18 @@ abstract class AppLocalizations {
   /// **'Failed to load playlists'**
   String get playlistsLoadError;
 
+  /// No description provided for @playlistsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet'**
+  String get playlistsEmptyTitle;
+
+  /// No description provided for @playlistsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a playlist to start collecting your music.'**
+  String get playlistsEmptySubtitle;
+
   /// No description provided for @playlistsNew.
   ///
   /// In en, this message translates to:
@@ -1219,6 +1243,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist not found'**
   String get playlistDetailNotFound;
+
+  /// No description provided for @playlistDetailLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load playlist'**
+  String get playlistDetailLoadError;
 
   /// No description provided for @playlistDetailTagline.
   ///

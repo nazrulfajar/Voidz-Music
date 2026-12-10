@@ -5,6 +5,8 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../l10n/app_localizations.dart';
 import '../domain/entities/track.dart';
+import 'app_empty_state.dart';
+import 'shimmer_loading.dart';
 import '../../features/library/presentation/providers/playlist_provider.dart';
 import '../../features/library/di/library_providers.dart';
 import '../../features/library/presentation/widgets/create_playlist_dialog.dart';
@@ -40,14 +42,14 @@ class _AddToPlaylistSheet extends ConsumerWidget {
       decoration: BoxDecoration(
         color: t.panel,
         borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+            const BorderRadius.vertical(top: Radius.circular(AppRadius.xxxl)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: AppSpacing.sm),
           Container(
-            width: 40,
+            width: 32,
             height: 4,
             decoration: BoxDecoration(
               color: t.textPrimary,
@@ -159,9 +161,11 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, st) => Center(
-                child: Text(l10n.commonErrorWithMessage('$e')),
+              loading: () => const ShimmerSection(itemCount: 4),
+              error: (e, st) => AppErrorState(
+                error: l10n.playlistsLoadError,
+                cause: e,
+                onRetry: () => ref.invalidate(allPlaylistsProvider),
               ),
             ),
           ),

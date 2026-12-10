@@ -11,6 +11,7 @@ import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -228,15 +229,15 @@ class _PeriodControls extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ChoiceChip(
-                label: Text(l10n.recapPeriodMonth),
+              GlassFilterChip(
+                label: l10n.recapPeriodMonth,
                 selected: period == RecapPeriod.month,
-                onSelected: (_) => onPeriodChanged(RecapPeriod.month),
+                onSelected: () => onPeriodChanged(RecapPeriod.month),
               ),
-              ChoiceChip(
-                label: Text(l10n.recapPeriodYear),
+              GlassFilterChip(
+                label: l10n.recapPeriodYear,
                 selected: period == RecapPeriod.year,
-                onSelected: (_) => onPeriodChanged(RecapPeriod.year),
+                onSelected: () => onPeriodChanged(RecapPeriod.year),
               ),
               if (period == RecapPeriod.month)
                 _PeriodDropdown<int>(

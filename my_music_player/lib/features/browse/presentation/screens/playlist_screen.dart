@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/palette_provider.dart';
-import '../../../../shared/widgets/add_to_playlist_sheet.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../../shared/widgets/app_icon_button.dart';
+import '../../../../shared/widgets/app_track_options_menu.dart';
+import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
@@ -24,22 +26,21 @@ class PlaylistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playlistAsync = ref.watch(playlistDetailsProvider(playlistId));
     final theme = Theme.of(context);
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: t.background,
+      backgroundColor: Colors.transparent,
       body: playlistAsync.when(
         data: (playlist) => _buildBody(context, ref, playlist, theme),
-        loading: () => Center(
-          child: CircularProgressIndicator(color: t.accent),
+        loading: () => const SafeArea(
+          child: ShimmerSection(itemCount: 8),
         ),
-        error: (err, stack) => AppEmptyState(
-          icon: Icons.error_outline,
-          title: l10n.browsePlaylistLoadError,
-          subtitle: '$err',
-          actionLabel: l10n.commonTryAgain,
-          onAction: () => ref.invalidate(playlistDetailsProvider(playlistId)),
+        error: (err, stack) => SafeArea(
+          child: AppErrorState(
+            error: l10n.browsePlaylistLoadError,
+            cause: err,
+            onRetry: () => ref.invalidate(playlistDetailsProvider(playlistId)),
+          ),
         ),
       ),
     );
@@ -53,15 +54,9 @@ class PlaylistScreen extends ConsumerWidget {
   ) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final palette = ref.watch(
-      paletteProvider(
-        (
-          url: playlist.thumbnailUrl ?? '',
-          width: MediaQuery.sizeOf(context).width.round(),
-        ),
-      ),
-    );
-    final dominantColor = palette.value?.dominantColor?.color ?? t.background;
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.45)
+        .clamp(220.0, 350.0)
+        .toDouble();
     final metaLabel = [
       l10n.commonPlaylist,
       l10n.commonSongCount(playlist.trackCount ?? 0),
@@ -70,9 +65,23 @@ class PlaylistScreen extends ConsumerWidget {
     return CustomScrollView(
       slivers: [
         SliverAppBar(
-          expandedHeight: 350.0,
+          expandedHeight: heroHeight,
           pinned: true,
-          backgroundColor: dominantColor,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leadingWidth: 64,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.md),
+            child: Center(
+              child: AppBackButton(
+                semanticLabel: l10n.commonBack,
+                variant: AppBackVariant.glass,
+                fallbackLocation: '/',
+              ),
+            ),
+          ),
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(
               fit: StackFit.expand,
@@ -96,10 +105,13 @@ class PlaylistScreen extends ConsumerWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
+                      // Worst-case (white/black artwork) contrast: at
+                      // >= 0.90 alpha textSecondary stays >= 4.5:1 and
+                      // textPrimary >= 14:1 in both themes (§2.5).
                       colors: [
-                        dominantColor.withValues(alpha: 0.4),
-                        t.background.withValues(alpha: 0.8),
-                        t.background,
+                        t.background.withValues(alpha: 0.30),
+                        t.background.withValues(alpha: 0.92),
+                        t.background.withValues(alpha: 0.98),
                       ],
                     ),
                   ),
@@ -123,9 +135,7 @@ class PlaylistScreen extends ConsumerWidget {
                       Text(
                         playlist.author ?? l10n.browseUnknownAuthor,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: dominantColor != t.background
-                              ? dominantColor
-                              : t.accent,
+                          color: t.textSecondary,
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
@@ -223,63 +233,78 @@ class PlaylistScreen extends ConsumerWidget {
         SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              if (index == playlist.tracks.length) {
-                return const SizedBox(height: 120); // Bottom padding
-              }
               final track = playlist.tracks[index];
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.xs,
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.space2,
                 ),
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: CachedNetworkImage(
-                    imageUrl: track.thumbnailUrl ?? '',
-                    width: 48,
-                    height: 48,
-                    fit: BoxFit.cover,
-                    errorWidget: (context, url, error) => ColoredBox(
-                      color: t.surface,
-                      child: Icon(
-                        Icons.music_note,
-                        color: t.textSecondary,
+                child: GlassSurface.card(
+                  quality: GlassQuality.frosted,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                       ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: CachedNetworkImage(
+                          imageUrl: track.thumbnailUrl ?? '',
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          errorWidget: (context, url, error) => ColoredBox(
+                            color: t.surface,
+                            child: Icon(
+                              Icons.music_note,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.textSecondary),
+                      ),
+                      trailing: AppTrackOptionsMenu(
+                        key: ValueKey(
+                          'playlist-track-options-${track.sourceId}',
+                        ),
+                        track: track,
+                        tooltip: l10n.browseTrackOptions,
+                      ),
+                      onTap: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .playTrack(track, queue: playlist.tracks);
+                      },
                     ),
                   ),
                 ),
-                title: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: t.textPrimary,
-                  ),
-                ),
-                subtitle: Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.textSecondary),
-                ),
-                trailing: AppIconButton(
-                  icon: Icons.more_vert,
-                  semanticLabel: l10n.browseTrackOptions,
-                  iconSize: 20,
-                  filled: false,
-                  onPressed: () {
-                    showAddToPlaylistSheet(context, track: track);
-                  },
-                ),
-                onTap: () {
-                  ref
-                      .read(playerControllerProvider.notifier)
-                      .playTrack(track, queue: playlist.tracks);
-                },
               );
             },
-            childCount: playlist.tracks.length + 1,
+            childCount: playlist.tracks.length,
           ),
         ),
         const ChromeBottomSliver(),

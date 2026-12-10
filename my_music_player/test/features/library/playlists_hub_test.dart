@@ -494,4 +494,26 @@ void main() {
     );
     expect(scaffold.backgroundColor, Colors.transparent);
   });
+
+  testWidgets('empty playlist grid shows the shared empty state with a CTA',
+      (tester) async {
+    await pumpLibrary(
+      tester,
+      location: '/playlists',
+      overrides: libraryOverrides(playlists: [_liked()]),
+    );
+
+    expect(find.text('No playlists yet'), findsOneWidget);
+    expect(
+      find.text('Create a playlist to start collecting your music.'),
+      findsOneWidget,
+    );
+    expect(find.byType(GridView), findsNothing);
+
+    await tester.tap(find.text('New playlist').last);
+    await tester.pumpAndSettle();
+    expect(find.text('New Playlist'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
 }

@@ -183,6 +183,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Gagal memuat pengaturan';
+
+  @override
   String get commonPlay => 'Putar';
 
   @override
@@ -297,6 +300,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get searchError => 'Periksa koneksi lalu coba lagi.';
+
+  @override
+  String get searchResultUnavailable => 'Hasil ini tidak bisa ditampilkan';
 
   @override
   String get searchNoResultsTitle => 'Tidak ada hasil';
@@ -547,6 +553,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get playlistsLoadError => 'Gagal memuat playlist';
 
   @override
+  String get playlistsEmptyTitle => 'Belum ada playlist';
+
+  @override
+  String get playlistsEmptySubtitle =>
+      'Buat playlist untuk mulai mengumpulkan musikmu.';
+
+  @override
   String get playlistsNew => 'Playlist baru';
 
   @override
@@ -726,6 +739,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get playlistDetailNotFound => 'Playlist tidak ditemukan';
+
+  @override
+  String get playlistDetailLoadError => 'Gagal memuat playlist';
 
   @override
   String get playlistDetailTagline => 'Koleksimu, soundtrack-mu';

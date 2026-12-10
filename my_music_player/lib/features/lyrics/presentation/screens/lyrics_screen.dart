@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_icon_button.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../widgets/lyrics_view.dart';
 
@@ -41,11 +41,11 @@ class LyricsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                   child: Row(
                     children: [
-                      AppIconButton(
+                      AppBackButton(
                         icon: Icons.arrow_back_rounded,
                         semanticLabel: l10n.commonBack,
-                        filled: false,
-                        onPressed: () => _close(context),
+                        variant: AppBackVariant.plain,
+                        fallbackLocation: '/',
                       ),
                     ],
                   ),

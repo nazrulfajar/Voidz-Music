@@ -13,6 +13,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
+import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../cache/presentation/providers/cache_stats_provider.dart';
@@ -257,11 +258,10 @@ class SettingsScreen extends ConsumerWidget {
           loading: () => Center(
             child: CircularProgressIndicator(color: tokens.accent),
           ),
-          error: (e, st) => Center(
-            child: Text(
-              l10n.settingsError(e.toString()),
-              style: TextStyle(color: tokens.textPrimary),
-            ),
+          error: (e, st) => AppErrorState(
+            error: l10n.settingsLoadError,
+            cause: e,
+            onRetry: () => ref.invalidate(appSettingsProvider),
           ),
         ),
       ),
