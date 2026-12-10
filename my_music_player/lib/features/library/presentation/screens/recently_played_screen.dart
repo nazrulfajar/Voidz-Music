@@ -18,7 +18,6 @@ import '../../../../shared/widgets/app_section_header.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../../../core/errors/repository_guard.dart';
 import '../../di/library_providers.dart';
 import '../providers/recently_played_provider.dart';
 
@@ -185,8 +184,15 @@ class RecentlyPlayedScreen extends ConsumerWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
-    (await ref.read(playlistRepositoryProvider).clearPlayHistory()).orThrow();
-    ref.invalidate(recentlyPlayedProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final result =
+        await ref.read(playlistRepositoryProvider).clearPlayHistory();
+    result.fold(
+      (failure) => messenger.showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) => ref.invalidate(recentlyPlayedProvider),
+    );
   }
 }
 

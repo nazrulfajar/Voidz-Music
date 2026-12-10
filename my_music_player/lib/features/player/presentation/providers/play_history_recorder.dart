@@ -35,7 +35,12 @@ class PlayHistoryRecorder {
     // is not in the DB yet (e.g. a fresh search result).
     final updateRes =
         await _trackRepository.updateTrackPlayCount(sourceId, source);
-    updateRes.fold((_) {}, (_) {});
+    updateRes.fold(
+      (failure) => _log.d(
+        'Play count update failed for $sourceId: ${failure.message}',
+      ),
+      (_) {},
+    );
     try {
       final check = await _trackRepository.getTrack(sourceId, source);
       final exists = check.fold((_) => false, (t) => t != null);

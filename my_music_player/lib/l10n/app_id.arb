@@ -192,6 +192,7 @@
   "deviceSongsPermissionFootnote": "Kamu dapat mengubahnya di pengaturan sistem.",
   "playlistDetailNotFound": "Playlist tidak ditemukan",
   "playlistDetailLoadError": "Gagal memuat playlist",
+  "libraryActionError": "Gagal memperbarui library. Coba lagi.",
   "playlistDetailTagline": "Koleksimu, soundtrack-mu",
   "playlistDetailOptions": "Opsi playlist",
   "playlistDetailPlayAll": "Putar semua",

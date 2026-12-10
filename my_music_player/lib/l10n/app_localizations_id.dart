@@ -744,6 +744,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get playlistDetailLoadError => 'Gagal memuat playlist';
 
   @override
+  String get libraryActionError => 'Gagal memperbarui library. Coba lagi.';
+
+  @override
   String get playlistDetailTagline => 'Koleksimu, soundtrack-mu';
 
   @override

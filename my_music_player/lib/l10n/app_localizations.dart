@@ -1250,6 +1250,12 @@ abstract class AppLocalizations {
   /// **'Could not load playlist'**
   String get playlistDetailLoadError;
 
+  /// No description provided for @libraryActionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update your library. Try again.'**
+  String get libraryActionError;
+
   /// No description provided for @playlistDetailTagline.
   ///
   /// In en, this message translates to:

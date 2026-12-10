@@ -20,7 +20,6 @@ import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../../../core/errors/repository_guard.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
@@ -234,15 +233,23 @@ class _PlaylistDetailBody extends ConsumerWidget {
                     buildDefaultDragHandles: true,
                     itemCount: tracks.length,
                     onReorderItem: (oldIndex, newIndex) async {
-                      final track = tracks.removeAt(oldIndex);
-                      tracks.insert(newIndex, track);
-
                       final id = playlist.id;
                       if (id == null) return;
-                      (await ref
-                              .read(playlistRepositoryProvider)
-                              .reorderTracks(id, oldIndex, newIndex))
-                          .orThrow();
+                      final messenger = ScaffoldMessenger.of(context);
+                      final result = await ref
+                          .read(playlistRepositoryProvider)
+                          .reorderTracks(id, oldIndex, newIndex);
+                      // Persist first: the rows only move once the database
+                      // accepted the new order.
+                      result.fold(
+                        (failure) => messenger.showSnackBar(
+                          SnackBar(content: Text(l10n.libraryActionError)),
+                        ),
+                        (_) {
+                          final track = tracks.removeAt(oldIndex);
+                          tracks.insert(newIndex, track);
+                        },
+                      );
                     },
                     itemBuilder: (context, index) {
                       final track = tracks[index];
@@ -254,7 +261,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                           onTap: () => ref
                               .read(playerControllerProvider.notifier)
                               .playTrack(track, queue: tracks),
-                          onRemove: () => _removeTrack(ref, track),
+                          onRemove: () => _removeTrack(context, ref, track),
                         ),
                         key: ValueKey(
                           'playlist-reorder-${track.sourceId}-$index',
@@ -608,15 +615,27 @@ class _PlaylistDetailBody extends ConsumerWidget {
     }
   }
 
-  Future<void> _removeTrack(WidgetRef ref, Track track) async {
+  Future<void> _removeTrack(
+    BuildContext context,
+    WidgetRef ref,
+    Track track,
+  ) async {
     final id = playlist.id;
     if (id == null) return;
-    (await ref
-            .read(playlistRepositoryProvider)
-            .removeTrackFromPlaylist(id, track.sourceId))
-        .orThrow();
-    ref.invalidate(playlistTracksProvider(playlist));
-    ref.invalidate(allPlaylistsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final result = await ref
+        .read(playlistRepositoryProvider)
+        .removeTrackFromPlaylist(id, track.sourceId);
+    result.fold(
+      (failure) => messenger.showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) {
+        ref.invalidate(playlistTracksProvider(playlist));
+        ref.invalidate(allPlaylistsProvider);
+      },
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -663,14 +682,22 @@ class _PlaylistDetailBody extends ConsumerWidget {
     final id = playlist.id;
     if (id == null) return;
 
-    (await ref.read(playlistRepositoryProvider).deletePlaylist(id)).orThrow();
-    ref.invalidate(allPlaylistsProvider);
+    final result =
+        await ref.read(playlistRepositoryProvider).deletePlaylist(id);
     if (!context.mounted) return;
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/library');
-    }
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) {
+        ref.invalidate(allPlaylistsProvider);
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/library');
+        }
+      },
+    );
   }
 }
 

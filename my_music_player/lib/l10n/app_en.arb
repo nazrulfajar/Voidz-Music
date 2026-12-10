@@ -452,6 +452,7 @@
   "deviceSongsPermissionFootnote": "You can change this in system settings.",
   "playlistDetailNotFound": "Playlist not found",
   "playlistDetailLoadError": "Could not load playlist",
+  "libraryActionError": "Couldn't update your library. Try again.",
   "playlistDetailTagline": "Your collection, your soundtrack",
   "playlistDetailOptions": "Playlist options",
   "playlistDetailPlayAll": "Play all",

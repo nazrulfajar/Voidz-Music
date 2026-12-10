@@ -746,6 +746,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistDetailLoadError => 'Could not load playlist';
 
   @override
+  String get libraryActionError => 'Couldn\'t update your library. Try again.';
+
+  @override
   String get playlistDetailTagline => 'Your collection, your soundtrack';
 
   @override

@@ -7,7 +7,8 @@ final downloadedTracksProvider = FutureProvider<List<Track>>((ref) async {
   final result = await repo.getAllCachedTracks();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    // The AsyncValue error keeps the typed Failure so the UI can map it.
+    (failure) => throw failure,
     (tracks) {
       // Sort by recently cached descending
       tracks.sort((a, b) {
