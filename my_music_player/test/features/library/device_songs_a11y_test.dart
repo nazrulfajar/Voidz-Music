@@ -267,7 +267,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, AppColors.light.background);
+      // Detail pages sit on the shared GlassBackground now.
+      expect(scaffold.backgroundColor, Colors.transparent);
 
       final heading = tester.widget<Text>(find.text(testCase.heading).first);
       expect(heading.style?.color, AppColors.light.textPrimary);
