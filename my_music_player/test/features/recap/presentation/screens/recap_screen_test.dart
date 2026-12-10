@@ -210,6 +210,17 @@ void main() {
 
         expect(find.text('Recap'), findsOneWidget);
         expect(find.byType(AppBackButton), findsOneWidget);
+        expect(
+          tester.widget<AppBackButton>(find.byType(AppBackButton)).variant,
+          AppBackVariant.glass,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBackButton),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsNothing,
+        );
         expect(find.bySemanticsLabel('Back'), findsOneWidget);
         final size = tester.getSize(find.byType(AppBackButton));
         expect(

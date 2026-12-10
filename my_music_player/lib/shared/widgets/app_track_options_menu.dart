@@ -12,7 +12,9 @@ enum _TrackOption { like, addToPlaylist, remove }
 /// offer add-to-playlist (e.g. opening the library-owned sheet), [onLike]
 /// for like/unlike, and [onRemove] for removal. The menu keeps the
 /// established 48dp target, the per-screen tooltip, and the raised token
-/// surface, and it never imports a feature.
+/// surface, and it never imports a feature. When the caller owns no
+/// actions at all the trigger is hidden instead of opening an empty menu,
+/// so unbound hosts never show a fake affordance.
 class AppTrackOptionsMenu extends StatelessWidget {
   const AppTrackOptionsMenu({
     super.key,
@@ -42,6 +44,9 @@ class AppTrackOptionsMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onLike == null && onAddToPlaylist == null && onRemove == null) {
+      return const SizedBox.shrink();
+    }
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final menu = SizedBox(

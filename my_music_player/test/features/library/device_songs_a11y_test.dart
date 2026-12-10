@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
+import 'package:my_music_player/core/theme/app_theme.dart';
+import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/features/browse/domain/entities/browse_models.dart';
 import 'package:my_music_player/features/browse/presentation/providers/browse_provider.dart';
 import 'package:my_music_player/features/browse/presentation/screens/album_screen.dart';
@@ -25,6 +28,7 @@ import 'package:my_music_player/features/library/presentation/providers/device_s
 import 'package:my_music_player/features/library/presentation/widgets/device_songs_content_sliver.dart';
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
+import 'package:my_music_player/shared/widgets/app_track_options_sheet.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
@@ -221,6 +225,58 @@ void main() {
     );
   }
 
+  Future<GoRouter> pumpRoutedDevice(
+    WidgetTester tester, {
+    required String initialLocation,
+    double textScale = 1.0,
+  }) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = GoRouter(
+      initialLocation: initialLocation,
+      routes: [
+        GoRoute(
+          path: '/library',
+          builder: (context, state) =>
+              const Center(child: Text('library-stub')),
+        ),
+        GoRoute(
+          path: '/device-songs',
+          builder: (context, state) => const DeviceSongsScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.dark,
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: child!,
+            );
+          },
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return router;
+  }
+
   testWidgets('scan and track actions expose semantic labels and 48dp targets',
       (tester) async {
     final semantics = tester.ensureSemantics();
@@ -291,10 +347,66 @@ void main() {
 
     expect(find.byType(AppBackButton), findsOneWidget);
     final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.variant, AppBackVariant.glass);
+    expect(
+      find.descendant(
+        of: find.byType(AppBackButton),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
     expect(back.fallbackLocation, '/library');
     // No inline handler at root: AppBackButton pops or uses the fallback.
     expect(back.onPressed, isNull);
     expect(find.bySemanticsLabel('Kembali'), findsOneWidget);
+  });
+
+  testWidgets('cold-started device songs back tap goes to library',
+      (tester) async {
+    await pumpRoutedDevice(
+      tester,
+      initialLocation: '/device-songs',
+      textScale: 2.0,
+    );
+
+    expect(find.text('Lagu perangkat'), findsOneWidget);
+    expect(find.byType(AppBackButton), findsOneWidget);
+    expect(find.bySemanticsLabel('Kembali'), findsOneWidget);
+    final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.variant, AppBackVariant.glass);
+    expect(
+      find.descendant(
+        of: find.byType(AppBackButton),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('library-stub'), findsOneWidget);
+    expect(find.byType(AppBackButton), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('drill-down back stays on device songs', (tester) async {
+    await pumpRoutedDevice(tester, initialLocation: '/device-songs');
+
+    await tester.tap(find.text('Artis • 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nadia').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Lagu perangkat'), findsNothing);
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+
+    // Drill popped inline: still on Device Songs, not the library fallback.
+    expect(find.text('library-stub'), findsNothing);
+    expect(find.text('Lagu perangkat'), findsOneWidget);
+    expect(find.byType(AppBackButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('queue confirmations float above the app chrome', (tester) async {
@@ -313,6 +425,16 @@ void main() {
     Future<void> choose(String action, String confirmation) async {
       await tester.tap(find.bySemanticsLabel('Opsi lagu').first);
       await tester.pumpAndSettle();
+      // Device options go through the shared sheet, metadata included.
+      expect(find.byType(AppTrackOptionsSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppTrackOptionsSheet),
+          matching: find.textContaining('320 kbps'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('/music/sunset.mp3'), findsOneWidget);
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
       expect(find.text(confirmation), findsOneWidget);
@@ -370,6 +492,7 @@ void main() {
       DeviceSongsSections sections, {
       double textScale = 2.0,
       String currentSourceId = 'device-active',
+      ThemeMode themeMode = ThemeMode.dark,
     }) async {
       await pumpApp(
         tester,
@@ -391,6 +514,7 @@ void main() {
           ),
         ),
         textScale: textScale,
+        themeMode: themeMode,
         locale: const Locale('id'),
       );
       await tester.pumpAndSettle();
@@ -408,62 +532,91 @@ void main() {
         albumTracks: [active, inactive],
       ),
     ];
-    for (final sections in modes) {
-      await pumpSliver(sections);
+    for (final themeMode in [ThemeMode.dark, ThemeMode.light]) {
+      for (final sections in modes) {
+        await pumpSliver(sections, themeMode: themeMode);
 
-      // The visible badge no longer competes with the title; the trailing
-      // equalizer icon keeps the now-playing semantics.
-      expect(find.byType(NowPlayingBadge), findsNothing);
-      // Merged into the row container label (AppTrackTile semantics).
-      expect(find.bySemanticsLabel(RegExp('Sedang diputar')), findsWidgets);
-      // The inactive row keeps its options affordance beside the title.
-      expect(find.bySemanticsLabel('Opsi lagu'), findsOneWidget);
-      expect(find.byType(AppArtwork), findsNWidgets(2));
-      expect(
-        tester.getSize(find.byType(AppArtwork).first),
-        const Size(48, 48),
-      );
-      expect(
-        tester.getSize(find.byType(AppArtwork).last),
-        const Size(48, 48),
-      );
-      expect(
-        tester.getSize(find.byType(AppTrackTile).first).height,
-        greaterThanOrEqualTo(72),
-      );
-      for (final title in ['Morning Glass', 'Golden Hour']) {
-        final fit = _paragraphFit(tester, title);
-        expect(fit.width, greaterThan(0), reason: title);
+        // Visible badge restored beneath the title (icon + label + accent
+        // title colour), announced exactly once.
+        expect(find.byType(NowPlayingBadge), findsOneWidget);
+        expect(find.text('Sedang diputar'), findsOneWidget);
+        expect(find.byIcon(Icons.equalizer), findsWidgets);
+        expect(find.bySemanticsLabel('Sedang diputar'), findsOneWidget);
+        final badgeTop = tester.getTopLeft(find.byType(NowPlayingBadge)).dy;
         expect(
-          fit.widestLine,
-          lessThanOrEqualTo(fit.width + 0.5),
-          reason: '$title widest line exceeds its measured width',
+          badgeTop,
+          greaterThan(tester.getTopLeft(find.text('Morning Glass')).dy),
+          reason: 'badge must sit beneath the title in $themeMode',
         );
         expect(
-          fit.didExceedMaxLines,
-          isFalse,
-          reason: '$title truncated at 360dp/200% (width ${fit.width})',
+          badgeTop,
+          lessThan(
+            tester.getTopLeft(find.textContaining('Nadia •').first).dy,
+          ),
+          reason: 'badge must sit above the subtitle in $themeMode',
+        );
+        // The inactive row keeps its options affordance beside the title.
+        expect(find.bySemanticsLabel('Opsi lagu'), findsOneWidget);
+        expect(find.byType(AppArtwork), findsNWidgets(2));
+        expect(
+          tester.getSize(find.byType(AppArtwork).first),
+          const Size(48, 48),
         );
         expect(
-          fit.painterLines,
-          inInclusiveRange(2, fit.maxLines),
-          reason: '$title should wrap at 200%, not ellipsize',
+          tester.getSize(find.byType(AppArtwork).last),
+          const Size(48, 48),
         );
         expect(
-          fit.renderedLines,
-          fit.painterLines,
-          reason: '$title rendered lines differ from its painter',
+          tester.getSize(find.byType(AppTrackTile).first).height,
+          greaterThanOrEqualTo(72),
         );
+        for (final title in ['Morning Glass', 'Golden Hour']) {
+          final fit = _paragraphFit(tester, title);
+          expect(fit.width, greaterThan(0), reason: title);
+          expect(
+            fit.widestLine,
+            lessThanOrEqualTo(fit.width + 0.5),
+            reason: '$title widest line exceeds its measured width',
+          );
+          expect(
+            fit.didExceedMaxLines,
+            isFalse,
+            reason: '$title truncated at 360dp/200% (width ${fit.width})',
+          );
+          expect(fit.maxLines, 3, reason: '$title wrap cap at 200%');
+          expect(
+            fit.painterLines,
+            inInclusiveRange(1, fit.maxLines),
+            reason: '$title should fit within the wrap cap at 200%',
+          );
+          expect(
+            fit.renderedLines,
+            fit.painterLines,
+            reason: '$title rendered lines differ from its painter',
+          );
+        }
+        expect(tester.takeException(), isNull);
       }
-      expect(tester.takeException(), isNull);
     }
 
     // Normal scale keeps the one-line layout.
     await pumpSliver(modes.first, textScale: 1.0);
+    expect(find.byType(NowPlayingBadge), findsOneWidget);
+    expect(find.bySemanticsLabel('Sedang diputar'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byType(NowPlayingBadge)).dy,
+      greaterThan(tester.getTopLeft(find.text('Morning Glass')).dy),
+    );
     for (final title in ['Morning Glass', 'Golden Hour']) {
       final fit = _paragraphFit(tester, title);
       expect(fit.maxLines, 1, reason: title);
       expect(fit.overflow, TextOverflow.ellipsis, reason: title);
+      // The active row is the one the badge used to starve; the inactive
+      // row's 48dp options target is unchanged (the Ahem test font makes
+      // its one-line fit stricter than Roboto on device).
+      if (title == 'Morning Glass') {
+        expect(fit.didExceedMaxLines, isFalse, reason: '$title at 100%');
+      }
     }
     expect(tester.takeException(), isNull);
 

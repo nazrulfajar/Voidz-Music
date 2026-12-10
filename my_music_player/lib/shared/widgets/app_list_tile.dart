@@ -36,6 +36,12 @@ class AppTrackTile extends StatelessWidget {
   /// one line. Normal scale and the default keep the one-line layout.
   final bool wrapTitleAtLargeTextScale;
 
+  /// Opt-in for device-song rows: render the now-playing badge beneath
+  /// the title instead of in the trailing slot, so the visible label
+  /// never starves the title at large text scale. Default keeps the
+  /// trailing badge used by every other row.
+  final bool nowPlayingBelowTitle;
+
   const AppTrackTile({
     super.key,
     required this.title,
@@ -57,6 +63,7 @@ class AppTrackTile extends StatelessWidget {
     this.semanticLabel,
     this.showNowPlaying = true,
     this.wrapTitleAtLargeTextScale = false,
+    this.nowPlayingBelowTitle = false,
   });
 
   @override
@@ -72,12 +79,15 @@ class AppTrackTile extends StatelessWidget {
           size: artworkSize,
           radius: AppRadius.md,
         );
-    final hasStatusTrailing = trailing != null || (isPlaying && showNowPlaying);
+    final placeBadgeBelowTitle =
+        nowPlayingBelowTitle && isPlaying && showNowPlaying;
+    final hasStatusTrailing = trailing != null ||
+        (isPlaying && showNowPlaying && !placeBadgeBelowTitle);
     final statusTrailing = hasStatusTrailing
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (isPlaying && showNowPlaying) ...[
+              if (isPlaying && showNowPlaying && !placeBadgeBelowTitle) ...[
                 const NowPlayingBadge(),
                 const SizedBox(width: AppSpacing.space2),
               ],
@@ -146,13 +156,23 @@ class AppTrackTile extends StatelessWidget {
             ),
             subtitle: ExcludeSemantics(
               excluding: excludeTextSemantics,
-              child: Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: t.textSecondary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (placeBadgeBelowTitle) ...[
+                    const NowPlayingBadge(shrinkText: true),
+                    const SizedBox(height: AppSpacing.xxs),
+                  ],
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: t.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             trailing: statusTrailing,
@@ -170,12 +190,25 @@ class AppTrackTile extends StatelessWidget {
 /// announced once as a status. The icon is static, so reduced-motion users see
 /// the same non-animated affordance (`DESIGN_SYSTEM.md` §10).
 class NowPlayingBadge extends StatelessWidget {
-  const NowPlayingBadge({super.key});
+  const NowPlayingBadge({super.key, this.shrinkText = false});
+
+  /// Allow the label to ellipsize to the available width (bounded-column
+  /// placement beneath a title). Trailing placement lays the badge out
+  /// unbounded, where a flexible label would be an unbounded-flex error.
+  final bool shrinkText;
 
   @override
   Widget build(BuildContext context) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final labelText = Text(
+      l10n.commonNowPlaying,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: t.textSecondary,
+          ),
+    );
     return Semantics(
       container: true,
       label: l10n.commonNowPlaying,
@@ -191,14 +224,7 @@ class NowPlayingBadge extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xxs),
-          Text(
-            l10n.commonNowPlaying,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: t.textSecondary,
-                ),
-          ),
+          if (shrinkText) Flexible(child: labelText) else labelText,
         ],
       ),
     );
