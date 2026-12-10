@@ -165,7 +165,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
             child: Column(
               children: [
                 Padding(
@@ -242,9 +243,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                                 .textTheme
                                                 .labelSmall
                                                 ?.copyWith(
-                                              letterSpacing: 1.1,
-                                              color: t.textSecondary,
-                                            ),
+                                                  letterSpacing: 1.1,
+                                                  color: t.textSecondary,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(
@@ -261,8 +262,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                                 .textTheme
                                                 .labelSmall
                                                 ?.copyWith(
-                                              color: t.textSecondary,
-                                            ),
+                                                  color: t.textSecondary,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -493,8 +494,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           Text(
             l10n.searchBrowseBySource,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+                  fontWeight: FontWeight.w600,
+                ),
           ),
           const SizedBox(height: AppSpacing.space3),
           BrowseSourceCard(
@@ -533,13 +534,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 controller: _searchController,
                 enabled: isOnline,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: isOnline ? t.textPrimary : t.textMuted,
-                ),
+                      color: isOnline ? t.textPrimary : t.textMuted,
+                    ),
                 decoration: InputDecoration(
                   hintText: isOnline ? l10n.searchHint : l10n.searchHintOffline,
                   hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: t.textMuted,
-                  ),
+                        color: t.textMuted,
+                      ),
                   filled: false,
                   isDense: true,
                   prefixIconConstraints: const BoxConstraints(minWidth: 40),
@@ -786,9 +787,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   .textTheme
                                   .titleSmall
                                   ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: t.textPrimary,
-                              ),
+                                    fontWeight: FontWeight.w600,
+                                    color: t.textPrimary,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -869,8 +870,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   .textTheme
                                   .titleSmall
                                   ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -952,8 +953,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   .textTheme
                                   .titleSmall
                                   ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -1049,8 +1050,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                           .textTheme
                                           .titleSmall
                                           ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                   if (track.isCached) ...[

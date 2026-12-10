@@ -147,9 +147,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
         Text(
           l10n.lyricsHeader,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            letterSpacing: 2,
-            color: tokens.textSecondary,
-          ),
+                letterSpacing: 2,
+                color: tokens.textSecondary,
+              ),
         ),
         if (playerState.currentTrack != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -315,8 +315,8 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             child: Text(
               isSynced ? l10n.lyricsFooterSynced : l10n.lyricsFooterPlain,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: tokens.textSecondary,
-              ),
+                    color: tokens.textSecondary,
+                  ),
             ),
           ),
       ],

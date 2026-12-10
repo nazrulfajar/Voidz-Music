@@ -81,7 +81,8 @@ class LibraryScreen extends ConsumerWidget {
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+                constraints:
+                    const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -41,7 +41,8 @@ class BrowseScreen extends ConsumerWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.space4,

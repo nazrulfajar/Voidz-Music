@@ -64,7 +64,7 @@ class SettingsScreen extends ConsumerWidget {
               data: (settings) {
                 final cacheMb = settings.maxCacheSizeBytes / (1024 * 1024);
                 final crossfade = settings.crossfadeSeconds.clamp(0, 12);
-    
+
                 return ListView(
                   padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenInset,
@@ -72,7 +72,8 @@ class SettingsScreen extends ConsumerWidget {
                     AppSpacing.screenInset,
                     math.max(
                       AppSpacing.space12,
-                      AppChromeInsets.scrollBottomOf(context) + AppSpacing.space2,
+                      AppChromeInsets.scrollBottomOf(context) +
+                          AppSpacing.space2,
                     ),
                   ),
                   children: [
@@ -82,8 +83,8 @@ class SettingsScreen extends ConsumerWidget {
                         [
                           _SettingsRow(
                             label: l10n.settingsAudioQuality,
-                            value:
-                                _qualityLabel(l10n, settings.preferredAudioQuality),
+                            value: _qualityLabel(
+                                l10n, settings.preferredAudioQuality),
                             showChevron: true,
                             onTap: () => _pickAudioQuality(
                               context,
@@ -165,7 +166,8 @@ class SettingsScreen extends ConsumerWidget {
                           cacheStatsAsync.when(
                             data: (stats) => _SettingsRow(
                               label: l10n.settingsStorageUsed,
-                              value: '${_formatBytes(stats.totalCacheSizeBytes)} / '
+                              value:
+                                  '${_formatBytes(stats.totalCacheSizeBytes)} / '
                                   '${_formatBytes(stats.maxCacheSizeBytes)}',
                               subtitle: _storageSummary(
                                 l10n,
@@ -224,8 +226,8 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                           _SettingsRow(
                             label: l10n.language,
-                            value:
-                                _languageModeLabel(l10n, settings.appLanguageMode),
+                            value: _languageModeLabel(
+                                l10n, settings.appLanguageMode),
                             showChevron: true,
                             onTap: () => _pickLanguageMode(
                               context,

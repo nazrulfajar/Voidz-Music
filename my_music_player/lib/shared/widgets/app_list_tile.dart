@@ -186,8 +186,8 @@ class NowPlayingBadge extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: t.textSecondary,
-            ),
+                  color: t.textSecondary,
+                ),
           ),
         ],
       ),

@@ -43,7 +43,8 @@ class RecentlyPlayedScreen extends ConsumerWidget {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+              constraints:
+                  const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
               child: Column(
                 children: [
                   _Header(
@@ -220,8 +221,8 @@ class _Header extends StatelessWidget {
             l10n.libraryRecentlyPlayed,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+                  fontWeight: FontWeight.w700,
+                ),
           ),
         ),
         AppIconButton(
@@ -263,8 +264,8 @@ class _History extends StatelessWidget {
     final summaryText = Text(
       l10n.recentlyPlayedSummary(data.uniqueTrackCount),
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: tokens.textSecondary,
-      ),
+            color: tokens.textSecondary,
+          ),
     );
     final section = AppSectionHeader(
       title: l10n.recentlyPlayedTracks,
@@ -377,14 +378,14 @@ class _SummaryCard extends StatelessWidget {
                       Text(
                         l10n.recentlyPlayedUniqueCount(uniqueTrackCount),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
                       Text(
                         l10n.recentlyPlayedWindow,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: tokens.textSecondary,
-                        ),
+                              color: tokens.textSecondary,
+                            ),
                       ),
                     ],
                   ),

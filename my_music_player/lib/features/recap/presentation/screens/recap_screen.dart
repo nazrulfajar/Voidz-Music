@@ -62,8 +62,7 @@ class RecapScreen extends ConsumerWidget {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+          constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
           child: Column(
             children: [
               _PeriodControls(
@@ -71,8 +70,9 @@ class RecapScreen extends ConsumerWidget {
                 year: year,
                 month: month,
                 years: years,
-                onPeriodChanged: (value) =>
-                    ref.read(selectedRecapPeriodProvider.notifier).state = value,
+                onPeriodChanged: (value) => ref
+                    .read(selectedRecapPeriodProvider.notifier)
+                    .state = value,
                 onMonthChanged: (value) =>
                     ref.read(selectedRecapMonthProvider.notifier).state = value,
                 onYearChanged: (value) =>
@@ -93,7 +93,8 @@ class RecapScreen extends ConsumerWidget {
                     return RefreshIndicator(
                       color: tokens.accent,
                       backgroundColor: tokens.raised,
-                      onRefresh: () async => ref.invalidate(recapProvider(query)),
+                      onRefresh: () async =>
+                          ref.invalidate(recapProvider(query)),
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
@@ -109,7 +110,8 @@ class RecapScreen extends ConsumerWidget {
                           SliverToBoxAdapter(
                             child: _SectionHeader(
                               title: l10n.recapTopSongsTitle,
-                              subtitle: l10n.recapTopSongsSubtitle(periodPhrase),
+                              subtitle:
+                                  l10n.recapTopSongsSubtitle(periodPhrase),
                             ),
                           ),
                           SliverList.builder(
@@ -153,7 +155,8 @@ class RecapScreen extends ConsumerWidget {
                       ),
                     );
                   },
-                  loading: () => const ShimmerSection(isGrid: false, itemCount: 6),
+                  loading: () =>
+                      const ShimmerSection(isGrid: false, itemCount: 6),
                   error: (e, st) => AppErrorState(
                     error: l10n.recapLoadError,
                     onRetry: () => ref.invalidate(recapProvider(query)),
@@ -692,9 +695,10 @@ class _SongTile extends StatelessWidget {
                   child: Text(
                     '#$rank',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: rank == 1 ? tokens.onAccent : tokens.textPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                          color:
+                              rank == 1 ? tokens.onAccent : tokens.textPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ),
               ],
@@ -815,9 +819,9 @@ class _ArtistTile extends StatelessWidget {
                   child: Text(
                     '$rank',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: tokens.textPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                          color: tokens.textPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ),
               ],
@@ -925,9 +929,9 @@ class _AlbumTile extends StatelessWidget {
                   child: Text(
                     '#$rank',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: tokens.textPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                          color: tokens.textPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ),
               ],

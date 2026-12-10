@@ -537,9 +537,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               Text(
                 l10n.playerPlayingFrom,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: tokens.textSecondary,
-                  letterSpacing: 1.2,
-                ),
+                      color: tokens.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
               ),
               const SizedBox(height: 2),
               Text(
@@ -1043,8 +1043,8 @@ class _PlaybackErrorCard extends StatelessWidget {
                 Text(
                   l10n.playerPlaybackFailed,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
@@ -1052,8 +1052,8 @@ class _PlaybackErrorCard extends StatelessWidget {
                       ? l10n.playerNetworkUnavailable
                       : l10n.playerStreamUnavailable,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: t.textSecondary,
-                  ),
+                        color: t.textSecondary,
+                      ),
                 ),
               ],
             ),
@@ -1076,8 +1076,8 @@ class _PlaybackErrorCard extends StatelessWidget {
             child: Text(
               l10n.playerRetry,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
           ),
         ],
@@ -1124,8 +1124,8 @@ class _DockItem extends StatelessWidget {
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: color,
-                    ),
+                          color: color,
+                        ),
                   ),
                 ),
               ],

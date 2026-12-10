@@ -148,8 +148,8 @@ class AppStatePanel extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                height: 1.3,
-              ),
+                    height: 1.3,
+                  ),
             ),
           ],
           if (message != null) ...[
@@ -158,9 +158,9 @@ class AppStatePanel extends StatelessWidget {
               message!,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                height: 1.45,
-                color: tokens.textSecondary,
-              ),
+                    height: 1.45,
+                    color: tokens.textSecondary,
+                  ),
             ),
           ],
           if (variant == AppStateVariant.error && code != null) ...[
@@ -169,9 +169,9 @@ class AppStatePanel extends StatelessWidget {
               code!,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.6,
-                color: tokens.textInactive,
-              ),
+                    letterSpacing: 0.6,
+                    color: tokens.textInactive,
+                  ),
             ),
           ],
           if (actionWidget != null) ...[
@@ -188,8 +188,8 @@ class AppStatePanel extends StatelessWidget {
               label: Text(
                 actionLabel!,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: tokens.accent,
@@ -222,9 +222,9 @@ class AppStatePanel extends StatelessWidget {
               footnote!,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                height: 1.4,
-                color: tokens.textSecondary,
-              ),
+                    height: 1.4,
+                    color: tokens.textSecondary,
+                  ),
             ),
           ],
         ],
@@ -438,16 +438,16 @@ class AppOfflineBanner extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                          fontWeight: FontWeight.w600,
+                        ),
                   ),
                   Text(
                     resolvedMessage,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: tokens.textSecondary,
-                    ),
+                          color: tokens.textSecondary,
+                        ),
                   ),
                 ],
               ),

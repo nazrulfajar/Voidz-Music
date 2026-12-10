@@ -123,8 +123,8 @@ class PlaylistDetailScreen extends ConsumerWidget {
         title: Text(
           l10n.commonPlaylist,
           style: Theme.of(context).textTheme.displayMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+                fontWeight: FontWeight.w700,
+              ),
         ),
       ),
       body: onRetry == null
@@ -351,8 +351,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
               _PlaylistOptionsButton(
@@ -369,8 +369,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: t.textSecondary,
-            ),
+                  color: t.textSecondary,
+                ),
           ),
         ],
       ),
@@ -442,8 +442,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                     const SizedBox(height: AppSpacing.space1),
                     Text(
@@ -451,8 +451,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: t.textSecondary,
-                      ),
+                            color: t.textSecondary,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -460,8 +460,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: t.textSecondary,
-                      ),
+                            color: t.textSecondary,
+                          ),
                     ),
                   ],
                 );
@@ -754,8 +754,8 @@ class _PlaylistTrackRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -763,8 +763,8 @@ class _PlaylistTrackRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: t.textSecondary,
-                        ),
+                              color: t.textSecondary,
+                            ),
                       ),
                     ],
                   ),
