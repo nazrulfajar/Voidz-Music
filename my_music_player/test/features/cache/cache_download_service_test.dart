@@ -88,11 +88,20 @@ Uint8List _bytes(int length, int fill) {
   return Uint8List.fromList(List<int>.filled(length, fill));
 }
 
-Future<void> _waitFor(bool Function() condition) async {
-  for (var i = 0; i < 500 && !condition(); i++) {
-    await Future<void>.delayed(Duration.zero);
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String description,
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out after ${timeout.inSeconds}s waiting for: $description');
+    }
+    // A real delay, not Duration.zero: a loaded parallel run must still let
+    // timers and the download's IO make progress.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
   }
-  expect(condition(), isTrue, reason: 'condition did not become true');
 }
 
 final _downloadServiceProvider = Provider<CacheDownloadService>(
@@ -105,6 +114,7 @@ void main() {
   late Dio dio;
   late FakeHttpAdapter adapter;
   ProviderContainer? container;
+  CacheDownloadService? service;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('voidz_cache_test');
@@ -113,14 +123,25 @@ void main() {
   });
 
   tearDown(() async {
+    // Drain background downloads before the container goes away and before
+    // the temp directory is deleted: an in-flight task would otherwise read a
+    // disposed container or write into a deleted directory.
+    await service?.dispose();
+    service = null;
     container?.dispose();
+    container = null;
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
   });
 
   CacheDownloadService buildService({ApiService? api}) {
-    container?.dispose();
+    if (container != null) {
+      throw StateError(
+        'buildService is once per test; tearDown disposes the service and '
+        'the container',
+      );
+    }
     dio.httpClientAdapter = adapter;
     container = ProviderContainer(
       overrides: [
@@ -142,7 +163,8 @@ void main() {
         ),
       ],
     );
-    return container!.read(_downloadServiceProvider);
+    service = container!.read(_downloadServiceProvider);
+    return service!;
   }
 
   File cachedFile(String name) => File('${tempDir.path}/$name');
@@ -164,8 +186,14 @@ void main() {
     final service = buildService();
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
-    await _waitFor(() => adapter.requests.isNotEmpty);
-    await _waitFor(() => !service.isDownloading('a'));
+    await _waitFor(
+      () => adapter.requests.isNotEmpty,
+      description: 'the first HTTP request',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
 
     final target = cachedFile('a_high_opus.opus');
     expect(await target.exists(), isTrue);
@@ -195,8 +223,14 @@ void main() {
     final service = buildService();
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
-    await _waitFor(() => adapter.requests.isNotEmpty);
-    await _waitFor(() => !service.isDownloading('a'));
+    await _waitFor(
+      () => adapter.requests.isNotEmpty,
+      description: 'the first HTTP request',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
 
     final bytes = await cachedFile('a_high_opus.opus').readAsBytes();
     expect(bytes.length, 300000);
@@ -233,8 +267,14 @@ void main() {
     final service = buildService();
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
-    await _waitFor(() => adapter.requests.length >= 2);
-    await _waitFor(() => !service.isDownloading('a'));
+    await _waitFor(
+      () => adapter.requests.length >= 2,
+      description: 'the retried HTTP request',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
 
     final bytes = await cachedFile('a_high_opus.opus').readAsBytes();
     expect(bytes.length, 300000);
@@ -268,8 +308,14 @@ void main() {
     final service = buildService(api: api);
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
-    await _waitFor(() => calls >= 2);
-    await _waitFor(() => !service.isDownloading('a'));
+    await _waitFor(
+      () => calls >= 2,
+      description: 'the second HTTP attempt',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
 
     expect(api.calls, 1);
     expect(trackRepo.tracks['a']?.isCached, isTrue);
@@ -289,7 +335,10 @@ void main() {
     trackRepo.tracks['a'] = _track(id: 'a');
     trackRepo.tracks['b'] = _track(id: 'b');
     service.setTargetTracks([_track(id: 'a'), _track(id: 'b')]);
-    await _waitFor(() => adapter.requests.length == 2);
+    await _waitFor(
+      () => adapter.requests.length == 2,
+      description: 'two HTTP requests in flight',
+    );
 
     // A second trigger while both downloads are in flight must not start
     // another transfer for the same tracks.
@@ -308,6 +357,7 @@ void main() {
     }
     await _waitFor(
       () => !service.isDownloading('a') && !service.isDownloading('b'),
+      description: 'tracks a and b to finish downloading',
     );
   });
 
@@ -327,7 +377,10 @@ void main() {
     }
     service
         .setTargetTracks([_track(id: 'a'), _track(id: 'b'), _track(id: 'c')]);
-    await _waitFor(() => adapter.requests.length == 2);
+    await _waitFor(
+      () => adapter.requests.length == 2,
+      description: 'two HTTP requests in flight',
+    );
 
     // Two downloads are active (the default limit off Wi-Fi); the third
     // waits for a free slot.
@@ -336,10 +389,14 @@ void main() {
 
     await bodies['a']?.close();
     await bodies['b']?.close();
-    await _waitFor(() => adapter.requests.length == 3);
+    await _waitFor(
+      () => adapter.requests.length == 3,
+      description: 'the third HTTP request',
+    );
     await bodies['c']?.close();
     await _waitFor(
       () => ['a', 'b', 'c'].every((id) => !service.isDownloading(id)),
+      description: 'tracks a, b and c to finish downloading',
     );
   });
 
@@ -354,8 +411,14 @@ void main() {
     final service = buildService();
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
-    await _waitFor(() => adapter.requests.isNotEmpty);
-    await _waitFor(() => service.isDownloading('a'));
+    await _waitFor(
+      () => adapter.requests.isNotEmpty,
+      description: 'the first HTTP request',
+    );
+    await _waitFor(
+      () => service.isDownloading('a'),
+      description: 'track a to start downloading',
+    );
 
     await service.dispose();
     await body.close();
