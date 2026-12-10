@@ -45,10 +45,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _searchFocusNode.addListener(_onSearchFocusChanged);
   }
-
-  void _onSearchFocusChanged() => setState(() {});
 
   void _onScroll() {
     if (_scrollController.position.pixels >=
@@ -74,9 +71,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
-    _searchFocusNode
-      ..removeListener(_onSearchFocusChanged)
-      ..dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -564,9 +559,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     borderSide: const BorderSide(color: Colors.transparent),
                   ),
+                  // One focus ring, painted inside the field: a 2px
+                  // textSecondary side. `focusedBorder` alone is only 2.2:1
+                  // (DESIGN §2.5), while textSecondary is 8.3:1 dark / 5.7:1
+                  // light. enabledBorder is transparent, so this ring is the
+                  // only line over the glass card border.
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: BorderSide(color: t.focusedBorder),
+                    borderSide: BorderSide(
+                      color: t.textSecondary,
+                      width: 2,
+                    ),
                   ),
                   disabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -579,6 +582,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (value) {
+                  // Whitespace is not a query: clear it so the hint and the
+                  // clear button agree with what a submit would search.
+                  if (value.trim().isEmpty) {
+                    _clearSearch();
+                    return;
+                  }
                   if (isOnline) {
                     _runSearch(value);
                   }
@@ -586,24 +595,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
           ),
-          // Second focus layer from §2.5: the field paints focusedBorder,
-          // this 1px textSecondary outline sits 2dp outside it.
-          if (_searchFocusNode.hasFocus)
-            Positioned(
-              left: -2,
-              top: -2,
-              right: -2,
-              bottom: -2,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  key: const Key('search-focus-outline'),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.lg + 2),
-                    border: Border.all(color: t.textSecondary),
-                  ),
-                ),
-              ),
-            ),
           if (_searchController.text.isNotEmpty)
             Positioned(
               right: 0,
