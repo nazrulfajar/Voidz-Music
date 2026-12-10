@@ -20,6 +20,8 @@ import 'features/player/presentation/widgets/mini_player.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
+import 'features/cache/di/cache_providers.dart';
+import 'features/lyrics/di/lyrics_providers.dart';
 import 'features/settings/data/database_schema_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
 import 'shared/data/models/track_model.dart';
@@ -92,6 +94,25 @@ final List<Override> playbackSeamOverrides = [
     (ref) => ref.watch(playerControllerProvider.notifier).getHeaders,
   ),
 ];
+
+/// Production binding for the cache feature's silent lyrics prefetch.
+///
+/// The cache owns only the nullable [silentLyricsPrefetchProvider] slot;
+/// this composition-root override binds it to the one real
+/// `lyricsRepositoryProvider`, folding its `Either` to a loggable
+/// `Failure?` so the cache download path stays lyrics-agnostic.
+final silentLyricsPrefetchOverride =
+    silentLyricsPrefetchProvider.overrideWith((ref) {
+  final lyricsRepository = ref.watch(lyricsRepositoryProvider);
+  return (track) async {
+    final lyrics = await lyricsRepository.getLyrics(
+      track.sourceId,
+      track.title,
+      track.artist,
+    );
+    return lyrics.fold((failure) => failure, (_) => null);
+  };
+});
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -227,6 +248,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         ...playbackSeamOverrides,
+        silentLyricsPrefetchOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),

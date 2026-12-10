@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,10 +10,8 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
-import 'package:my_music_player/features/lyrics/di/lyrics_providers.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
-import 'package:my_music_player/features/lyrics/domain/repositories/lyrics_repository.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/cache_revision_provider.dart';
@@ -93,17 +90,6 @@ class _TypedResolvingApiService extends FakeApiService {
   }
 }
 
-class _NoLyricsRepository implements LyricsRepository {
-  @override
-  Future<Either<Failure, Lyrics>> getLyrics(
-    String sourceId,
-    String title,
-    String artist,
-  ) async {
-    return const Left(CacheFailure('no lyrics in test'));
-  }
-}
-
 Track _track({String id = 'a', int? fileSizeBytes = 300000}) {
   return Track(
     sourceId: id,
@@ -148,9 +134,11 @@ void main() {
   late FakeHttpAdapter adapter;
   ProviderContainer? container;
   CacheDownloadService? service;
+  int headersSeamCreated = 0;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('voidz_cache_test');
+    headersSeamCreated = 0;
     trackRepo = FakeTrackRepository();
     dio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 400));
   });
@@ -168,7 +156,11 @@ void main() {
     }
   });
 
-  CacheDownloadService buildService({ApiService? api}) {
+  CacheDownloadService buildService({
+    ApiService? api,
+    SilentLyricsPrefetch? prefetchLyrics,
+    bool usePlaybackHeadersSeam = false,
+  }) {
     if (container != null) {
       throw StateError(
         'buildService is once per test; tearDown disposes the service and '
@@ -181,7 +173,11 @@ void main() {
         trackRepositoryProvider.overrideWithValue(trackRepo),
         apiServiceProvider
             .overrideWithValue(api ?? _ResolvingApiService(const [])),
-        lyricsRepositoryProvider.overrideWithValue(_NoLyricsRepository()),
+        if (usePlaybackHeadersSeam)
+          playbackHeadersProvider.overrideWith((ref) {
+            headersSeamCreated++;
+            return (_) => {'User-Agent': 'seam-agent'};
+          }),
         appSettingsProvider.overrideWith(
           (ref) => const Stream<AppSettingsModel>.empty(),
         ),
@@ -190,7 +186,10 @@ void main() {
             ref,
             dio: dio,
             cacheDirectory: () async => tempDir,
-            headersFor: (_) => {'User-Agent': 'old-agent'},
+            headersFor: usePlaybackHeadersSeam
+                ? null
+                : (_) => {'User-Agent': 'old-agent'},
+            prefetchLyrics: prefetchLyrics,
             retryBackoff: (_) => Duration.zero,
           ),
         ),
@@ -441,7 +440,13 @@ void main() {
       return ResponseBody(body.stream, HttpStatus.ok);
     });
 
-    final service = buildService();
+    var prefetchCalls = 0;
+    final service = buildService(
+      prefetchLyrics: (track) async {
+        prefetchCalls++;
+        return null;
+      },
+    );
     trackRepo.tracks['a'] = _track();
     service.setTargetTracks([_track()]);
     await _waitFor(
@@ -461,6 +466,7 @@ void main() {
     expect(trackRepo.tracks['a']?.isCached, isFalse);
     // A cancelled write never committed, so it must not signal consumers.
     expect(container!.read(cacheRevisionProvider), 0);
+    expect(prefetchCalls, 0);
   });
 
   test(
@@ -597,4 +603,116 @@ void main() {
       subscription.close();
     },
   );
+
+  test('production headers fallback uses the playback headers seam lazily',
+      () async {
+    adapter = FakeHttpAdapter((options) async {
+      expect(options.headers['User-Agent'], 'seam-agent');
+      return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+    });
+
+    final service = buildService(usePlaybackHeadersSeam: true);
+    // Not read while constructing the service (avoids a player cycle);
+    // only the first download attempt may resolve the seam.
+    expect(headersSeamCreated, 0);
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(
+      () => adapter.requests.isNotEmpty,
+      description: 'the first HTTP request',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
+
+    expect(headersSeamCreated, 1);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('silent lyrics prefetch runs after the cache commit on success',
+      () async {
+    adapter = FakeHttpAdapter((options) async {
+      return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+    });
+
+    Track? prefetched;
+    int? revisionAtPrefetch;
+    final service = buildService(
+      prefetchLyrics: (track) async {
+        prefetched = track;
+        revisionAtPrefetch = container!.read(cacheRevisionProvider);
+        return null;
+      },
+    );
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(
+      () => prefetched != null,
+      description: 'the silent lyrics prefetch',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
+
+    expect(prefetched?.sourceId, 'a');
+    expect(revisionAtPrefetch, 1);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+  });
+
+  test('a silent lyrics Failure does not fail the download', () async {
+    adapter = FakeHttpAdapter((options) async {
+      return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+    });
+
+    var calls = 0;
+    final service = buildService(
+      prefetchLyrics: (track) async {
+        calls++;
+        return const CacheFailure('no lyrics');
+      },
+    );
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(
+      () => calls == 1,
+      description: 'the silent lyrics prefetch',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
+
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+    expect(container!.read(cacheRevisionProvider), 1);
+  });
+
+  test('a throwing silent lyrics prefetch does not fail the download',
+      () async {
+    adapter = FakeHttpAdapter((options) async {
+      return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+    });
+
+    var calls = 0;
+    final service = buildService(
+      prefetchLyrics: (track) async {
+        calls++;
+        throw StateError('lyrics boom');
+      },
+    );
+    trackRepo.tracks['a'] = _track();
+    service.setTargetTracks([_track()]);
+    await _waitFor(
+      () => calls == 1,
+      description: 'the silent lyrics prefetch',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
+
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+    expect(container!.read(cacheRevisionProvider), 1);
+  });
 }
