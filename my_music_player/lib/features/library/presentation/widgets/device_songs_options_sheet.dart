@@ -6,6 +6,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import 'device_songs_helpers.dart';
 
@@ -64,8 +65,9 @@ void showDeviceSongsOptions(
                 onTap: () {
                   Navigator.pop(ctx);
                   ref.read(playerControllerProvider.notifier).addToQueue(track);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.deviceSongsAddedToQueue)),
+                  AppSnackbar.showSuccess(
+                    context,
+                    l10n.deviceSongsAddedToQueue,
                   );
                 },
               ),
@@ -80,10 +82,9 @@ void showDeviceSongsOptions(
                   ref
                       .read(playerControllerProvider.notifier)
                       .addToQueue(track, playNext: true);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n.deviceSongsWillPlayNext),
-                    ),
+                  AppSnackbar.showSuccess(
+                    context,
+                    l10n.deviceSongsWillPlayNext,
                   );
                 },
               ),

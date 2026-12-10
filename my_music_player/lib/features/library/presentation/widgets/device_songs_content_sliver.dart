@@ -187,6 +187,10 @@ class DeviceSongsContentSliver extends StatelessWidget {
               localThumbnailPath: track.localThumbnailPath,
               isPlaying: isPlaying,
               isCached: true,
+              // At 200% the badge text starves the title; the trailing
+              // equalizer icon below keeps the now-playing semantics.
+              showNowPlaying: false,
+              wrapTitleAtLargeTextScale: true,
               leadingCustom: trackNo != null
                   ? Container(
                       width: 48,
@@ -366,6 +370,10 @@ class DeviceSongsContentSliver extends StatelessWidget {
               localThumbnailPath: track.localThumbnailPath,
               isPlaying: isPlaying,
               isCached: true,
+              // At 200% the badge text starves the title; the trailing
+              // equalizer icon below keeps the now-playing semantics.
+              showNowPlaying: false,
+              wrapTitleAtLargeTextScale: true,
               trailing: isPlaying
                   ? Icon(
                       Icons.equalizer,
