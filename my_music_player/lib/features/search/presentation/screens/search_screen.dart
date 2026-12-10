@@ -367,7 +367,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: t.textMuted),
+                  ?.copyWith(color: t.textSecondary),
             ),
           ),
         ],

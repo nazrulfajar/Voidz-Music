@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
+import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 
 import '../../helpers/pump_app.dart';
@@ -150,18 +151,48 @@ void main() {
         });
       });
 
-      test('$name textMuted stays a documented non-essential exception', () {
-        expect(
-          _contrastRatio(tokens.textMuted, tokens.background),
-          lessThan(4.5),
-          reason: 'textMuted is hint/placeholder only, never metadata',
-        );
-        expect(
-          _contrastRatio(tokens.textMuted, tokens.surface),
-          lessThan(4.5),
-          reason: 'textMuted is hint/placeholder only, never metadata',
-        );
-      });
+      if (name == 'light') {
+        test('$name textMuted meets WCAG AA 4.5:1 on every text surface', () {
+          _lightTextSurfaces(tokens).forEach((surfaceName, surface) {
+            expect(
+              _contrastRatio(tokens.textMuted, surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '$name textMuted/$surfaceName must meet AA',
+            );
+          });
+        });
+
+        test('$name text hierarchy stays ordered on every text surface', () {
+          _lightTextSurfaces(tokens).forEach((surfaceName, surface) {
+            final primary = _contrastRatio(tokens.textPrimary, surface);
+            final secondary = _contrastRatio(tokens.textSecondary, surface);
+            final muted = _contrastRatio(tokens.textMuted, surface);
+            expect(
+              primary,
+              greaterThan(secondary),
+              reason: '$surfaceName: textPrimary > textSecondary',
+            );
+            expect(
+              secondary,
+              greaterThan(muted),
+              reason: '$surfaceName: textSecondary > textMuted',
+            );
+          });
+        });
+      } else {
+        test('$name textMuted stays a documented non-essential exception', () {
+          expect(
+            _contrastRatio(tokens.textMuted, tokens.background),
+            lessThan(4.5),
+            reason: 'textMuted is hint/placeholder only, never metadata',
+          );
+          expect(
+            _contrastRatio(tokens.textMuted, tokens.surface),
+            lessThan(4.5),
+            reason: 'textMuted is hint/placeholder only, never metadata',
+          );
+        });
+      }
 
       test('$name accent and progress pairs meet 3:1', () {
         expect(
@@ -171,6 +202,22 @@ void main() {
       });
     }
   });
+}
+
+/// Light surfaces where small text is rendered, including the glass card
+/// composite built from the actual [AppGlass.light] recipe.
+Map<String, Color> _lightTextSurfaces(AppColorTokens tokens) {
+  final surfaces = <String, Color>{
+    'background': tokens.background,
+    'surface': tokens.surface,
+    'raised': tokens.raised,
+  };
+  final stops = AppGlass.light.gradientStops;
+  for (var i = 0; i < stops.length; i++) {
+    surfaces['glass card over stop $i'] =
+        Color.alphaBlend(AppGlass.light.card.fill, stops[i]);
+  }
+  return surfaces;
 }
 
 /// WCAG 2.x relative-luminance contrast ratio.
