@@ -17,6 +17,7 @@ import 'package:my_music_player/features/recap/presentation/screens/recap_screen
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/glass_background.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -179,7 +180,7 @@ void main() {
           reason: '"$label" must be readable by a screen reader',
         );
       }
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back'), findsOneWidget);
       handle.dispose();
     });
 
@@ -222,7 +223,7 @@ void main() {
         );
       }
 
-      final backButton = tester.getSize(find.byType(IconButton).first);
+      final backButton = tester.getSize(find.byType(AppBackButton));
       expect(
         backButton.height,
         greaterThanOrEqualTo(48),

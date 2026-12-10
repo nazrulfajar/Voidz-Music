@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_info.dart';
 import '../../../../core/constants/enums.dart';
@@ -12,6 +11,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_background.dart';
@@ -49,10 +49,10 @@ class SettingsScreen extends ConsumerWidget {
           scrolledUnderElevation: 0,
           title: Text(l10n.settingsTitle),
           centerTitle: true,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: l10n.commonBack,
-            onPressed: () => context.pop(),
+          leading: AppBackButton(
+            semanticLabel: l10n.commonBack,
+            fallbackLocation: '/',
+            variant: AppBackVariant.plain,
           ),
         ),
         body: settingsAsync.when(

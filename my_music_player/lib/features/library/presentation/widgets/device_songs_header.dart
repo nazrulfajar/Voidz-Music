@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import 'device_songs_helpers.dart';
 
@@ -47,10 +48,10 @@ class DeviceSongsHeader extends StatelessWidget {
       toolbarHeight: textScaler.scale(56),
       leading: hasDrill
           ? Center(
-              child: AppIconButton(
-                icon: Icons.arrow_back,
+              child: AppBackButton(
                 semanticLabel: l10n.commonBack,
-                filled: false,
+                fallbackLocation: '/library',
+                variant: AppBackVariant.plain,
                 onPressed: onBack,
               ),
             )
