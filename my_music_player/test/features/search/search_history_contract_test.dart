@@ -10,7 +10,7 @@ import 'package:isar/isar.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/errors/repository_guard.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/data/repositories/search_history_repository_impl.dart';
 import 'package:my_music_player/features/search/di/search_providers.dart';
 import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
 import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';

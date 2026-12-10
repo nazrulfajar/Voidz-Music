@@ -8,11 +8,6 @@ import '../../domain/entities/search_history_entry.dart';
 import '../../domain/repositories/search_history_repository.dart';
 import '../models/search_history_model.dart';
 
-// shortcut: temporary re-exports until legacy fixtures and the screen
-// migrate to the DI module in wave 2; removed with the file rename.
-export '../../di/search_providers.dart' show searchHistoryRepositoryProvider;
-export '../../domain/repositories/search_history_repository.dart';
-
 /// Owns the Isar access for recent search queries.
 class SearchHistoryRepositoryImpl implements SearchHistoryRepository {
   SearchHistoryRepositoryImpl(this._isar);

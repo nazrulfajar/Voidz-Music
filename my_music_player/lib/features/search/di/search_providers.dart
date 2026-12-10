@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/isar_provider.dart';
-import '../data/repositories/search_history_repository.dart';
+import '../data/repositories/search_history_repository_impl.dart';
 import '../domain/repositories/search_history_repository.dart';
 
 /// Dependency-injection surface for the search feature.
