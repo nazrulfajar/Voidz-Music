@@ -116,7 +116,7 @@ jobs:
       # Dry-run only: keep the built APK/AAB/checksums downloadable from the run.
       - name: Upload dry-run artifacts
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: voidz-release-dry-run-${{ github.run_number }}
           path: |
