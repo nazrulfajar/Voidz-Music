@@ -179,53 +179,31 @@ class DeviceSongsContentSliver extends StatelessWidget {
             if (bitrateLabel.isNotEmpty) bitrateLabel,
           ];
           final trackNo = track.trackNumber;
-          return _glassRow(
-            key: ValueKey('device-song-glass-${track.sourceId}'),
-            child: AppTrackTile(
-              title: track.title,
-              subtitle: subtitleParts.join(' • '),
-              localThumbnailPath: track.localThumbnailPath,
-              isPlaying: isPlaying,
-              isCached: true,
-              // At 200% the badge text starves the title; the trailing
-              // equalizer icon below keeps the now-playing semantics.
-              showNowPlaying: false,
-              wrapTitleAtLargeTextScale: true,
-              leadingCustom: trackNo != null
-                  ? Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isPlaying
-                            ? t.accent.withValues(alpha: 0.15)
-                            : t.raised,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        '$trackNo',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: isPlaying ? t.accent : t.textSecondary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    )
-                  : null,
-              trailing: isPlaying
-                  ? Icon(
-                      Icons.equalizer,
-                      color: t.accent,
-                      semanticLabel: l10n.browseNowPlaying,
-                    )
-                  : AppIconButton(
-                      icon: Icons.more_vert,
-                      semanticLabel: l10n.commonTrackOptions,
-                      iconSize: 20,
-                      filled: false,
-                      onPressed: () => onShowOptions(track, filtered),
+          return _songRow(
+            context,
+            track: track,
+            queue: filtered,
+            subtitle: subtitleParts.join(' • '),
+            leadingCustom: trackNo != null
+                ? Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isPlaying
+                          ? t.accent.withValues(alpha: 0.15)
+                          : t.raised,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-              onTap: () => onPlayTrack(track, filtered),
-            ),
+                    child: Text(
+                      '$trackNo',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: isPlaying ? t.accent : t.textSecondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                : null,
           );
         },
       ),
@@ -326,8 +304,45 @@ class DeviceSongsContentSliver extends StatelessWidget {
     );
   }
 
+  /// Single device-song row policy for the songs and album-detail lists:
+  /// the visible now-playing badge sits beneath the title, the title may
+  /// wrap at large text scale, and inactive rows keep the 48dp options
+  /// target in the trailing slot.
+  Widget _songRow(
+    BuildContext context, {
+    required Track track,
+    required List<Track> queue,
+    required String subtitle,
+    Widget? leadingCustom,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final isPlaying = track.sourceId == currentSourceId;
+    return _glassRow(
+      key: ValueKey('device-song-glass-${track.sourceId}'),
+      child: AppTrackTile(
+        title: track.title,
+        subtitle: subtitle,
+        localThumbnailPath: track.localThumbnailPath,
+        isPlaying: isPlaying,
+        isCached: true,
+        nowPlayingBelowTitle: true,
+        wrapTitleAtLargeTextScale: true,
+        leadingCustom: leadingCustom,
+        trailing: isPlaying
+            ? null
+            : AppIconButton(
+                icon: Icons.more_vert,
+                semanticLabel: l10n.commonTrackOptions,
+                iconSize: 20,
+                filled: false,
+                onPressed: () => onShowOptions(track, queue),
+              ),
+        onTap: () => onPlayTrack(track, queue),
+      ),
+    );
+  }
+
   Widget _songs(BuildContext context) {
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final filtered = sections.songs;
     if (filtered.isEmpty) {
@@ -352,7 +367,6 @@ class DeviceSongsContentSliver extends StatelessWidget {
         itemCount: filtered.length,
         itemBuilder: (context, index) {
           final track = filtered[index];
-          final isPlaying = track.sourceId == currentSourceId;
           final bitrateLabel =
               formatBitrate(track.bitrateKbps, track.audioFormat);
           final subtitleParts = <String>[
@@ -362,33 +376,11 @@ class DeviceSongsContentSliver extends StatelessWidget {
             if (bitrateLabel.isNotEmpty) bitrateLabel,
             formatFileSize(track.fileSizeBytes),
           ];
-          return _glassRow(
-            key: ValueKey('device-song-glass-${track.sourceId}'),
-            child: AppTrackTile(
-              title: track.title,
-              subtitle: subtitleParts.join(' • '),
-              localThumbnailPath: track.localThumbnailPath,
-              isPlaying: isPlaying,
-              isCached: true,
-              // At 200% the badge text starves the title; the trailing
-              // equalizer icon below keeps the now-playing semantics.
-              showNowPlaying: false,
-              wrapTitleAtLargeTextScale: true,
-              trailing: isPlaying
-                  ? Icon(
-                      Icons.equalizer,
-                      color: t.accent,
-                      semanticLabel: l10n.browseNowPlaying,
-                    )
-                  : AppIconButton(
-                      icon: Icons.more_vert,
-                      semanticLabel: l10n.commonTrackOptions,
-                      iconSize: 20,
-                      filled: false,
-                      onPressed: () => onShowOptions(track, filtered),
-                    ),
-              onTap: () => onPlayTrack(track, filtered),
-            ),
+          return _songRow(
+            context,
+            track: track,
+            queue: filtered,
+            subtitle: subtitleParts.join(' • '),
           );
         },
       ),
