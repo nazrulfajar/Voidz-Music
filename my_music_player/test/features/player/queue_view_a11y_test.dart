@@ -207,17 +207,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('queue add-to-playlist is a safe no-op without a launcher',
+  testWidgets('queue add-to-playlist entry is absent without a launcher',
       (tester) async {
-    await _pumpQueue(tester);
+    final controller = await _pumpQueue(tester);
 
     await tester.tap(find.bySemanticsLabel('Track options').first);
     await tester.pumpAndSettle();
-    expect(find.text('Add to playlist'), findsOneWidget);
-    await tester.tap(find.text('Add to playlist'));
-    await tester.pumpAndSettle();
 
-    expect(find.text('Add to Playlist'), findsNothing);
+    // Bound actions stay; the unavailable one is absent, not a no-op tap.
+    expect(find.text('Add to playlist'), findsNothing);
+    expect(find.text('Remove from queue'), findsOneWidget);
+    expect(controller.removeCalls, 0);
     expect(tester.takeException(), isNull);
   });
 }

@@ -474,9 +474,10 @@ class _TrackOptions extends ConsumerWidget {
     final isPlaying =
         ref.read(playerControllerProvider).currentIndex == queueIndex;
 
+    final launcher = ref.read(addToPlaylistLauncherProvider);
     return AppTrackOptionsMenu(
-      onAddToPlaylist: () =>
-          ref.read(addToPlaylistLauncherProvider)?.call(context, track: track),
+      onAddToPlaylist:
+          launcher == null ? null : () => launcher(context, track: track),
       tooltip: l10n.commonTrackOptions,
       likeLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
       onLike: () {

@@ -41,18 +41,23 @@ void main() {
     }
   });
 
-  testWidgets('add-to-playlist entry is absent without a caller action',
+  testWidgets('overflow trigger is hidden without any caller action',
       (tester) async {
     await pumpApp(
       tester,
       const Scaffold(
-        body: Center(child: AppTrackOptionsMenu()),
+        body: Center(
+          child: AppTrackOptionsMenu(tooltip: 'Track options'),
+        ),
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    expect(find.text('Add to playlist'), findsNothing);
+    // No enabled-but-empty popup: an unbound host shows no affordance.
+    expect(find.byType(AppTrackOptionsMenu), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+    expect(find.byTooltip('Track options'), findsNothing);
+    expect(find.bySemanticsLabel('Track options'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('like entry appears only when the caller owns it',
