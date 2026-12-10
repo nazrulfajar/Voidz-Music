@@ -31,6 +31,11 @@ class AppTrackTile extends StatelessWidget {
   final String? semanticLabel;
   final bool showNowPlaying;
 
+  /// Opt-in for device-song rows: at large text scale (>1.4, the codebase
+  /// large-text threshold) the title may wrap instead of ellipsizing on
+  /// one line. Normal scale and the default keep the one-line layout.
+  final bool wrapTitleAtLargeTextScale;
+
   const AppTrackTile({
     super.key,
     required this.title,
@@ -51,6 +56,7 @@ class AppTrackTile extends StatelessWidget {
     this.artworkKey,
     this.semanticLabel,
     this.showNowPlaying = true,
+    this.wrapTitleAtLargeTextScale = false,
   });
 
   @override
@@ -80,6 +86,10 @@ class AppTrackTile extends StatelessWidget {
           )
         : null;
     final excludeTextSemantics = semanticLabel != null;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    // Wrapped cap still ellipsizes very long titles; three lines give
+    // word-break headroom in the narrowest (options-button) row.
+    final titleMaxLines = wrapTitleAtLargeTextScale && largeText ? 3 : 1;
 
     return Semantics(
       container: true,
@@ -108,7 +118,7 @@ class AppTrackTile extends StatelessWidget {
                     excluding: excludeTextSemantics,
                     child: Text(
                       title,
-                      maxLines: 1,
+                      maxLines: titleMaxLines,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         fontWeight:

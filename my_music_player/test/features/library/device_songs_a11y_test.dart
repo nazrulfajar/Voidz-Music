@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
@@ -17,6 +17,7 @@ import 'package:my_music_player/features/player/data/datasources/audio_player_se
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/widgets/app_artwork.dart';
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
@@ -99,6 +100,53 @@ class _QueueStubPlayerController extends PlayerController {
   @override
   Future<void> addToQueue(Track track, {bool playNext = false}) async {
     enqueueCalls.add((track.sourceId, playNext));
+  }
+}
+
+/// Paragraph fit for [title] at its measured render width.
+///
+/// Rebuilds the painter the rendered [Text] used (style, scaler, maxLines,
+/// ellipsis) and also counts lines in the actual [RenderParagraph] boxes, so
+/// a truncated one-line title cannot pass on width alone.
+({
+  bool didExceedMaxLines,
+  int maxLines,
+  int painterLines,
+  int renderedLines,
+  TextOverflow? overflow,
+  double widestLine,
+  double width
+}) _paragraphFit(WidgetTester tester, String title) {
+  final finder = find.text(title);
+  final text = tester.widget<Text>(finder);
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  final context = tester.element(finder);
+  final painter = TextPainter(
+    text: TextSpan(text: title, style: text.style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.localeOf(context),
+    maxLines: text.maxLines,
+    ellipsis: text.overflow == TextOverflow.ellipsis ? '\u2026' : null,
+  );
+  try {
+    painter.layout(maxWidth: paragraph.size.width);
+    final lines = painter.computeLineMetrics();
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: title.length),
+    );
+    return (
+      didExceedMaxLines: painter.didExceedMaxLines,
+      maxLines: text.maxLines ?? 0,
+      painterLines: lines.length,
+      renderedLines: boxes.map((box) => box.top).toSet().length,
+      overflow: text.overflow,
+      widestLine:
+          lines.map((line) => line.width).reduce((a, b) => a > b ? a : b),
+      width: paragraph.size.width,
+    );
+  } finally {
+    painter.dispose();
   }
 }
 
@@ -288,7 +336,7 @@ void main() {
     expect(player.enqueueCalls, [('device-1', false), ('device-1', true)]);
   });
 
-  testWidgets('active row title stays readable at 200% in 360dp',
+  testWidgets('device song titles fit their paragraph at 200% in 360dp',
       (tester) async {
     final semantics = tester.ensureSemantics();
     const active = Track(
@@ -303,8 +351,26 @@ void main() {
       audioFormat: 'mp3',
       bitrateKbps: 320,
     );
+    const inactive = Track(
+      sourceId: 'device-inactive',
+      title: 'Golden Hour',
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 188000,
+      source: TrackSource.local,
+      localAudioPath: '/music/golden-hour.mp3',
+      fileSizeBytes: 4194304,
+      audioFormat: 'm4a',
+      bitrateKbps: 256,
+    );
+    const longTitle =
+        'A very long morning glass golden hour song title that keeps going';
 
-    Future<void> pumpSliver(DeviceSongsSections sections) async {
+    Future<void> pumpSliver(
+      DeviceSongsSections sections, {
+      double textScale = 2.0,
+      String currentSourceId = 'device-active',
+    }) async {
       await pumpApp(
         tester,
         ProviderScope(
@@ -313,7 +379,7 @@ void main() {
               DeviceSongsContentSliver(
                 sections: sections,
                 scanCompleted: true,
-                currentSourceId: 'device-active',
+                currentSourceId: currentSourceId,
                 onScanNow: () {},
                 onSearchMusic: () {},
                 onSelectArtist: (_) {},
@@ -324,7 +390,7 @@ void main() {
             ],
           ),
         ),
-        textScale: 2.0,
+        textScale: textScale,
         locale: const Locale('id'),
       );
       await tester.pumpAndSettle();
@@ -333,13 +399,13 @@ void main() {
     const modes = [
       DeviceSongsSections(
         mode: DeviceSongsSectionMode.songs,
-        trackCount: 1,
-        songs: [active],
+        trackCount: 2,
+        songs: [active, inactive],
       ),
       DeviceSongsSections(
         mode: DeviceSongsSectionMode.albumDetail,
-        trackCount: 1,
-        albumTracks: [active],
+        trackCount: 2,
+        albumTracks: [active, inactive],
       ),
     ];
     for (final sections in modes) {
@@ -350,14 +416,88 @@ void main() {
       expect(find.byType(NowPlayingBadge), findsNothing);
       // Merged into the row container label (AppTrackTile semantics).
       expect(find.bySemanticsLabel(RegExp('Sedang diputar')), findsWidgets);
-      final titleWidth = tester.getSize(find.text('Morning Glass')).width;
+      // The inactive row keeps its options affordance beside the title.
+      expect(find.bySemanticsLabel('Opsi lagu'), findsOneWidget);
+      expect(find.byType(AppArtwork), findsNWidgets(2));
       expect(
-        titleWidth,
-        greaterThan(170),
-        reason: 'active title truncated at 360dp/200%',
+        tester.getSize(find.byType(AppArtwork).first),
+        const Size(48, 48),
       );
+      expect(
+        tester.getSize(find.byType(AppArtwork).last),
+        const Size(48, 48),
+      );
+      expect(
+        tester.getSize(find.byType(AppTrackTile).first).height,
+        greaterThanOrEqualTo(72),
+      );
+      for (final title in ['Morning Glass', 'Golden Hour']) {
+        final fit = _paragraphFit(tester, title);
+        expect(fit.width, greaterThan(0), reason: title);
+        expect(
+          fit.widestLine,
+          lessThanOrEqualTo(fit.width + 0.5),
+          reason: '$title widest line exceeds its measured width',
+        );
+        expect(
+          fit.didExceedMaxLines,
+          isFalse,
+          reason: '$title truncated at 360dp/200% (width ${fit.width})',
+        );
+        expect(
+          fit.painterLines,
+          inInclusiveRange(2, fit.maxLines),
+          reason: '$title should wrap at 200%, not ellipsize',
+        );
+        expect(
+          fit.renderedLines,
+          fit.painterLines,
+          reason: '$title rendered lines differ from its painter',
+        );
+      }
       expect(tester.takeException(), isNull);
     }
+
+    // Normal scale keeps the one-line layout.
+    await pumpSliver(modes.first, textScale: 1.0);
+    for (final title in ['Morning Glass', 'Golden Hour']) {
+      final fit = _paragraphFit(tester, title);
+      expect(fit.maxLines, 1, reason: title);
+      expect(fit.overflow, TextOverflow.ellipsis, reason: title);
+    }
+    expect(tester.takeException(), isNull);
+
+    // Very long titles still ellipsize within the wrapped cap at 200%.
+    const longTrack = Track(
+      sourceId: 'device-long',
+      title: longTitle,
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 215000,
+      source: TrackSource.local,
+      localAudioPath: '/music/long.mp3',
+      fileSizeBytes: 5242880,
+      audioFormat: 'mp3',
+      bitrateKbps: 320,
+    );
+    await pumpSliver(
+      const DeviceSongsSections(
+        mode: DeviceSongsSectionMode.songs,
+        trackCount: 1,
+        songs: [longTrack],
+      ),
+      currentSourceId: 'device-long',
+    );
+    final longFit = _paragraphFit(tester, longTitle);
+    expect(longFit.overflow, TextOverflow.ellipsis);
+    expect(
+      longFit.didExceedMaxLines,
+      isTrue,
+      reason: 'long title should ellipsize, not grow unbounded',
+    );
+    expect(longFit.painterLines, longFit.maxLines);
+    expect(longFit.maxLines, inInclusiveRange(2, 3));
+    expect(tester.takeException(), isNull);
     semantics.dispose();
   });
 
