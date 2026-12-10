@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
-import '../../../player/di/player_providers.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../data/models/app_settings_model.dart';
 import '../../data/repositories/settings_repository.dart';
 
