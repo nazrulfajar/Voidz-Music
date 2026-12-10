@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/isar_provider.dart';
 import '../data/datasources/audio_player_service.dart';
-import '../data/datasources/local_audio_datasource.dart';
 import '../data/repositories/queue_repository.dart';
 
 // Temporary forwarding: the single provider identity is owned by
@@ -19,10 +18,6 @@ final audioPlayerServiceProvider = Provider<AudioPlayerService>((ref) {
   final service = AudioPlayerService();
   ref.onDispose(() => service.dispose());
   return service;
-});
-
-final localAudioDataSourceProvider = Provider<LocalAudioDataSource>((ref) {
-  return LocalAudioDataSource();
 });
 
 final queueRepositoryProvider = Provider<QueueRepository>((ref) {

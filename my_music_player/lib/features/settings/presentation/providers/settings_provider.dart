@@ -1,17 +1,28 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/enums.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
-import '../../data/models/app_settings_model.dart';
-import '../../data/repositories/settings_repository.dart';
+import '../../di/settings_providers.dart';
+import '../../domain/entities/app_settings.dart';
+import '../../domain/repositories/settings_repository.dart';
 
-final appSettingsProvider = StreamProvider<AppSettingsModel>((ref) {
-  return ref.watch(settingsRepositoryProvider).watch();
+/// Publishes the immutable domain [AppSettings] snapshot. A typed load
+/// failure is rethrown via orThrow so Riverpod surfaces it as AsyncError
+/// and existing default/retry handling is unchanged; Dio cancellation
+/// from the repository propagates untouched.
+final appSettingsProvider = StreamProvider<AppSettings>((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watch()
+      .map((result) => result.orThrow());
 });
 
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
@@ -30,10 +41,9 @@ class SettingsController {
 
   SettingsController(this._ref, this._repository);
 
-  Future<void> _updateSettings(
-    void Function(AppSettingsModel settings) updateFn,
-  ) async {
-    final result = await _repository.update(updateFn);
+  /// Logs a typed write failure. Cancellation thrown by the repository
+  /// is not caught here, so it propagates to the caller untouched.
+  void _record(Either<Failure, void> result) {
     result.fold(
       (failure) => appLogger.d('Settings update failed: ${failure.message}'),
       (_) {},
@@ -41,45 +51,44 @@ class SettingsController {
   }
 
   Future<void> toggleYoutubeSource(bool enabled) async {
-    await _updateSettings((settings) => settings.enableYoutubeSource = enabled);
+    _record(await _repository.setEnableYoutubeSource(enabled));
   }
 
   Future<void> setAudioQuality(AudioQuality quality) async {
-    await _updateSettings(
-        (settings) => settings.preferredAudioQuality = quality);
+    _record(await _repository.setPreferredAudioQuality(quality));
   }
 
   Future<void> setCacheLimitMb(int mb) async {
     final bytes = mb * 1024 * 1024;
-    await _updateSettings((settings) => settings.maxCacheSizeBytes = bytes);
+    _record(await _repository.setMaxCacheSizeBytes(bytes));
   }
 
   Future<void> toggleAutoCache(bool enabled) async {
-    await _updateSettings((settings) => settings.autoCacheEnabled = enabled);
+    _record(await _repository.setAutoCacheEnabled(enabled));
   }
 
   Future<void> toggleWifiOnly(bool enabled) async {
-    await _updateSettings((settings) => settings.wifiOnlyDownload = enabled);
+    _record(await _repository.setWifiOnlyDownload(enabled));
   }
 
   Future<void> toggleResumeOnStartup(bool enabled) async {
-    await _updateSettings((settings) => settings.resumeOnStartup = enabled);
+    _record(await _repository.setResumeOnStartup(enabled));
   }
 
   Future<void> toggleAudioFocusPause(bool enabled) async {
-    await _updateSettings((settings) => settings.audioFocusPause = enabled);
+    _record(await _repository.setAudioFocusPause(enabled));
   }
 
   Future<void> setCrossfade(int seconds) async {
-    await _updateSettings((settings) => settings.crossfadeSeconds = seconds);
+    _record(await _repository.setCrossfadeSeconds(seconds));
   }
 
   Future<void> setThemeMode(AppThemeMode mode) async {
-    await _updateSettings((settings) => settings.appThemeMode = mode);
+    _record(await _repository.setAppThemeMode(mode));
   }
 
   Future<void> setAppLanguageMode(AppLanguageMode mode) async {
-    await _updateSettings((settings) => settings.appLanguageMode = mode);
+    _record(await _repository.setAppLanguageMode(mode));
   }
 
   Future<void> clearCache() async {

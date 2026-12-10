@@ -18,6 +18,7 @@ void main() {
     VoidCallback? onTap,
     Widget? trailing,
     String? semanticLabel,
+    bool nowPlayingBelowTitle = false,
   }) {
     return Scaffold(
       body: Align(
@@ -32,6 +33,7 @@ void main() {
             onTap: onTap,
             trailing: trailing,
             semanticLabel: semanticLabel,
+            nowPlayingBelowTitle: nowPlayingBelowTitle,
           ),
         ),
       ),
@@ -116,6 +118,36 @@ void main() {
     await tester.tap(find.text('Alpha'));
     expect(taps, 1);
     semantics.dispose();
+  });
+
+  testWidgets('now-playing badge below title keeps title width', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpApp(
+        tester,
+        subject(
+          title: 'Morning Glass',
+          isPlaying: true,
+          nowPlayingBelowTitle: true,
+        ),
+        textScale: 2,
+      );
+
+      expect(find.byType(NowPlayingBadge), findsOneWidget);
+      expect(find.byIcon(Icons.equalizer), findsWidgets);
+      final context = tester.element(find.byType(AppTrackTile));
+      final l10n = AppLocalizations.of(context);
+      expect(find.bySemanticsLabel(l10n.commonNowPlaying), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(NowPlayingBadge)).dy,
+        greaterThan(tester.getTopLeft(find.text('Morning Glass')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('replacement semantics do not duplicate visible text', (

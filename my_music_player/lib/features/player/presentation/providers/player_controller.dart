@@ -10,16 +10,17 @@ import 'package:logger/logger.dart';
 import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
-import '../../di/player_providers.dart';
+import '../../di/player_providers.dart'
+    show audioPlayerServiceProvider, queueRepositoryProvider;
 import '../../../../shared/domain/entities/track.dart';
 import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
 
 import '../../../../core/network/api_service.dart';
-import '../../domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 
 import '../../../cache/data/datasources/cache_download_service.dart';
-import '../../data/mappers/queue_snapshot_mapper.dart';
 import '../../../cache/domain/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
@@ -31,6 +32,7 @@ import '../../../home/presentation/providers/home_provider.dart';
 import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
+import 'queue_persistence.dart';
 import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
 
@@ -60,7 +62,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   int _queueSessionId = 0;
   late final TrackStreamResolver _streamResolver;
   final Logger _log = Logger();
-  Timer? _saveDebounce;
+  late final QueuePersistence _persistence;
   final List<StreamSubscription> _subscriptions = [];
   late final PlayHistoryRecorder _historyRecorder;
   late final AutoQueueAppender _autoQueueAppender;
@@ -114,6 +116,12 @@ class PlayerController extends StateNotifier<PlayerState> {
     _streamResolver = TrackStreamResolver(
       apiService: _apiService,
       trackRepository: _trackRepo,
+    );
+    _persistence = QueuePersistence(
+      queueRepository: () => _ref.read(queueRepositoryProvider),
+      trackRepository: _trackRepo,
+      queueSnapshot: () => _queue.snapshot(),
+      currentPositionMs: () => _audioService.player.position.inMilliseconds,
     );
     _initStreams();
     // Wire audio focus check to AudioPlayerService
@@ -410,10 +418,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   void _scheduleSaveQueue() {
-    _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(milliseconds: 500), () {
-      saveQueueState();
-    });
+    _persistence.scheduleSave();
   }
 
   Future<void> _ensureNotificationPermission() async {
@@ -430,7 +435,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   @override
   void dispose() {
     _disposed = true;
-    _saveDebounce?.cancel();
+    _persistence.dispose();
     for (final s in _subscriptions) {
       s.cancel();
     }
@@ -1029,8 +1034,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     _clearPlayerState();
     // clear persisted queue
     try {
-      final queueRepo = _ref.read(queueRepositoryProvider);
-      (await queueRepo.clear()).orThrow();
+      await _persistence.clearPersisted();
     } catch (e) {
       _log.d('Queue clear failed: $e');
     }
@@ -1082,7 +1086,7 @@ class PlayerController extends StateNotifier<PlayerState> {
         _windowStartQueueIndex = 0;
         _clearPlayerState();
         try {
-          (await _ref.read(queueRepositoryProvider).clear()).orThrow();
+          await _persistence.clearPersisted();
         } catch (e) {
           _log.w('Persisted queue clear failed', error: e);
         }
@@ -1127,20 +1131,9 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   Future<void> saveQueueState() async {
-    if (_queue.isEmpty) return;
-    final queueRepo = _ref.read(queueRepositoryProvider);
-    final snapshot = _queue.snapshot();
-    final items = QueueSnapshotMapper.toItemModels(snapshot);
-    final qState = QueueSnapshotMapper.toStateModel(
-      snapshot,
+    await _persistence.saveNow(
+      snapshot: _queue.snapshot(),
       currentPositionMs: _audioService.player.position.inMilliseconds,
-    );
-    // Atomic: clear + putAll dalam satu txn via repository (crash-safe).
-    // Fire-and-forget from a timer: a database failure is logged, not thrown.
-    final result = await queueRepo.replaceQueue(items: items, state: qState);
-    result.fold(
-      (failure) => _log.w('Persisted queue save failed: ${failure.message}'),
-      (_) {},
     );
   }
 
@@ -1149,29 +1142,12 @@ class PlayerController extends StateNotifier<PlayerState> {
     // skip, dismiss, new quality) starts a newer session and makes every
     // remaining restore step a no-op.
     final sessionId = _beginSession();
-    final queueRepo = _ref.read(queueRepositoryProvider);
-    final qState = (await queueRepo.getState()).orThrow();
-    if (!_isCurrentSession(sessionId)) return;
-    if (qState == null) return;
-
-    final items = (await queueRepo.getItems()).orThrow();
-    if (!_isCurrentSession(sessionId)) return;
-    if (items.isEmpty) return;
-
-    // Premium single OR query per chunk 80 — tidak N+1
-    final trackIds = items.map((i) => i.trackId).toSet().toList();
-    final tracks = (await _trackRepo.getTracksBySourceIds(trackIds)).orThrow();
-    if (!_isCurrentSession(sessionId)) return;
-    if (tracks.isEmpty) return;
-
-    final snapshot = QueueSnapshotMapper.toSnapshot(
-      items: items,
-      state: qState,
-      tracksById: {for (final track in tracks) track.sourceId: track},
+    final loaded = await _persistence.load(
+      isCurrent: () => _isCurrentSession(sessionId),
     );
-    if (snapshot.entries.isEmpty) return;
+    if (loaded == null) return;
 
-    _queue = PlayQueue.fromSnapshot(snapshot);
+    _queue = PlayQueue.fromSnapshot(loaded.snapshot);
     _syncQueueState();
     if (_queue.currentIndex < 0) return;
 
@@ -1223,9 +1199,9 @@ class PlayerController extends StateNotifier<PlayerState> {
       if (!_isCurrentSession(sessionId)) return;
       _syncWindowAnchor();
 
-      if (qState.currentPositionMs > 0) {
+      if (loaded.currentPositionMs > 0) {
         await _audioService
-            .seek(Duration(milliseconds: qState.currentPositionMs));
+            .seek(Duration(milliseconds: loaded.currentPositionMs));
       }
       if (!_isCurrentSession(sessionId)) return;
 
@@ -1251,9 +1227,9 @@ class PlayerController extends StateNotifier<PlayerState> {
         await _audioService.startPlaylist([source]);
         if (!_isCurrentSession(sessionId)) return;
         _windowStartQueueIndex = _queue.currentIndex;
-        if (qState.currentPositionMs > 0) {
+        if (loaded.currentPositionMs > 0) {
           await _audioService
-              .seek(Duration(milliseconds: qState.currentPositionMs));
+              .seek(Duration(milliseconds: loaded.currentPositionMs));
         }
         if (!_isCurrentSession(sessionId)) return;
         _updateCacheTargets();

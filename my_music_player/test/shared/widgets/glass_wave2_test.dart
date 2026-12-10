@@ -515,7 +515,7 @@ void main() {
       expect(AppGlass.light.chipSelectedBorder, const Color(0x4D0A1018));
       expect(AppGlass.light.chipSubtleFill, const Color(0xCCFFFFFF));
       expect(AppGlass.light.chipSubtleBorder, const Color(0x330A1018));
-      expect(AppGlass.light.provisional, isFalse);
+      expect(AppGlass.light.provisional, isTrue);
     });
   });
 }

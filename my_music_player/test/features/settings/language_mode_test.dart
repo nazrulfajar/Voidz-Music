@@ -267,7 +267,7 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepository(isar));
+      controller = SettingsController(_MockRef(), SettingsRepositoryImpl(isar));
     });
 
     test('persists the selected language', () async {

@@ -55,7 +55,7 @@ class RecapScreen extends ConsumerWidget {
         scrolledUnderElevation: 0,
         leading: AppBackButton(
           semanticLabel: l10n.commonBack,
-          variant: AppBackVariant.plain,
+          variant: AppBackVariant.glass,
           fallbackLocation: '/library',
         ),
         title: Text(
@@ -524,8 +524,10 @@ class _MostPlayedCard extends StatelessWidget {
                             track.artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            // Full onGradient (no alpha dimming): hierarchy
+                            // stays in text styles; keeps >=4.5:1 hero-wide.
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: onGradient.withValues(alpha: 0.72),
+                              color: onGradient,
                             ),
                           ),
                           if (track.album != null)
@@ -534,7 +536,7 @@ class _MostPlayedCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: onGradient.withValues(alpha: 0.6),
+                                color: onGradient,
                               ),
                             ),
                           const SizedBox(height: 8),

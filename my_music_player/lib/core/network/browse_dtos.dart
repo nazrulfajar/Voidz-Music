@@ -1,4 +1,5 @@
 import '../../shared/domain/entities/track.dart';
+import 'track_search_result.dart';
 
 /// Typed artist summary from a search or a browse shelf.
 class ArtistSummaryDto {
@@ -217,4 +218,90 @@ class PlaylistDetailsDto {
   final int? trackCount;
   final String? thumbnailUrl;
   final List<Track> tracks;
+}
+
+/// Typed browse search result produced by the YouTube Music adapter.
+///
+/// One entry of a non-song search (`artists`/`albums`/`playlists`, or a
+/// mixed `top` response). Parsing happens once, here, so callers never
+/// depend on raw InnerTube map keys or `result_type` strings.
+sealed class SearchBrowseResult {
+  const SearchBrowseResult();
+
+  /// Parses one search entry for [filter]; `top` (and any other filter)
+  /// dispatches on `result_type`, mirroring the adapter.
+  ///
+  /// Throws [FormatException] when a required field is missing or
+  /// malformed; `ApiService` turns that into a
+  /// [SearchUnparseableResult] per entry instead of failing the search.
+  factory SearchBrowseResult.fromJson(
+    Map<String, dynamic> json, {
+    required String filter,
+  }) {
+    switch (filter) {
+      case 'artists':
+        return SearchArtistResult(ArtistSummaryDto.fromJson(json));
+      case 'albums':
+        return SearchAlbumResult(AlbumSummaryDto.fromJson(json));
+      case 'playlists':
+        return SearchPlaylistResult(PlaylistSummaryDto.fromJson(json));
+      case 'songs':
+        return SearchSongResult(TrackSearchResult.fromJson(json));
+      default:
+        switch (json['result_type']) {
+          case 'artist':
+            return SearchArtistResult(ArtistSummaryDto.fromJson(json));
+          case 'album':
+            return SearchAlbumResult(AlbumSummaryDto.fromJson(json));
+          case 'playlist':
+            return SearchPlaylistResult(PlaylistSummaryDto.fromJson(json));
+          case 'song':
+            return SearchSongResult(TrackSearchResult.fromJson(json));
+          default:
+            throw const FormatException('Invalid search result type');
+        }
+    }
+  }
+
+  /// Browse id for artist/album/playlist results, else null.
+  String? get browseId => null;
+}
+
+final class SearchArtistResult extends SearchBrowseResult {
+  const SearchArtistResult(this.summary);
+
+  final ArtistSummaryDto summary;
+
+  @override
+  String? get browseId => summary.browseId;
+}
+
+final class SearchAlbumResult extends SearchBrowseResult {
+  const SearchAlbumResult(this.summary);
+
+  final AlbumSummaryDto summary;
+
+  @override
+  String? get browseId => summary.browseId;
+}
+
+final class SearchPlaylistResult extends SearchBrowseResult {
+  const SearchPlaylistResult(this.summary);
+
+  final PlaylistSummaryDto summary;
+
+  @override
+  String? get browseId => summary.browseId;
+}
+
+final class SearchSongResult extends SearchBrowseResult {
+  const SearchSongResult(this.track);
+
+  final TrackSearchResult track;
+}
+
+/// Placeholder for one entry that could not be parsed. Keeping it in the
+/// list preserves the result count and order; the UI shows a fallback row.
+final class SearchUnparseableResult extends SearchBrowseResult {
+  const SearchUnparseableResult();
 }

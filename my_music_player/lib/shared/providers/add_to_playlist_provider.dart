@@ -9,7 +9,8 @@ import '../domain/entities/track.dart';
 /// launcher with overrideWithValue, alongside the other root overrides.
 /// Screens in other features read it instead of importing the library
 /// sheet. Until bound (isolated widget harnesses) it is null, so callers
-/// no-op safely via ?.call while keeping their menu entries visible.
+/// pass a null action and the menu entry — or the whole overflow trigger
+/// when it is the only action — stays absent instead of a no-op.
 typedef AddToPlaylistLauncher = void Function(
   BuildContext context, {
   Track? track,

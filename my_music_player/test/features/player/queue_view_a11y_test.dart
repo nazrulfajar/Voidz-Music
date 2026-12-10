@@ -207,17 +207,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('queue add-to-playlist is a safe no-op without a launcher',
+  testWidgets('queue add-to-playlist entry is absent without a launcher',
       (tester) async {
-    await _pumpQueue(tester);
+    final controller = await _pumpQueue(tester);
 
     await tester.tap(find.bySemanticsLabel('Track options').first);
     await tester.pumpAndSettle();
-    expect(find.text('Add to playlist'), findsOneWidget);
-    await tester.tap(find.text('Add to playlist'));
+
+    // Bound actions stay; the unavailable one is absent, not a no-op tap.
+    expect(find.text('Add to playlist'), findsNothing);
+    expect(find.text('Remove from queue'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('queue swipe asks before removing and cancel keeps the row',
+      (tester) async {
+    final controller = await _pumpQueue(tester);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('Add to Playlist'), findsNothing);
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Track 2'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.removeCalls, 1);
+    expect(controller.lastRemovedIndex, 1);
     expect(tester.takeException(), isNull);
   });
 }
