@@ -12,7 +12,7 @@ import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/providers/add_to_playlist_provider.dart';
-import '../../data/repositories/track_repository_impl.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
 

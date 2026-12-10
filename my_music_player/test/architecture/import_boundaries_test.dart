@@ -26,8 +26,6 @@ const Set<String> _presentationDataImplAllowlist = {
   // controller is wave B.
   'features/player/presentation/providers/player_controller.dart',
   'features/player/presentation/providers/sleep_timer_provider.dart',
-  // queue_view.dart is dirty in another worktree and must not be touched.
-  'features/player/presentation/widgets/queue_view.dart',
 };
 
 /// Normalizes a package or relative import to a lib-relative path.
