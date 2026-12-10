@@ -10,6 +10,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_filter_chip.dart';
@@ -52,6 +53,11 @@ class RecapScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        leading: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.plain,
+          fallbackLocation: '/library',
+        ),
         title: Text(
           l10n.recapTitle,
           style: TextStyle(
