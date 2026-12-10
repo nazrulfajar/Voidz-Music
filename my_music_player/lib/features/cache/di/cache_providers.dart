@@ -12,8 +12,20 @@ final cacheFileProbeProvider = Provider<CacheFileProbe>((ref) {
   return const LocalCacheFileProbe();
 });
 
+/// Optional silent lyrics prefetch slot for the cache download path.
+///
+/// Null by default (tests and unbound roots skip the prefetch); the
+/// composition root overrides it bound to the lyrics feature's real
+/// repository. The cache feature itself imports no lyrics code.
+final silentLyricsPrefetchProvider = Provider<SilentLyricsPrefetch?>(
+  (ref) => null,
+);
+
 final cacheDownloadServiceProvider = Provider<CacheDownloadService>((ref) {
-  final service = CacheDownloadService(ref);
+  final service = CacheDownloadService(
+    ref,
+    prefetchLyrics: ref.read(silentLyricsPrefetchProvider),
+  );
   ref.onDispose(service.dispose);
   return service;
 });
