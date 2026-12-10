@@ -18,6 +18,7 @@ import 'package:my_music_player/features/player/presentation/widgets/mini_player
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_bottom_nav.dart';
 import 'package:my_music_player/shared/widgets/app_chrome.dart';
 import 'package:my_music_player/shared/widgets/bottom_nav_scaffold.dart';
@@ -235,6 +236,7 @@ Future<void> _pumpHome(
             ref,
           ),
         ),
+        ...playbackSeamOverrides,
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
       ],
       child: MaterialApp.router(
