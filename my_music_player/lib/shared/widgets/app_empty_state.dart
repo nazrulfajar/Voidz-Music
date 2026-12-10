@@ -232,7 +232,7 @@ class AppStatePanel extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 height: 1.4,
-                color: tokens.textMuted,
+                color: tokens.textSecondary,
               ),
             ),
           ],
