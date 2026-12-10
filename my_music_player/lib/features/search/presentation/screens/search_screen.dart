@@ -22,7 +22,7 @@ import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../providers/search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -959,7 +959,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Consumer(
       builder: (context, ref, child) {
         final l10n = AppLocalizations.of(context);
-        final playerState = ref.watch(playerControllerProvider);
+        final playerState = ref.watch(playbackStateProvider);
         final isPlaying = playerState.currentTrack?.sourceId == track.sourceId;
 
         return Semantics(
@@ -980,7 +980,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   onTap: () {
                     ref
-                        .read(playerControllerProvider.notifier)
+                        .read(playbackCommandsProvider)
                         .playTrack(track, queue: [track]);
                   },
                   child: Container(

@@ -20,6 +20,7 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/glass_filter_chip.dart';
@@ -73,6 +74,7 @@ Future<void> _pumpSearch(
 
   final container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),

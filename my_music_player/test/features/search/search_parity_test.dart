@@ -9,7 +9,9 @@ import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/search/di/search_providers.dart';
 import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
@@ -18,6 +20,7 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -31,6 +34,18 @@ const _track = Track(
   artist: 'Daft Punk',
   durationMs: 200000,
   source: TrackSource.youtube,
+);
+
+// Fresh VISIONOS URL so the actual controller's resolver short-circuits
+// in the tap test below instead of calling the fake API service.
+final _playableTrack = Track(
+  sourceId: 'yt-playable',
+  title: 'One More Time',
+  artist: 'Daft Punk',
+  durationMs: 200000,
+  source: TrackSource.youtube,
+  streamUrl: 'https://example.invalid/stream?c=VISIONOS',
+  streamUrlExpiresAt: DateTime(2099, 1, 1),
 );
 
 SearchHistoryEntry _history(int id, String query) {
@@ -61,6 +76,7 @@ Future<void> _pumpSearch(
 
   _container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
@@ -77,6 +93,7 @@ Future<void> _pumpSearch(
       cacheDownloadServiceProvider.overrideWithValue(
         FakeCacheDownloadService(),
       ),
+      queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
     ],
   );
   addTearDown(_container.dispose);
@@ -283,6 +300,33 @@ void main() {
     expect(find.text('3:20'), findsOneWidget);
     expect(find.textContaining('SoundCloud'), findsNothing);
     expect(find.textContaining('Jamendo'), findsNothing);
+  });
+
+  testWidgets('tapping a track row plays it as the only queued track',
+      (tester) async {
+    await _pumpSearch(
+      tester,
+      query: 'daft punk',
+      filter: 'songs',
+      results: [_playableTrack],
+    );
+
+    await tester.ensureVisible(find.text('One More Time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('One More Time'));
+    // playTrack awaits the permission plugin channel, which never
+    // completes under FakeAsync; flush it in the real-async zone.
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    final state = _container.read(playerControllerProvider);
+    expect(state.currentTrack?.sourceId, 'yt-playable');
+    expect(
+      state.currentQueue.map((track) => track.sourceId),
+      ['yt-playable'],
+    );
   });
 
   testWidgets('results survive text scale 2.0 without overflow',

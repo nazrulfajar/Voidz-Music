@@ -20,6 +20,7 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
 import '../../helpers/pump_app.dart';
@@ -99,6 +100,7 @@ Future<ProviderContainer> _pumpSearchScreen(
 
   final container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       apiServiceProvider.overrideWithValue(api),
       searchHistoryRepositoryProvider.overrideWith(
