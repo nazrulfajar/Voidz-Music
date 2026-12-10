@@ -52,7 +52,7 @@ class DeviceSongsHeader extends StatelessWidget {
         child: AppBackButton(
           semanticLabel: l10n.commonBack,
           fallbackLocation: '/library',
-          variant: AppBackVariant.plain,
+          variant: AppBackVariant.glass,
           onPressed: hasDrill ? onBack : null,
         ),
       ),

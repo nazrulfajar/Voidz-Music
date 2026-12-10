@@ -255,6 +255,7 @@ class AlbumScreen extends ConsumerWidget {
                 final track = album.tracks[index];
                 final isPlaying =
                     playerState.currentTrack?.sourceId == track.sourceId;
+                final launcher = ref.read(addToPlaylistLauncherProvider);
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space2),
@@ -302,9 +303,9 @@ class AlbumScreen extends ConsumerWidget {
                         trailing: AppTrackOptionsMenu(
                           key:
                               ValueKey('album-track-options-${track.sourceId}'),
-                          onAddToPlaylist: () => ref
-                              .read(addToPlaylistLauncherProvider)
-                              ?.call(context, track: track),
+                          onAddToPlaylist: launcher == null
+                              ? null
+                              : () => launcher(context, track: track),
                           tooltip: l10n.browseTrackOptions,
                         ),
                         onTap: () {

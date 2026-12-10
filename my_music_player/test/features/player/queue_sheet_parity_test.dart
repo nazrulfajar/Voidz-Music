@@ -15,6 +15,7 @@ import 'package:my_music_player/features/settings/presentation/providers/setting
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/app_track_options_menu.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -43,6 +44,7 @@ class _TestPlayerController extends PlayerController {
     state = seed;
   }
 
+  final List<String> launchedTrackIds = [];
   final List<int> removedIndices = [];
   final List<(int, int)> reorders = [];
   final List<int> skippedIndices = [];
@@ -115,6 +117,13 @@ Future<_TestPlayerController> _pumpQueue(
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
+        addToPlaylistLauncherProvider.overrideWithValue((
+          context, {
+          track,
+          tracks,
+        }) {
+          if (track != null) controller.launchedTrackIds.add(track.sourceId);
+        }),
         playerControllerProvider.overrideWith((ref) {
           controller = _TestPlayerController(
             audio,
@@ -275,6 +284,20 @@ void main() {
     await tester.drag(find.text('Track c'), const Offset(-400, 0));
     await tester.pumpAndSettle();
 
+    // Swipe asks first, aligned with the clear-queue confirmation.
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removedIndices, isEmpty);
+
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
     expect(controller.removedIndices, [2]);
   });
 
@@ -315,6 +338,13 @@ void main() {
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(find.text('Remove from queue'), findsOneWidget);
 
+      // The bound launcher actually receives the up-next row's track.
+      await tester.tap(find.text('Add to playlist'));
+      await tester.pumpAndSettle();
+      expect(controller.launchedTrackIds, ['b']);
+
+      await tester.tap(find.bySemanticsLabel('Track options').at(1));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Remove from queue'));
       await tester.pumpAndSettle();
 

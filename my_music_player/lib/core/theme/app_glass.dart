@@ -52,9 +52,10 @@ class GlassRecipe {
 /// Glass material tokens from `docs/DESIGN_SYSTEM.md` §0.2.
 ///
 /// Dark values are verified against the `08 · Glass direction — Logo_White`
-/// board. Light values completed the device contrast audit (#6, Vivo
-/// before/after + emulator matrix); [provisional] is kept for shape parity
-/// and is false for both palettes.
+/// board. Light borders/text completed the device contrast audit (#6,
+/// Vivo before/after + emulator matrix), but the light fills changed in
+/// the #6 review fix, so light [provisional] is true again until a fresh
+/// device audit re-measures them. Dark is false.
 @immutable
 class AppGlassTokens {
   const AppGlassTokens({
@@ -169,10 +170,11 @@ class AppGlass {
   );
 
   // -------------------------------------------------------------------------
-  // Light - values from §0.2 as audited on device (#6); blur sigmas inherit
-  // the dark recipe. The borders are tinted with the cold shadow ink so they
-  // stay visible on the #FFFFFF..#E6EBF1 gradient; the fills stay
-  // translucent enough to show the aurora.
+  // Light - borders/text from §0.2 as audited on device (#6); blur sigmas
+  // inherit the dark recipe. The borders are tinted with the cold shadow
+  // ink so they stay visible on the #FFFFFF..#E6EBF1 gradient. Fills moved
+  // toward opaque white in the #6 review fix (see below) and are pending
+  // a fresh device audit, so [provisional] is true. Chips are unchanged.
   // -------------------------------------------------------------------------
 
   static const AppGlassTokens light = AppGlassTokens(
@@ -188,16 +190,23 @@ class AppGlass {
     // text held AA over every composite (worst 5.88:1 opaque surface;
     // rendered 6.43:1 rows, 5.90:1 blurred mini-player), Recap/badges
     // passed in situ, and hairlines were raised from 1.48/1.29/1.24:1 to
-    // 30%/25%/30%/20% ink (rendered card border 2.00:1). Fills, blooms and
-    // gradient stay translucent as audited; provisional is now false.
+    // 30%/25%/30%/20% ink (rendered card border 2.00:1).
+    // Review fix (#6): rendered fill vs outside stayed ~1.14-1.16:1 at
+    // 60%/80% white, so card/chrome fills rise to 90%/95% white — the
+    // same neutral white material, no tint and no extra blur layer.
+    // Composites separate more from the mid/bottom stops and the cold
+    // bloom, and dark-text AA only improves; the white top stop remains
+    // border-defined. Blooms/gradient/borders/chips unchanged.
+    // Provisional is true again until a fresh device audit re-measures
+    // these fills — composite maths alone does not close the light gate.
     card: GlassRecipe(
-      fill: Color(0x99FFFFFF),
+      fill: Color(0xE6FFFFFF),
       border: Color(0x4D0A1018),
       blurSigma: 16,
       shadow: AppShadows.none,
     ),
     chrome: GlassRecipe(
-      fill: Color(0xCCFFFFFF),
+      fill: Color(0xF2FFFFFF),
       border: Color(0x400A1018),
       blurSigma: 26,
       shadow: AppShadows.glassChromeLight,
@@ -212,7 +221,7 @@ class AppGlass {
     statusWarning: Color(0xFF8A5A00),
     statusError: Color(0xFFB3263A),
     statusInfo: Color(0xFF1F5FA8),
-    provisional: false,
+    provisional: true,
   );
 
   /// Resolves the token set for the current [Theme] brightness.

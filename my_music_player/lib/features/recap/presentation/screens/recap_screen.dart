@@ -55,7 +55,7 @@ class RecapScreen extends ConsumerWidget {
         scrolledUnderElevation: 0,
         leading: AppBackButton(
           semanticLabel: l10n.commonBack,
-          variant: AppBackVariant.plain,
+          variant: AppBackVariant.glass,
           fallbackLocation: '/library',
         ),
         title: Text(
