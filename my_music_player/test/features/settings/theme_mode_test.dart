@@ -1,15 +1,19 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:isar/isar.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/data/repositories/settings_repository.dart';
+import 'package:my_music_player/features/settings/domain/entities/app_settings.dart';
+import 'package:my_music_player/features/settings/domain/repositories/settings_repository.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
 import 'package:my_music_player/main.dart' as app;
@@ -281,7 +285,7 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepository(isar));
+      controller = SettingsController(_MockRef(), SettingsRepositoryImpl(isar));
     });
 
     test('persists light and dark selections', () async {
@@ -290,6 +294,69 @@ void main() {
 
       await controller.setThemeMode(AppThemeMode.dark);
       expect(saved?.appThemeMode, AppThemeMode.dark);
+    });
+  });
+
+  group('SettingsRepository domain seam', () {
+    late _MockSettingsCollection collection;
+    late SettingsRepository repository;
+    late _FakeIsar isar;
+    AppSettingsModel? saved;
+
+    AppSettingsModel stored() => AppSettingsModel()
+      ..backendBaseUrl = 'legacy'
+      ..schemaVersion = 7
+      ..cacheMigratedToSupportDir = true
+      ..appThemeMode = AppThemeMode.dark;
+
+    setUp(() {
+      collection = _MockSettingsCollection();
+      saved = null;
+      when(() => collection.get(1)).thenAnswer((_) async => stored());
+      when(() => collection.put(any())).thenAnswer((invocation) async {
+        saved = invocation.positionalArguments.first as AppSettingsModel;
+        return 1;
+      });
+      isar = _FakeIsar(collection);
+      repository = SettingsRepositoryImpl(isar);
+    });
+
+    test('watch emits a domain snapshot, not the Isar model', () async {
+      when(() => collection.watchObject(1, fireImmediately: true))
+          .thenAnswer((_) => Stream.value(stored()));
+
+      final snapshot = await repository.watch().first;
+
+      expect(snapshot, isA<AppSettings>());
+      expect(snapshot.appThemeMode, AppThemeMode.dark);
+      expect(snapshot.enableYoutubeSource, isTrue);
+      expect(snapshot.maxCacheSizeBytes, 1073741824);
+    });
+
+    test('setAppThemeMode preserves hidden migration fields', () async {
+      final result = await repository.setAppThemeMode(AppThemeMode.light);
+
+      expect(result.isRight(), isTrue);
+      expect(saved?.appThemeMode, AppThemeMode.light);
+      expect(saved?.backendBaseUrl, 'legacy');
+      expect(saved?.schemaVersion, 7);
+      expect(saved?.cacheMigratedToSupportDir, isTrue);
+      expect(saved?.id, 1);
+    });
+
+    test('write failures surface as typed CacheFailure', () async {
+      when(() => collection.put(any())).thenThrow(StateError('disk full'));
+
+      final result = await repository.setAppThemeMode(AppThemeMode.light);
+
+      expect(result, isA<Left<Failure, void>>());
+      result.fold(
+        (failure) {
+          expect(failure, isA<CacheFailure>());
+          expect(failure.message, contains('Failed to save settings'));
+        },
+        (_) => fail('expected a Left[CacheFailure]'),
+      );
     });
   });
 }
