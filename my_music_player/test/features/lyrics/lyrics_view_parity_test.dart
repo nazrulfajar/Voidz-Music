@@ -10,6 +10,7 @@ import 'package:my_music_player/features/player/presentation/providers/player_co
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -59,6 +60,7 @@ Future<void> _pumpLyrics(
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref),
         ),
+        ...playbackSeamOverrides,
         currentLyricsProvider.overrideWith((ref) async => lyrics),
       ],
       child: const Scaffold(body: LyricsView()),

@@ -13,6 +13,7 @@ import 'package:my_music_player/features/player/presentation/screens/player_scre
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -77,6 +78,7 @@ Future<GoRouter> _pumpPlayer(WidgetTester tester) async {
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref),
         ),
+        ...playbackSeamOverrides,
         currentLyricsProvider.overrideWith((ref) async => _synced),
       ],
       child: MaterialApp.router(
