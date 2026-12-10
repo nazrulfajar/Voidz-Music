@@ -345,9 +345,15 @@ void main() {
     final focused = field.decoration!.focusedBorder! as OutlineInputBorder;
     expect(focused.borderSide.width, 2);
     expect(focused.borderSide.color, AppColors.dark.textSecondary);
+    // The single idle ring is the field's own enabled border (the glass
+    // card border is disabled for this field so the two do not double up).
     expect(
       (field.decoration!.enabledBorder! as OutlineInputBorder).borderSide.color,
-      Colors.transparent,
+      AppGlass.dark.card.border,
+    );
+    expect(
+      tester.widget<GlassSurface>(fieldFinder).showBorder,
+      isFalse,
     );
   });
 

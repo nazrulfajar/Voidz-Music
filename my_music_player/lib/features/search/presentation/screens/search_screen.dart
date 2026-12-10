@@ -523,6 +523,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: GlassSurface.card(
               key: const Key('search-field-glass'),
               quality: GlassQuality.blurred,
+              showBorder: false,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: TextField(
                 focusNode: _searchFocusNode,
@@ -557,7 +558,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: const BorderSide(color: Colors.transparent),
+                    borderSide: BorderSide(
+                      color: AppGlass.of(context).card.border,
+                    ),
                   ),
                   // One focus ring, painted inside the field: a 2px
                   // textSecondary side. `focusedBorder` alone is only 2.2:1
@@ -573,7 +576,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   disabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: const BorderSide(color: Colors.transparent),
+                    borderSide: BorderSide(
+                      color: AppGlass.of(context).card.border,
+                    ),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.space4,
