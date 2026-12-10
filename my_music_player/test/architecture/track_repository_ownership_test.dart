@@ -64,6 +64,73 @@ void main() {
       }
     });
 
+    test('cache DI/data and player same-feature consumers use shared', () {
+      const expected = <String, List<String>>{
+        'lib/features/cache/di/cache_providers.dart': [
+          'shared/providers/track_repository_provider.dart',
+        ],
+        'lib/features/cache/data/datasources/cache_download_service.dart': [
+          'shared/providers/track_repository_provider.dart',
+        ],
+        'lib/features/cache/data/datasources/thumbnail_upgrade_service.dart': [
+          'shared/domain/repositories/track_repository.dart',
+          'shared/providers/track_repository_provider.dart',
+        ],
+        'lib/features/player/data/repositories/'
+            'track_repository_impl.dart': [
+          'shared/domain/repositories/track_repository.dart',
+        ],
+        'lib/features/player/presentation/providers/'
+            'track_stream_resolver.dart': [
+          'shared/domain/repositories/track_repository.dart',
+        ],
+        'lib/features/player/presentation/providers/'
+            'play_history_recorder.dart': [
+          'shared/domain/repositories/track_repository.dart',
+        ],
+        'lib/features/player/presentation/providers/'
+            'device_songs_provider.dart': [
+          'shared/providers/track_repository_provider.dart',
+        ],
+      };
+      const forbidden = <String, List<String>>{
+        'lib/features/cache/di/cache_providers.dart': [
+          'player/di/player_providers.dart',
+        ],
+        'lib/features/cache/data/datasources/cache_download_service.dart': [
+          'player/di/player_providers.dart',
+        ],
+        'lib/features/cache/data/datasources/thumbnail_upgrade_service.dart': [
+          'player/di/player_providers.dart',
+          'player/domain/repositories/track_repository.dart',
+        ],
+        'lib/features/player/data/repositories/'
+            'track_repository_impl.dart': [
+          "import '../../domain/repositories/track_repository.dart';",
+        ],
+        'lib/features/player/presentation/providers/'
+            'track_stream_resolver.dart': [
+          "import '../../domain/repositories/track_repository.dart';",
+        ],
+        'lib/features/player/presentation/providers/'
+            'play_history_recorder.dart': [
+          "import '../../domain/repositories/track_repository.dart';",
+        ],
+        // device_songs_provider keeps player/di for
+        // localAudioDataSourceProvider (a later wave), so no entry here.
+      };
+      expected.forEach((path, imports) {
+        final source = _read(path);
+        for (final uri in imports) {
+          expect(source, contains(uri), reason: '$path should import $uri');
+        }
+        for (final bad in forbidden[path] ?? const <String>[]) {
+          expect(source, isNot(contains(bad)),
+              reason: '$path must not import $bad');
+        }
+      });
+    });
+
     test('composition root imports the shared provider', () {
       expect(
         _read('lib/main.dart'),

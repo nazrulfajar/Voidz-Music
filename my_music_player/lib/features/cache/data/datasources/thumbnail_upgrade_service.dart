@@ -8,9 +8,9 @@ import 'package:logger/logger.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
-import '../../../player/di/player_providers.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 import 'thumbnail_artwork_store.dart';
 
 /// Upgrades legacy 120 px artwork of downloaded YouTube tracks to display size.

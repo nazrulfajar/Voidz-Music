@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../player/di/player_providers.dart';
+import '../../../shared/providers/track_repository_provider.dart';
 import '../../settings/presentation/providers/settings_provider.dart';
 import '../data/datasources/cache_download_service.dart';
 import '../data/datasources/local_cache_file_probe.dart';
