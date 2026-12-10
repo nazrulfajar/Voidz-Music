@@ -4,13 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// One normalized import edge inside `lib/`.
 class _Import {
-  const _Import(this.importer, this.target);
+  const _Import(this.importer, this.uri, this.target);
 
   /// lib-relative path of the importing file.
   final String importer;
 
-  /// lib-relative path the import resolves to.
-  final String target;
+  /// Raw URI as written in the source (`dart:io`, `package:...`, `../...`).
+  final String uri;
+
+  /// lib-relative path the import resolves to, or null for `dart:`/external.
+  final String? target;
 }
 
 /// Presentation files that may still import a data implementation.
@@ -18,6 +21,21 @@ class _Import {
 /// Wave A moved every provider definition into feature DI modules. These
 /// entries are type-only imports (or a file owned by another session) and are
 /// scheduled to shrink to zero in wave B (T09B).
+/// Cross-layer edges from `shared/` into `features/` that are still open.
+///
+/// The add-to-playlist sheet is consumed by `queue_view.dart`, which another
+/// session owns, so the sheet cannot move behind a shared interface yet. The
+/// exception is pinned edge by edge: it may not grow, and it disappears once
+/// queue_view can be touched.
+const Set<String> _sharedFeatureAllowlist = {
+  'shared/widgets/add_to_playlist_sheet.dart -> '
+      'features/library/presentation/providers/playlist_provider.dart',
+  'shared/widgets/add_to_playlist_sheet.dart -> '
+      'features/library/di/library_providers.dart',
+  'shared/widgets/add_to_playlist_sheet.dart -> '
+      'features/library/presentation/widgets/create_playlist_dialog.dart',
+};
+
 const Set<String> _presentationDataImplAllowlist = {
   // PlayerController takes the audio/cache services by type; splitting the
   // controller is wave B.
@@ -65,8 +83,8 @@ List<_Import> _imports() {
         .replaceAll(Platform.pathSeparator, '/')
         .substring('lib/'.length);
     for (final match in regex.allMatches(file.readAsStringSync())) {
-      final target = _normalize(importer, match.group(1)!);
-      if (target != null) result.add(_Import(importer, target));
+      final uri = match.group(1)!;
+      result.add(_Import(importer, uri, _normalize(importer, uri)));
     }
   }
   return result;
@@ -95,7 +113,8 @@ void main() {
         .where((edge) =>
             edge.importer.startsWith('core/') &&
             !edge.importer.startsWith('core/router/') &&
-            _isFeature(edge.target))
+            edge.target != null &&
+            _isFeature(edge.target!))
         .map((edge) => '${edge.importer} -> ${edge.target}')
         .toList();
 
@@ -111,8 +130,9 @@ void main() {
     final violations = imports
         .where((edge) =>
             RegExp(r'^features/[^/]+/domain/').hasMatch(edge.importer) &&
-            (edge.target.contains('/data/') ||
-                edge.target.contains('/presentation/')))
+            edge.target != null &&
+            (edge.target!.contains('/data/') ||
+                edge.target!.contains('/presentation/')))
         .map((edge) => '${edge.importer} -> ${edge.target}')
         .toList();
 
@@ -123,7 +143,8 @@ void main() {
     final importers = imports
         .where((edge) =>
             edge.importer.contains('/presentation/') &&
-            _isDataImplementation(edge.target))
+            edge.target != null &&
+            _isDataImplementation(edge.target!))
         .map((edge) => edge.importer)
         .toSet();
 
@@ -132,6 +153,54 @@ void main() {
       equals(_presentationDataImplAllowlist),
       reason: 'update the allowlist only when the debt is paid or a new '
           'documented exception appears',
+    );
+  });
+
+  test('shared imports features only through the named exception', () {
+    final edges = imports
+        .where((edge) =>
+            edge.importer.startsWith('shared/') &&
+            edge.target != null &&
+            _isFeature(edge.target!))
+        .map((edge) => '${edge.importer} -> ${edge.target}')
+        .toSet();
+
+    expect(
+      edges,
+      equals(_sharedFeatureAllowlist),
+      reason: 'shared must depend on core/, never on a feature. The pinned '
+          'add-to-playlist edges exist only because queue_view.dart is '
+          'off-limits; do not widen them.',
+    );
+  });
+
+  test('nothing imports the player track mapper from outside its seam', () {
+    final violations = imports
+        .where((edge) =>
+            edge.target == 'features/player/data/mappers/track_mapper.dart')
+        .map((edge) => '${edge.importer} -> ${edge.target}')
+        .toList();
+
+    expect(
+      violations,
+      isEmpty,
+      reason: 'Track is a shared seam entity: its mapper lives in '
+          'shared/data/mappers/track_mapper.dart',
+    );
+  });
+
+  test('domain imports no dart:io', () {
+    final violations = imports
+        .where((edge) =>
+            edge.uri == 'dart:io' &&
+            RegExp(r'^features/[^/]+/domain/').hasMatch(edge.importer))
+        .map((edge) => '${edge.importer} -> ${edge.uri}')
+        .toList();
+
+    expect(
+      violations,
+      isEmpty,
+      reason: 'domain describes policy; file access is a data-layer adapter',
     );
   });
 }

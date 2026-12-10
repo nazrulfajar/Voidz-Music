@@ -143,36 +143,79 @@ jobs:
         run: |
           set -euo pipefail
           LIB=my_music_player/lib
-          cross=0
-          while IFS= read -r hit; do
-            file="${hit%%:*}"
-            rest="${hit#*:}"
-            line="${rest%%:*}"
-            import_line="${rest#*:}"
-            src="$(printf '%s' "$file" | sed -E 's#.*/features/([^/]+)/.*#\1#')"
-            target="$(printf '%s' "$import_line" | sed -E 's#.*features/([^/]+)/.*#\1#')"
-            if [ "$src" != "$target" ]; then
-              echo "$file:$line: $import_line"
-              cross=$((cross + 1))
-            fi
-          done < <(grep -rnE "^import ['\"]package:my_music_player/features/" "$LIB/features" --include='*.dart' || true)
+          # Counts normalized import edges: relative and package URIs are
+          # resolved to lib-relative paths before the feature prefix is read,
+          # so a relative cross-feature import is not invisible to the report.
+          python3 - "$LIB" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import os
+          import re
+          import sys
 
-          core_to_feature="$(
-            grep -rnE --include='*.dart' "^import ['\"][^'\"]*features/" "$LIB/core" \
-              | grep -v "^$LIB/core/router/" | wc -l
-          )"
+          lib = sys.argv[1]
+          summary = sys.argv[2]
+          root = os.path.abspath(lib)
+          edge_re = re.compile(r"^\s*(?:import|export)\s+['\"]([^'\"]+)['\"]", re.M)
 
-          echo "Cross-feature imports (report only): $cross"
-          echo "core -> feature imports outside the router (report only): $core_to_feature"
-          echo "::warning::Architecture report: cross-feature=$cross core->feature=$core_to_feature (non-blocking)"
-          {
-            echo "### Architecture import report (mode: report)"
-            echo ""
-            echo "| Check | Count |"
-            echo "| --- | --- |"
-            echo "| feature -> feature | $cross |"
-            echo "| core -> feature | $core_to_feature |"
-          } >> "$GITHUB_STEP_SUMMARY"
+
+          def normalize(importer, uri):
+              if uri.startswith('dart:'):
+                  return None
+              if uri.startswith('package:my_music_player/'):
+                  return uri[len('package:my_music_player/'):]
+              if not uri.startswith('.'):
+                  return None
+              parts = importer.split('/')[:-1]
+              for segment in uri.split('/'):
+                  if segment in ('', '.'):
+                      continue
+                  if segment == '..':
+                      if parts:
+                          parts.pop()
+                  else:
+                      parts.append(segment)
+              return '/'.join(parts)
+
+
+          cross = []
+          core_to_feature = []
+          for dirpath, _, filenames in os.walk(root):
+              for name in filenames:
+                  if (not name.endswith('.dart')
+                          or name.endswith('.g.dart')
+                          or name.endswith('.freezed.dart')):
+                      continue
+                  path = os.path.join(dirpath, name)
+                  importer = os.path.relpath(path, root).replace(os.sep, '/')
+                  with open(path, encoding='utf-8') as handle:
+                      text = handle.read()
+                  for match in edge_re.finditer(text):
+                      target = normalize(importer, match.group(1))
+                      if target is None:
+                          continue
+                      if (importer.startswith('features/')
+                              and target.startswith('features/')):
+                          src = importer.split('/')[1]
+                          dst = target.split('/')[1]
+                          if src != dst:
+                              cross.append((importer, target))
+                      if (importer.startswith('core/')
+                              and target.startswith('features/')
+                              and not importer.startswith('core/router/')):
+                          core_to_feature.append((importer, target))
+
+          for importer, target in cross:
+              print(f'{importer} -> {target}')
+          print(f'Cross-feature imports (report only): {len(cross)}')
+          print(f'core -> feature imports outside the router (report only): '
+                f'{len(core_to_feature)}')
+          print(f'::warning::Architecture report: cross-feature={len(cross)} '
+                f'core->feature={len(core_to_feature)} (non-blocking)')
+          with open(summary, 'a', encoding='utf-8') as out:
+              out.write('### Architecture import report (mode: report)\n\n')
+              out.write('| Check | Count |\n| --- | --- |\n')
+              out.write(f'| feature -> feature | {len(cross)} |\n')
+              out.write(f'| core -> feature | {len(core_to_feature)} |\n')
+          PY
 
   # Release builds are intentionally NOT part of PR CI:
   # android/app/build.gradle.kts fails assembleRelease/bundleRelease hard when
