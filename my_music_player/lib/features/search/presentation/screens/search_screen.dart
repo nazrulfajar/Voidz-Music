@@ -17,11 +17,10 @@ import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_section_header.dart';
+import '../../../../shared/widgets/browse_source_card.dart';
 import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../browse/domain/entities/browse_models.dart';
-import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../providers/search_provider.dart';
@@ -309,11 +308,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return switch (item) {
       Track track => _buildTrackTile(track, context, t, ref),
       SearchArtistResult(:final summary) =>
-        _buildArtistTile(ArtistItem.fromSummary(summary), context, t),
-      SearchAlbumResult(:final summary) =>
-        _buildAlbumTile(AlbumItem.fromSummary(summary), context, t),
+        _buildArtistTile(summary, context, t),
+      SearchAlbumResult(:final summary) => _buildAlbumTile(summary, context, t),
       SearchPlaylistResult(:final summary) =>
-        _buildPlaylistTile(PlaylistItem.fromSummary(summary), context, t),
+        _buildPlaylistTile(summary, context, t),
       SearchSongResult(:final track) =>
         _buildTrackTile(Track.fromSearchResult(track), context, t, ref),
       _ => null,
@@ -688,7 +686,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildArtistTile(
-      ArtistItem artist, BuildContext context, AppColorTokens t) {
+      ArtistSummaryDto artist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       container: true,
@@ -789,7 +787,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildAlbumTile(
-      AlbumItem album, BuildContext context, AppColorTokens t) {
+      AlbumSummaryDto album, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final artist = album.artist == null || album.artist!.isEmpty
         ? l10n.browseUnknownArtist
@@ -874,7 +872,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildPlaylistTile(
-      PlaylistItem playlist, BuildContext context, AppColorTokens t) {
+      PlaylistSummaryDto playlist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final author = playlist.author ?? l10n.commonUnknown;
     return Semantics(
@@ -927,9 +925,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   ),
                             ),
                             const SizedBox(height: 2),
+                            // Summary DTO has no count; the converted
+                            // item previously always rendered this 0.
                             Text(
-                              '${l10n.commonPlaylist} • $author • '
-                              '${playlist.itemCount ?? '0'}',
+                              '${l10n.commonPlaylist} • $author • 0',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context)
