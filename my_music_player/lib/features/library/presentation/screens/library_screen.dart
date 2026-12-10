@@ -6,7 +6,9 @@ import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -79,7 +81,8 @@ class LibraryScreen extends ConsumerWidget {
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints:
+                    const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -115,27 +118,21 @@ class LibraryScreen extends ConsumerWidget {
     int? totalTracks,
   ) {
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Text(
             l10n.libraryTitle,
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: t.textPrimary,
-            ),
+            style: textTheme.headlineLarge,
           ),
         ),
         Text(
           totalTracks == null || totalTracks == 0
               ? ''
               : l10n.commonTrackCount(totalTracks),
-          style: TextStyle(
-            fontSize: 11,
-            color: t.textSecondary,
-          ),
+          style: textTheme.labelSmall?.copyWith(color: t.textSecondary),
         ),
       ],
     );
@@ -259,6 +256,7 @@ class LibraryScreen extends ConsumerWidget {
   Widget _likedCard(BuildContext context, Playlist playlist) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       key: const Key('library-liked-glass'),
       quality: GlassQuality.blurred,
@@ -301,20 +299,13 @@ class LibraryScreen extends ConsumerWidget {
                       children: [
                         Text(
                           l10n.libraryAutoPlaylistLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 1.2,
-                            color: t.textSecondary,
-                          ),
+                          style: AppTypography.overline(t),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           l10n.libraryLikedSongs,
-                          style: TextStyle(
-                            fontSize: 18,
+                          style: textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: t.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -322,8 +313,7 @@ class LibraryScreen extends ConsumerWidget {
                           l10n.libraryLikedMeta(playlist.trackCount),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: textTheme.bodySmall?.copyWith(
                             color: t.textSecondary,
                           ),
                         ),
@@ -352,6 +342,7 @@ class LibraryScreen extends ConsumerWidget {
     required String meta,
     required VoidCallback onTap,
   }) {
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       quality: GlassQuality.frosted,
       borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -382,18 +373,13 @@ class LibraryScreen extends ConsumerWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: t.textPrimary,
-                          ),
+                          style: textTheme.titleSmall,
                         ),
                         Text(
                           meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: textTheme.bodySmall?.copyWith(
                             color: t.textSecondary,
                           ),
                         ),
@@ -422,6 +408,7 @@ class LibraryScreen extends ConsumerWidget {
     List<Track> queue,
   ) {
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       key: ValueKey('library-pinned-glass-${track.sourceId}'),
       quality: GlassQuality.frosted,
@@ -460,10 +447,8 @@ class LibraryScreen extends ConsumerWidget {
                           track.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
+                          style: textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: t.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -473,8 +458,7 @@ class LibraryScreen extends ConsumerWidget {
                               : track.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: textTheme.bodySmall?.copyWith(
                             color: t.textSecondary,
                           ),
                         ),
@@ -497,6 +481,7 @@ class LibraryScreen extends ConsumerWidget {
 
   Widget _recentRow(BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       key: const Key('library-recent-glass'),
       quality: GlassQuality.frosted,
@@ -538,16 +523,11 @@ class LibraryScreen extends ConsumerWidget {
                       children: [
                         Text(
                           l10n.libraryRecentlyPlayed,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: t.textPrimary,
-                          ),
+                          style: textTheme.titleSmall,
                         ),
                         Text(
                           l10n.libraryListeningHistory,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: textTheme.bodySmall?.copyWith(
                             color: t.textSecondary,
                           ),
                         ),

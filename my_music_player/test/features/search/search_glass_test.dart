@@ -19,6 +19,8 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
+import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/glass_filter_chip.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -59,6 +61,8 @@ Future<void> _pumpSearch(
   List<SearchHistoryModel> history = const [],
   double textScale = 1.0,
   bool disableAnimations = false,
+  double chromeBottom = 0,
+  double viewInsetsBottom = 0,
 }) async {
   final historyController = _MockSearchHistoryRepository();
   when(() => historyController.delete(any()))
@@ -89,13 +93,27 @@ Future<void> _pumpSearch(
   );
   addTearDown(container.dispose);
 
-  const screen = SearchScreen();
-  Widget child = screen;
+  Widget child = const SearchScreen();
+  if (chromeBottom > 0) {
+    child = AppChromeInsets(bottom: chromeBottom, child: child);
+  }
   if (disableAnimations) {
+    final inner = child;
     child = Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
-        child: screen,
+        child: inner,
+      ),
+    );
+  }
+  if (viewInsetsBottom > 0) {
+    final inner = child;
+    child = Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          viewInsets: EdgeInsets.only(bottom: viewInsetsBottom),
+        ),
+        child: inner,
       ),
     );
   }
@@ -319,24 +337,102 @@ void main() {
     expect(find.text('1 artist'), findsOneWidget);
   });
 
-  testWidgets('focus ring is two layers: focusedBorder + textSecondary',
+  testWidgets('focus keeps one 2px ring and the same field size',
       (tester) async {
     await _pumpSearch(tester, history: [_history(1, 'daft punk')]);
 
+    final fieldFinder = find.byKey(const Key('search-field-glass'));
+    final idleSize = tester.getSize(fieldFinder);
     expect(find.byKey(const Key('search-focus-outline')), findsNothing);
 
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
 
-    final outline = tester.widget<DecoratedBox>(
-      find.byKey(const Key('search-focus-outline')),
-    );
-    final border = (outline.decoration as BoxDecoration).border! as Border;
-    expect(border.top.color, AppColors.dark.textSecondary);
+    // No second outline layer is painted outside the field.
+    expect(find.byKey(const Key('search-focus-outline')), findsNothing);
+    // Focusing must not resize the field (the ring is painted inside).
+    expect(tester.getSize(fieldFinder), idleSize);
+
     final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode!.hasFocus, isTrue);
+    final focused = field.decoration!.focusedBorder! as OutlineInputBorder;
+    expect(focused.borderSide.width, 2);
+    expect(focused.borderSide.color, AppColors.dark.textSecondary);
+    // The single idle ring is the field's own enabled border (the glass
+    // card border is disabled for this field so the two do not double up).
     expect(
-      (field.decoration!.focusedBorder! as OutlineInputBorder).borderSide.color,
-      AppColors.dark.focusedBorder,
+      (field.decoration!.enabledBorder! as OutlineInputBorder).borderSide.color,
+      AppGlass.dark.card.border,
     );
+    expect(
+      tester.widget<GlassSurface>(fieldFinder).showBorder,
+      isFalse,
+    );
+  });
+
+  testWidgets('keyboard open hides the idle empty panel', (tester) async {
+    await _pumpSearch(tester, viewInsetsBottom: 300);
+
+    // The big empty-state panel must not leave a clipped slice covering
+    // the search screen while the keyboard is up; the browse section
+    // below it moves up into the visible area instead.
+    expect(find.byType(AppStatePanel), findsNothing);
+    expect(find.text('Browse by source'), findsOneWidget);
+  });
+
+  testWidgets('idle browse content scrolls fully above the app chrome',
+      (tester) async {
+    await _pumpSearch(tester, chromeBottom: 80);
+
+    // The browse heading sits inside the idle scroll view (the empty panel
+    // has a scrollable of its own, so resolve the nearest one).
+    final scrollable = Scrollable.of(
+      tester.element(find.text('Browse by source')),
+    );
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    final browse = tester.getRect(
+      find.byKey(const ValueKey('search-browse-entry')),
+    );
+    final viewport = tester.getRect(find.byType(SingleChildScrollView).first);
+    expect(
+      browse.bottom,
+      lessThanOrEqualTo(viewport.bottom - 80),
+      reason: 'the idle list reserves the measured chrome at its end',
+    );
+  });
+
+  testWidgets('submitting whitespace clears the field and restores the hint',
+      (tester) async {
+    await _pumpSearch(tester);
+
+    // The hint stays mounted while Material fades it out, so read the fade.
+    double hintOpacity() {
+      final fade = find
+          .ancestor(
+            of: find.text('Search songs, artists...'),
+            matching: find.byType(FadeTransition),
+          )
+          .first;
+      return tester.widget<FadeTransition>(fade).opacity.value;
+    }
+
+    expect(hintOpacity(), 1);
+
+    final fieldFinder = find.byType(TextField);
+    await tester.enterText(fieldFinder, '   ');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Clear search'), findsOneWidget);
+    expect(hintOpacity(), 0);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(fieldFinder).controller!.text, isEmpty);
+    expect(find.byTooltip('Clear search'), findsNothing);
+    expect(hintOpacity(), 1);
   });
 }

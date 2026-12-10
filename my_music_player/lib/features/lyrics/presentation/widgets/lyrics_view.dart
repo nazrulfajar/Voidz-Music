@@ -146,12 +146,10 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
         const SizedBox(height: AppSpacing.xs),
         Text(
           l10n.lyricsHeader,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 2,
-            color: tokens.textSecondary,
-          ),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                letterSpacing: 2,
+                color: tokens.textSecondary,
+              ),
         ),
         if (playerState.currentTrack != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -269,7 +267,10 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                 duration: reduceMotion
                                     ? Duration.zero
                                     : _scrollDuration,
-                                style: theme.textTheme.headlineMedium!.copyWith(
+                                style: (isActive
+                                        ? theme.textTheme.displayLarge
+                                        : theme.textTheme.headlineLarge)!
+                                    .copyWith(
                                   color: isActive
                                       ? tokens.textPrimary
                                       : tokens.textPrimary.withValues(
@@ -278,7 +279,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                   fontWeight: isActive
                                       ? FontWeight.w900
                                       : FontWeight.w700,
-                                  fontSize: isActive ? 34 : 28,
                                   height: 1.3,
                                   letterSpacing: -0.5,
                                 ),
@@ -314,11 +314,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             ),
             child: Text(
               isSynced ? l10n.lyricsFooterSynced : l10n.lyricsFooterPlain,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: tokens.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
             ),
           ),
       ],
@@ -422,9 +420,7 @@ class _TrackHeader extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xxs),
                 Text(
                   AppLocalizations.of(context).lyricsSyncedBadge,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: t.textSecondary,
                   ),
                 ),

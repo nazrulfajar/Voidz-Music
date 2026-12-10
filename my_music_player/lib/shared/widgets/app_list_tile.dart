@@ -185,11 +185,9 @@ class NowPlayingBadge extends StatelessWidget {
             l10n.commonNowPlaying,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: t.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: t.textSecondary,
+                ),
           ),
         ],
       ),

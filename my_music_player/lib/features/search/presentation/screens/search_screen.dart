@@ -45,10 +45,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _searchFocusNode.addListener(_onSearchFocusChanged);
   }
-
-  void _onSearchFocusChanged() => setState(() {});
 
   void _onScroll() {
     if (_scrollController.position.pixels >=
@@ -74,9 +71,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
-    _searchFocusNode
-      ..removeListener(_onSearchFocusChanged)
-      ..dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -165,7 +160,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints:
+                const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
             child: Column(
               children: [
                 Padding(
@@ -238,12 +234,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             headerLabel().toUpperCase(),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
-                                              letterSpacing: 1.1,
-                                              color: t.textSecondary,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  letterSpacing: 1.1,
+                                                  color: t.textSecondary,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(
@@ -256,10 +253,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: t.textSecondary,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color: t.textSecondary,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -367,7 +366,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: t.textMuted),
+                  ?.copyWith(color: t.textSecondary),
             ),
           ),
         ],
@@ -410,6 +409,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       BuildContext context, WidgetRef ref, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final historyAsync = ref.watch(searchHistoryProvider);
+    // With the keyboard up the viewport shrinks and the big empty panel
+    // would only show as a clipped slice covering the screen. Hide it
+    // while typing; the browse section below moves into view instead.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return historyAsync.when(
       data: (history) {
@@ -421,13 +424,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppStatePanel(
-                  variant: AppStateVariant.empty,
-                  icon: Icons.search_rounded,
-                  title: l10n.searchIdleTitle,
-                  message: l10n.searchIdleMessage,
-                ),
-                const SizedBox(height: AppSpacing.space8),
+                if (!keyboardOpen) ...[
+                  AppStatePanel(
+                    variant: AppStateVariant.empty,
+                    icon: Icons.search_rounded,
+                    title: l10n.searchIdleTitle,
+                    message: l10n.searchIdleMessage,
+                  ),
+                  const SizedBox(height: AppSpacing.space8),
+                ] else
+                  const SizedBox(height: AppSpacing.space4),
                 _buildBrowseSection(context, t),
               ],
             ),
@@ -489,11 +495,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         children: [
           Text(
             l10n.searchBrowseBySource,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: t.textPrimary,
-            ),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
           ),
           const SizedBox(height: AppSpacing.space3),
           BrowseSourceCard(
@@ -526,21 +530,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: GlassSurface.card(
               key: const Key('search-field-glass'),
               quality: GlassQuality.blurred,
+              showBorder: false,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: TextField(
                 focusNode: _searchFocusNode,
                 controller: _searchController,
                 enabled: isOnline,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isOnline ? t.textPrimary : t.textMuted,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: isOnline ? t.textPrimary : t.textMuted,
+                    ),
                 decoration: InputDecoration(
                   hintText: isOnline ? l10n.searchHint : l10n.searchHintOffline,
-                  hintStyle: TextStyle(
-                    fontSize: 14,
-                    color: t.textMuted,
-                  ),
+                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: t.textMuted,
+                      ),
                   filled: false,
                   isDense: true,
                   prefixIconConstraints: const BoxConstraints(minWidth: 40),
@@ -562,15 +565,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: const BorderSide(color: Colors.transparent),
+                    borderSide: BorderSide(
+                      color: AppGlass.of(context).card.border,
+                    ),
                   ),
+                  // One focus ring, painted inside the field: a 2px
+                  // textSecondary side. `focusedBorder` alone is only 2.2:1
+                  // (DESIGN §2.5), while textSecondary is 8.3:1 dark / 5.7:1
+                  // light. enabledBorder is transparent, so this ring is the
+                  // only line over the glass card border.
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: BorderSide(color: t.focusedBorder),
+                    borderSide: BorderSide(
+                      color: t.textSecondary,
+                      width: 2,
+                    ),
                   ),
                   disabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    borderSide: const BorderSide(color: Colors.transparent),
+                    borderSide: BorderSide(
+                      color: AppGlass.of(context).card.border,
+                    ),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.space4,
@@ -579,6 +594,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (value) {
+                  // Whitespace is not a query: clear it so the hint and the
+                  // clear button agree with what a submit would search.
+                  if (value.trim().isEmpty) {
+                    _clearSearch();
+                    return;
+                  }
                   if (isOnline) {
                     _runSearch(value);
                   }
@@ -586,24 +607,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
           ),
-          // Second focus layer from §2.5: the field paints focusedBorder,
-          // this 1px textSecondary outline sits 2dp outside it.
-          if (_searchFocusNode.hasFocus)
-            Positioned(
-              left: -2,
-              top: -2,
-              right: -2,
-              bottom: -2,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  key: const Key('search-focus-outline'),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.lg + 2),
-                    border: Border.all(color: t.textSecondary),
-                  ),
-                ),
-              ),
-            ),
           if (_searchController.text.isNotEmpty)
             Positioned(
               right: 0,
@@ -675,10 +678,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             query,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.textPrimary,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: tokens.textPrimary),
                           ),
                         ),
                       ),
@@ -783,10 +786,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               artist.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ).copyWith(color: t.textPrimary),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: t.textPrimary,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -796,10 +802,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       '${artist.subscribers}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -863,11 +869,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               album.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: t.textPrimary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -880,10 +887,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ].join(' • '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -945,11 +952,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               playlist.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: t.textPrimary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -957,10 +965,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               '${playlist.itemCount ?? '0'}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -1041,11 +1049,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       track.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: t.textPrimary,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                   if (track.isCached) ...[
@@ -1063,10 +1072,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 track.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: t.textSecondary,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: t.textSecondary),
                               ),
                             ],
                           ),
@@ -1081,10 +1090,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         else
                           Text(
                             formatTrackDuration(track.durationMs),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: t.textSecondary,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: t.textSecondary),
                           ),
                       ],
                     ),

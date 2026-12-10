@@ -6,6 +6,7 @@ import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -103,7 +104,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
+                  constraints:
+                      const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -125,7 +127,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 style: theme.textTheme.headlineLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: t.textPrimary,
-                                  fontSize: 28,
                                 ),
                               ),
                             ),
@@ -368,7 +369,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                     .textTheme.labelSmall
                                                     ?.copyWith(
                                                   color: t.textSecondary,
-                                                  fontSize: 11,
                                                   letterSpacing: 0,
                                                 ),
                                               ),
@@ -479,7 +479,6 @@ class _ContinueListeningCard extends StatelessWidget {
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: tokens.textPrimary,
-                              fontSize: 16,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
@@ -674,11 +673,7 @@ class _QuickCard extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: t.textPrimary,
-                            fontSize: 13,
-                          ),
+                          style: theme.textTheme.labelLarge,
                         ),
                         Text(
                           meta,
@@ -686,7 +681,6 @@ class _QuickCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: t.textSecondary,
-                            fontSize: 11,
                             letterSpacing: 0,
                           ),
                         ),

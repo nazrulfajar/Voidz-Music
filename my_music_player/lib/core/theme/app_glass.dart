@@ -183,9 +183,13 @@ class AppGlass {
     ],
     bloomWhite: Color(0x4DFFFFFF),
     bloomCold: Color(0xA6B7D6E8),
+    // The card hairline was raised from 14% to 18% after the light
+    // contrast audit (#6): at 14% it measured 1.36:1 against the card
+    // composite, weaker than the verified dark hairline (1.47:1). §0.2
+    // light remains provisional until the device audit closes.
     card: GlassRecipe(
       fill: Color(0x99FFFFFF),
-      border: Color(0x240A1018),
+      border: Color(0x2E0A1018),
       blurSigma: 16,
       shadow: AppShadows.none,
     ),

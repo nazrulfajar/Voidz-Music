@@ -34,6 +34,7 @@ class BrowseSourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
 
     Widget body = InkWell(
       onTap: onTap,
@@ -65,10 +66,8 @@ class BrowseSourceCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
+                      style: textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: t.textPrimary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -76,8 +75,7 @@ class BrowseSourceCard extends StatelessWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: textTheme.bodySmall?.copyWith(
                         color: t.textSecondary,
                       ),
                     ),

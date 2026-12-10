@@ -123,7 +123,14 @@ class _AppChromeState extends State<AppChrome> {
         MediaQuery.sizeOf(context).width >= AppShellLayout.railBreakpoint;
     final showMini =
         mode != AppChromeMode.immersive && widget.miniPlayer != null;
-    final showNav = mode == AppChromeMode.tabRoot;
+    // A software keyboard owns the bottom of the screen: the nav pill (and
+    // the wide-screen rail) would float over it and cover the focused field
+    // or search content, so navigation steps aside while it is open. The
+    // mini player is playback chrome the user may still want while typing,
+    // so it stays visible above the keyboard (issue #6).
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardOpen = keyboardInset > 0;
+    final showNav = mode == AppChromeMode.tabRoot && !keyboardOpen;
     final showRail = showNav && useRail;
     final showBottomBar =
         mode != AppChromeMode.immersive && (showMini || (showNav && !useRail));
@@ -135,7 +142,14 @@ class _AppChromeState extends State<AppChrome> {
 
     final content = InheritedGoRouter(
       goRouter: widget.router,
+      // The host scaffold must NOT resize for the keyboard: every route
+      // below it has its own Scaffold that already does, and resizing in
+      // both places shrinks the route body by twice the keyboard inset
+      // (content squeezed to the top, blank area above the keyboard).
+      // The route scaffold owns the single resize; the mini player is
+      // lifted by the keyboard inset explicitly below.
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         body: AppChromeInsets(
           bottom: _bottomInset,
@@ -170,7 +184,11 @@ class _AppChromeState extends State<AppChrome> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 0,
+                  // Lift the mini player above the keyboard by hand now
+                  // that this host scaffold no longer resizes for it.
+                  // The nav pill is hidden while the keyboard is open, so
+                  // in practice this only affects the mini player.
+                  bottom: keyboardOpen ? keyboardInset : 0,
                   child: SafeArea(
                     key: _chromeKey,
                     top: false,
