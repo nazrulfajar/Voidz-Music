@@ -8,6 +8,7 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/features/browse/domain/entities/browse_models.dart';
 import 'package:my_music_player/features/browse/presentation/providers/browse_provider.dart';
 import 'package:my_music_player/features/browse/presentation/screens/album_screen.dart';
@@ -178,6 +179,7 @@ void main() {
         cacheDownloadServiceProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
+        ...playbackSeamOverrides,
         appSettingsProvider.overrideWith(
           (ref) => const Stream<AppSettingsModel>.empty(),
         ),
