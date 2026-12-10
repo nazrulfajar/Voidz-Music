@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/browse_dtos.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
@@ -280,7 +281,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 final item = items[index - 1];
                                 final tile = _buildResultTile(
                                   item,
-                                  currentFilter,
                                   context,
                                   t,
                                   ref,
@@ -302,50 +302,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// One result row, or null when the payload cannot be parsed.
+  /// One result row, or null when the item has no tile (the caller
+  /// renders the unparseable placeholder, keeping the entry counted).
+  /// Dispatch is by item type: the provider only emits [Track]s and
+  /// typed browse results already parsed by `ApiService`.
   Widget? _buildResultTile(
     Object item,
-    String filter,
     BuildContext context,
     AppColorTokens t,
     WidgetRef ref,
   ) {
-    try {
-      switch (filter) {
-        case 'artists':
-          if (item is Map<String, dynamic>) {
-            return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-          }
-        case 'albums':
-          if (item is Map<String, dynamic>) {
-            return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-          }
-        case 'playlists':
-          if (item is Map<String, dynamic>) {
-            return _buildPlaylistTile(PlaylistItem.fromJson(item), context, t);
-          }
-        case 'top':
-          if (item is Map<String, dynamic> && item.containsKey('result_type')) {
-            final type = item['result_type'];
-            if (type == 'artist') {
-              return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-            } else if (type == 'album') {
-              return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-            } else if (type == 'playlist') {
-              return _buildPlaylistTile(
-                  PlaylistItem.fromJson(item), context, t);
-            }
-            return _buildTrackTile(Track.fromJson(item), context, t, ref);
-          }
-        default:
-          if (item is Track) {
-            return _buildTrackTile(item, context, t, ref);
-          }
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
+    return switch (item) {
+      Track track => _buildTrackTile(track, context, t, ref),
+      SearchArtistResult(:final summary) =>
+        _buildArtistTile(ArtistItem.fromSummary(summary), context, t),
+      SearchAlbumResult(:final summary) =>
+        _buildAlbumTile(AlbumItem.fromSummary(summary), context, t),
+      SearchPlaylistResult(:final summary) =>
+        _buildPlaylistTile(PlaylistItem.fromSummary(summary), context, t),
+      SearchSongResult(:final track) =>
+        _buildTrackTile(Track.fromSearchResult(track), context, t, ref),
+      _ => null,
+    };
   }
 
   /// Honest placeholder for a result the API returned but we cannot parse.
