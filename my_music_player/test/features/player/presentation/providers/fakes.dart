@@ -280,6 +280,11 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Stream<int?> get currentIndexStream => player.currentIndexStream;
 
   @override
+  Stream<void> get playbackCompletedStream => player.playerStateStream
+      .where((state) => state.processingState == ProcessingState.completed)
+      .map((_) {});
+
+  @override
   void setAudioFocusCheck(bool Function() check) {
     audioFocusCheck = check;
   }
@@ -365,6 +370,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
     pauseCalls++;
     player.setPlaying(false);
   }
+
+  @override
+  Future<void> pauseForSleepTimer() => player.pause();
 
   @override
   Future<void> stop() async {

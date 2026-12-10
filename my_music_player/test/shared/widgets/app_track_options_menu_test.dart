@@ -1,31 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/widgets/app_track_options_menu.dart';
 
 import '../../helpers/pump_app.dart';
 
-const _track = Track(
-  sourceId: 't1',
-  title: 'Song',
-  artist: 'Artist',
-  durationMs: 1000,
-  source: TrackSource.local,
-);
-
 void main() {
-  testWidgets('always offers add-to-playlist and a 48dp target',
+  testWidgets('add-to-playlist runs the caller action and a 48dp target',
       (tester) async {
+    var added = 0;
     final semantics = tester.ensureSemantics();
     try {
       await pumpApp(
         tester,
-        const Scaffold(
+        Scaffold(
           body: Center(
             child: AppTrackOptionsMenu(
-              track: _track,
               tooltip: 'Track options',
+              onAddToPlaylist: () => added++,
             ),
           ),
         ),
@@ -41,9 +32,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(find.text('Remove from playlist'), findsNothing);
+
+      await tester.tap(find.text('Add to playlist'));
+      await tester.pumpAndSettle();
+      expect(added, 1);
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('add-to-playlist entry is absent without a caller action',
+      (tester) async {
+    await pumpApp(
+      tester,
+      const Scaffold(
+        body: Center(child: AppTrackOptionsMenu()),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to playlist'), findsNothing);
   });
 
   testWidgets('like entry appears only when the caller owns it',
@@ -54,7 +63,6 @@ void main() {
       Scaffold(
         body: Center(
           child: AppTrackOptionsMenu(
-            track: _track,
             likeLabel: 'Unlike',
             onLike: () => likes++,
           ),
@@ -81,7 +89,6 @@ void main() {
       Scaffold(
         body: Center(
           child: AppTrackOptionsMenu(
-            track: _track,
             onRemove: () => removed++,
           ),
         ),
