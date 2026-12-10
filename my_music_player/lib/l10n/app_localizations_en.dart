@@ -1192,6 +1192,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerStreamUnavailable => 'Couldn\'t resolve the stream.';
 
   @override
+  String get playerNetworkUnavailable => 'Check your connection and try again.';
+
+  @override
   String get playerRetry => 'Retry';
 
   @override

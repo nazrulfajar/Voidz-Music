@@ -309,6 +309,7 @@
   "playerDockTimer": "Timer",
   "playerPlaybackFailed": "Pemutaran gagal",
   "playerStreamUnavailable": "Tidak bisa memuat stream.",
+  "playerNetworkUnavailable": "Periksa koneksi lalu coba lagi.",
   "playerRetry": "Coba lagi",
   "playerOfflineArtist": "Mode offline: Tidak bisa memuat artis",
   "playerArtistNotFound": "Halaman artis tidak ditemukan",

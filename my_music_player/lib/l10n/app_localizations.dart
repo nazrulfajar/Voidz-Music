@@ -1952,6 +1952,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t resolve the stream.'**
   String get playerStreamUnavailable;
 
+  /// No description provided for @playerNetworkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get playerNetworkUnavailable;
+
   /// No description provided for @playerRetry.
   ///
   /// In en, this message translates to:

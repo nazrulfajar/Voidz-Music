@@ -1191,6 +1191,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get playerStreamUnavailable => 'Tidak bisa memuat stream.';
 
   @override
+  String get playerNetworkUnavailable => 'Periksa koneksi lalu coba lagi.';
+
+  @override
   String get playerRetry => 'Coba lagi';
 
   @override

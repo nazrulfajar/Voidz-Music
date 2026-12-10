@@ -736,6 +736,7 @@
   "playerDockTimer": "Timer",
   "playerPlaybackFailed": "Playback failed",
   "playerStreamUnavailable": "Couldn't resolve the stream.",
+  "playerNetworkUnavailable": "Check your connection and try again.",
   "playerRetry": "Retry",
   "playerOfflineArtist": "Offline mode: Cannot load artist",
   "playerArtistNotFound": "Artist page not found",
