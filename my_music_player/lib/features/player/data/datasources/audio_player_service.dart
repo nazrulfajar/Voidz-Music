@@ -47,6 +47,13 @@ class AudioPlayerService {
 
   Stream<int?> get currentIndexStream => _player.currentIndexStream;
 
+  /// Emits whenever playback reaches the end of the current track.
+  /// Narrow completion seam for the sleep timer; presentation must not
+  /// reach through [player] to observe processing state.
+  Stream<void> get playbackCompletedStream => _player.playerStateStream
+      .where((state) => state.processingState == ProcessingState.completed)
+      .map((_) {});
+
   void setAudioFocusCheck(bool Function() check) {
     _audioFocusEnabledCheck = check;
   }
@@ -326,6 +333,11 @@ class AudioPlayerService {
     await _fades.abortAndRestore();
     await _player.pause();
   }
+
+  /// Raw pause used by the sleep timer. Unlike [pause], it does not abort
+  /// an in-progress crossfade, preserving the timer's established behavior.
+  /// Other callers keep using [pause].
+  Future<void> pauseForSleepTimer() => _player.pause();
 
   Future<void> stop() async => await _player.stop();
 

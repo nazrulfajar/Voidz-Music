@@ -3,7 +3,7 @@ import 'package:isar/isar.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 import '../../../../shared/data/models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
 import '../../../../shared/data/mappers/track_mapper.dart';
