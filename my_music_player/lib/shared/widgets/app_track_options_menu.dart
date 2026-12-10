@@ -4,7 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../l10n/app_localizations.dart';
 import '../domain/entities/track.dart';
-import 'add_to_playlist_sheet.dart';
+import '../../features/library/presentation/widgets/add_to_playlist_sheet.dart';
 
 enum _TrackOption { addToPlaylist, remove }
 
