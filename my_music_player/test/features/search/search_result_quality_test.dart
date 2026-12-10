@@ -67,6 +67,14 @@ const _artistResult = SearchArtistResult(
   ),
 );
 
+const _playlistResult = SearchPlaylistResult(
+  PlaylistSummaryDto(
+    browseId: 'playlist-chill-mix',
+    title: 'Chill Mix',
+    author: 'Voidz Radio',
+  ),
+);
+
 Future<ProviderContainer> _pumpSearch(
   WidgetTester tester, {
   required List<dynamic> results,
@@ -183,6 +191,24 @@ void main() {
 
     expect(find.text('2 songs'), findsOneWidget);
     expect(find.text('2 tracks'), findsNothing);
+  });
+
+  testWidgets('playlist results keep author, zero count, and semantics',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpSearch(tester, results: [_playlistResult]);
+
+      expect(find.text('Playlist • Voidz Radio • 0'), findsOneWidget);
+
+      final playlist = find.bySemanticsLabel(
+        'Playlist, Chill Mix, by Voidz Radio',
+      );
+      expect(playlist, findsOneWidget);
+      expect(tester.getSize(playlist).height, greaterThanOrEqualTo(48));
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('mixed top results survive text scale 2.0 without overflow',
