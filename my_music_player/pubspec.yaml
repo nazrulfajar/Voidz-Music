@@ -17,7 +17,7 @@ dependencies:
   flutter_riverpod: ^2.5.0
 
   # Audio
-  just_audio: ^0.9.39
+  just_audio: ^0.10.6
   just_audio_background: ^0.0.1-beta.13
   audio_session: ^0.1.19
 
