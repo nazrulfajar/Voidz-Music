@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +38,10 @@ void main() {
   testWidgets('search idle exposes a browse card that opens the hub',
       (tester) async {
     final historyController = _MockSearchHistoryRepository();
-    when(() => historyController.delete(any())).thenAnswer((_) async {});
-    when(() => historyController.clear()).thenAnswer((_) async {});
+    when(() => historyController.delete(any()))
+        .thenAnswer((_) async => const Right(null));
+    when(() => historyController.clear())
+        .thenAnswer((_) async => const Right(null));
 
     final router = GoRouter(
       initialLocation: '/search',

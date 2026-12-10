@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -39,9 +40,9 @@ class _StubSearchApi extends Fake implements ApiService {
 Future<({ProviderContainer container, _MockSearchHistoryRepository history})>
     _pumpSearch(WidgetTester tester) async {
   final history = _MockSearchHistoryRepository();
-  when(() => history.add(any())).thenAnswer((_) async {});
-  when(() => history.delete(any())).thenAnswer((_) async {});
-  when(() => history.clear()).thenAnswer((_) async {});
+  when(() => history.add(any())).thenAnswer((_) async => const Right(null));
+  when(() => history.delete(any())).thenAnswer((_) async => const Right(null));
+  when(() => history.clear()).thenAnswer((_) async => const Right(null));
 
   final container = ProviderContainer(
     overrides: [

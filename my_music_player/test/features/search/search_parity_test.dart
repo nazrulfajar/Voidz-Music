@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,8 +53,10 @@ Future<void> _pumpSearch(
   Size surfaceSize = kTestSurfaceSize,
 }) async {
   _historyController = _MockSearchHistoryRepository();
-  when(() => _historyController.delete(any())).thenAnswer((_) async {});
-  when(() => _historyController.clear()).thenAnswer((_) async {});
+  when(() => _historyController.delete(any()))
+      .thenAnswer((_) async => const Right(null));
+  when(() => _historyController.clear())
+      .thenAnswer((_) async => const Right(null));
 
   _container = ProviderContainer(
     overrides: [
@@ -176,7 +179,7 @@ void main() {
         final visual = tester.getSize(
           find.byKey(ValueKey('search-filter-chip-${entry.value}')),
         );
-        expect(visual.height, 29, reason: '${entry.key} visual height');
+        expect(visual.height, 48, reason: '${entry.key} visual height');
       }
 
       await tester.tap(find.bySemanticsLabel('Filter Playlists'));

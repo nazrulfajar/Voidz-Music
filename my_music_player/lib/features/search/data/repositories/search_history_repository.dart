@@ -1,6 +1,9 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar/isar.dart';
 
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/providers/isar_provider.dart';
 import '../models/search_history_model.dart';
 
@@ -15,9 +18,17 @@ class SearchHistoryRepository {
       .sortByTimestampDesc()
       .watch(fireImmediately: true);
 
-  Future<void> add(String query) async {
-    if (query.isEmpty) return;
+  Future<Either<Failure, void>> add(String query) {
+    if (query.isEmpty) return Future.value(const Right(null));
+    return guardRepositoryCall(
+      () => _write(
+        query,
+      ),
+      onError: (error) => CacheFailure('Failed to save search history: $error'),
+    );
+  }
 
+  Future<void> _write(String query) async {
     await _isar.writeTxn(() async {
       // Put replaces the existing row via the unique query index.
       final newHistory = SearchHistoryModel()
@@ -36,16 +47,24 @@ class SearchHistoryRepository {
     });
   }
 
-  Future<void> delete(int id) async {
-    await _isar.writeTxn(() async {
-      await _isar.searchHistoryModels.delete(id);
-    });
+  Future<Either<Failure, void>> delete(int id) {
+    return guardRepositoryCall(
+      () => _isar.writeTxn(() async {
+        await _isar.searchHistoryModels.delete(id);
+      }),
+      onError: (error) =>
+          CacheFailure('Failed to delete search history: $error'),
+    );
   }
 
-  Future<void> clear() async {
-    await _isar.writeTxn(() async {
-      await _isar.searchHistoryModels.clear();
-    });
+  Future<Either<Failure, void>> clear() {
+    return guardRepositoryCall(
+      () => _isar.writeTxn(() async {
+        await _isar.searchHistoryModels.clear();
+      }),
+      onError: (error) =>
+          CacheFailure('Failed to clear search history: $error'),
+    );
   }
 }
 

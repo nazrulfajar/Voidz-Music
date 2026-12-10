@@ -1,3 +1,4 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -69,8 +70,10 @@ Future<ProviderContainer> _pumpSearch(
   double textScale = 1.0,
 }) async {
   final historyController = _MockSearchHistoryRepository();
-  when(() => historyController.delete(any())).thenAnswer((_) async {});
-  when(() => historyController.clear()).thenAnswer((_) async {});
+  when(() => historyController.delete(any()))
+      .thenAnswer((_) async => const Right(null));
+  when(() => historyController.clear())
+      .thenAnswer((_) async => const Right(null));
 
   final container = ProviderContainer(
     overrides: [

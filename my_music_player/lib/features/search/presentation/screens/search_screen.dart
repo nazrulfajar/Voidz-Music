@@ -1,8 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
@@ -10,12 +12,14 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_section_header.dart';
+import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../browse/domain/entities/browse_models.dart';
@@ -90,7 +94,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     ref.read(searchQueryProvider.notifier).state = trimmed;
-    ref.read(searchHistoryRepositoryProvider).add(trimmed);
+    ref.read(searchHistoryRepositoryProvider).add(trimmed).then(
+          (result) => _logHistoryFailure(result),
+        );
   }
 
   @override
@@ -183,13 +189,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         const SizedBox(width: AppSpacing.space2),
                     itemBuilder: (context, index) {
                       final (label, value) = filters[index];
-                      return _buildFilterChip(
+                      return GlassFilterChip(
+                        key: ValueKey('search-filter-chip-$value'),
                         label: label,
-                        value: value,
                         selected: currentFilter == value,
-                        tokens: t,
-                        l10n: l10n,
-                        onTap: () => ref
+                        semanticsLabel: l10n.searchFilterSemantics(label),
+                        onSelected: () => ref
                             .read(searchFilterProvider.notifier)
                             .state = value,
                       );
@@ -439,8 +444,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               AppSectionHeader(
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
-                onAction: () =>
-                    ref.read(searchHistoryRepositoryProvider).clear(),
+                onAction: () => ref
+                    .read(searchHistoryRepositoryProvider)
+                    .clear()
+                    .then((result) => _logHistoryFailure(result)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -627,62 +634,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildFilterChip({
-    required String label,
-    required String value,
-    required bool selected,
-    required AppColorTokens tokens,
-    required AppLocalizations l10n,
-    required VoidCallback onTap,
-  }) {
-    final glass = AppGlass.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: l10n.searchFilterSemantics(label),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Center(
-              child: Container(
-                key: ValueKey('search-filter-chip-$value'),
-                constraints: const BoxConstraints(minHeight: 29),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color:
-                      selected ? glass.chipSelectedFill : glass.chipSubtleFill,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(
-                    color: selected
-                        ? glass.chipSelectedBorder
-                        : glass.chipSubtleBorder,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? tokens.textPrimary : tokens.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildRecentChip({
     required String query,
     required int id,
@@ -752,8 +703,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: () =>
-                        ref.read(searchHistoryRepositoryProvider).delete(id),
+                    onPressed: () => ref
+                        .read(searchHistoryRepositoryProvider)
+                        .delete(id)
+                        .then((result) => _logHistoryFailure(result)),
                   ),
                 ),
               ),
@@ -1144,4 +1097,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
   }
+}
+
+/// History writes are fire-and-forget: a database failure is logged, never
+/// thrown into the widget tree.
+void _logHistoryFailure(Either<Failure, void> result) {
+  result.fold(
+    (failure) => appLogger.d('Search history write failed: ${failure.message}'),
+    (_) {},
+  );
 }

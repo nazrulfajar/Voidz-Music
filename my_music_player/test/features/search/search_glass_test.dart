@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,6 +19,7 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/widgets/glass_filter_chip.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
 import '../../helpers/pump_app.dart';
@@ -59,8 +61,10 @@ Future<void> _pumpSearch(
   bool disableAnimations = false,
 }) async {
   final historyController = _MockSearchHistoryRepository();
-  when(() => historyController.delete(any())).thenAnswer((_) async {});
-  when(() => historyController.clear()).thenAnswer((_) async {});
+  when(() => historyController.delete(any()))
+      .thenAnswer((_) async => const Right(null));
+  when(() => historyController.clear())
+      .thenAnswer((_) async => const Right(null));
 
   final container = ProviderContainer(
     overrides: [
@@ -155,30 +159,45 @@ void main() {
     );
   });
 
-  testWidgets('filter chips use the glass chip tokens without blur',
+  testWidgets('filter chips use the shared glass chip without blur',
       (tester) async {
     await _pumpSearch(tester);
 
-    final selected = tester.widget<Container>(
+    final selected = tester.widget<GlassFilterChip>(
       find.byKey(const ValueKey('search-filter-chip-top')),
     );
-    final selectedDecoration = selected.decoration! as BoxDecoration;
-    expect(selectedDecoration.color, AppGlass.dark.chipSelectedFill);
-    expect(
-      (selectedDecoration.border! as Border).top.color,
-      AppGlass.dark.chipSelectedBorder,
-    );
+    expect(selected.selected, isTrue);
+    expect(selected.semanticsLabel, contains(selected.label));
 
-    final subtle = tester.widget<Container>(
+    final selectedChip = tester.widget<ChoiceChip>(
+      find.descendant(
+        of: find.byKey(const ValueKey('search-filter-chip-top')),
+        matching: find.byType(ChoiceChip),
+      ),
+    );
+    expect(selectedChip.selectedColor, AppGlass.dark.chipSelectedFill);
+    expect(selectedChip.side?.color, AppGlass.dark.chipSelectedBorder);
+
+    final subtle = tester.widget<GlassFilterChip>(
       find.byKey(const ValueKey('search-filter-chip-songs')),
     );
-    final subtleDecoration = subtle.decoration! as BoxDecoration;
-    expect(subtleDecoration.color, AppGlass.dark.chipSubtleFill);
-    expect(
-      (subtleDecoration.border! as Border).top.color,
-      AppGlass.dark.chipSubtleBorder,
+    expect(subtle.selected, isFalse);
+    final subtleChip = tester.widget<ChoiceChip>(
+      find.descendant(
+        of: find.byKey(const ValueKey('search-filter-chip-songs')),
+        matching: find.byType(ChoiceChip),
+      ),
     );
+    expect(subtleChip.backgroundColor, AppGlass.dark.chipSubtleFill);
+    expect(subtleChip.side?.color, AppGlass.dark.chipSubtleBorder);
 
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('search-filter-chip-top')))
+          .height,
+      greaterThanOrEqualTo(48),
+      reason: 'the chip keeps a 48dp tap target',
+    );
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('search-filter-chip-top')),
