@@ -44,7 +44,6 @@ class _PlayerLayout {
   /// the fold. Taller viewports grow up to [artworkMax].
   static const double artworkReservedHeight = 450.0;
 
-  static const double contentMaxWidth = 420.0;
   static const double horizontalInset = 16.0;
   static const double metadataInset = 24.0;
   static const double twoPaneInset = 24.0;
@@ -330,36 +329,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: _PlayerLayout.metadataInset,
                 ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: _PlayerLayout.contentMaxWidth,
-                      minHeight: bodyConstraints.maxHeight,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: AppSpacing.space3),
-                        Center(child: _buildArtwork(track, artworkSize)),
-                        SizedBox(
-                          height:
-                              spacious ? AppSpacing.space10 : AppSpacing.space4,
-                        ),
-                        if (_hasQuality(track)) ...[
-                          Center(child: _buildQualityBadge(track, tokens)),
-                          const SizedBox(height: AppSpacing.space4),
-                        ],
-                        _buildTitleRow(context, track, tokens),
-                        const SizedBox(height: AppSpacing.space2),
-                        _SeekBar(tokens: tokens),
-                        if (playerState.error != null) ...[
-                          const SizedBox(height: AppSpacing.space4),
-                          _buildErrorCard(playerState, track),
-                        ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: bodyConstraints.maxHeight,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.space3),
+                      Center(child: _buildArtwork(track, artworkSize)),
+                      SizedBox(
+                        height:
+                            spacious ? AppSpacing.space10 : AppSpacing.space4,
+                      ),
+                      if (_hasQuality(track)) ...[
+                        Center(child: _buildQualityBadge(track, tokens)),
                         const SizedBox(height: AppSpacing.space4),
                       ],
-                    ),
+                      _buildTitleRow(context, track, tokens),
+                      const SizedBox(height: AppSpacing.space2),
+                      _SeekBar(tokens: tokens),
+                      if (playerState.error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        _buildErrorCard(playerState, track),
+                      ],
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
                   ),
                 ),
               );
@@ -373,23 +369,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             _PlayerLayout.horizontalInset,
             spacious ? AppSpacing.space3 : AppSpacing.space2,
           ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: _PlayerLayout.contentMaxWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildControls(context, playerState, tokens),
+              SizedBox(
+                height: spacious ? AppSpacing.space8 : AppSpacing.space3,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildControls(context, playerState, tokens),
-                  SizedBox(
-                    height: spacious ? AppSpacing.space8 : AppSpacing.space3,
-                  ),
-                  _buildDock(context, playerState, tokens),
-                ],
-              ),
-            ),
+              _buildDock(context, playerState, tokens),
+            ],
           ),
         ),
       ],

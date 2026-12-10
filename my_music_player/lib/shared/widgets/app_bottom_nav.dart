@@ -34,6 +34,12 @@ class AppShellLayout {
   }
 
   static const double bottomNavHeight = 72.0;
+
+  /// Width cap of the floating bottom pill on wide portrait screens.
+  ///
+  /// Chrome geometry, not the content column: the pill stays inset 16dp and
+  /// grows no wider than this.
+  static const double bottomNavMaxWidth = 420.0;
   static const double miniPlayerHeight = 66.0;
   static const double shellGap = 8.0;
 }
@@ -63,7 +69,9 @@ class AppBottomNav extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(
+            maxWidth: AppShellLayout.bottomNavMaxWidth,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppShellLayout.bottomNavHeight,
