@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
+import 'package:my_music_player/features/cache/domain/cache_file_probe.dart';
 import 'package:my_music_player/features/cache/domain/usecases/get_cache_stats.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
@@ -23,6 +24,18 @@ Track _track(
     isPinned: isPinned,
     cachedAt: cachedAt,
   );
+}
+
+/// No track in these tests has a local file, so the probe is never hit.
+class _NoFileProbe implements CacheFileProbe {
+  @override
+  Future<bool> exists(String path) async => false;
+
+  @override
+  Future<int> length(String path) async => 0;
+
+  @override
+  Future<void> delete(String path) async {}
 }
 
 class _FailingTrackRepository extends FakeTrackRepository {
@@ -50,6 +63,7 @@ void main() {
     final stats = await GetCacheStats(
       repository,
       maxCacheSizeBytes: () => 1000,
+      fileProbe: _NoFileProbe(),
     )();
 
     expect(stats.totalCachedTracks, 2);
@@ -66,6 +80,7 @@ void main() {
     final stats = await GetCacheStats(
       _FailingTrackRepository(),
       maxCacheSizeBytes: () => 500,
+      fileProbe: _NoFileProbe(),
     )();
 
     expect(stats.totalCachedTracks, 0);
@@ -77,6 +92,7 @@ void main() {
     final stats = await GetCacheStats(
       FakeTrackRepository(),
       maxCacheSizeBytes: () => 0,
+      fileProbe: _NoFileProbe(),
     )();
 
     expect(stats.usagePercentage, 0);

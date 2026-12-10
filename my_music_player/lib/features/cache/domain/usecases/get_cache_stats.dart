@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/domain/repositories/track_repository.dart';
+import '../cache_file_probe.dart';
 import '../entities/cache_stats.dart';
 
 /// Computes [CacheStats] from the track repository and the live quota.
@@ -12,10 +11,13 @@ class GetCacheStats {
   GetCacheStats(
     this._trackRepository, {
     required int Function() maxCacheSizeBytes,
-  }) : _maxCacheSizeBytes = maxCacheSizeBytes;
+    required CacheFileProbe fileProbe,
+  })  : _maxCacheSizeBytes = maxCacheSizeBytes,
+        _fileProbe = fileProbe;
 
   final TrackRepository _trackRepository;
   final int Function() _maxCacheSizeBytes;
+  final CacheFileProbe _fileProbe;
 
   Future<CacheStats> call() async {
     final maxBytes = _maxCacheSizeBytes();
@@ -55,8 +57,7 @@ class GetCacheStats {
     final path = track.localAudioPath;
     if (path == null || path.isEmpty) return size;
     try {
-      final file = File(path);
-      if (await file.exists()) size = await file.length();
+      if (await _fileProbe.exists(path)) size = await _fileProbe.length(path);
     } catch (_) {
       // Keep the stored size when the file cannot be probed.
     }

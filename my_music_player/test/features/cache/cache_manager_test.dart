@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
+import 'package:my_music_player/features/cache/data/datasources/local_cache_file_probe.dart';
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
@@ -63,7 +64,11 @@ void main() {
       );
     }
 
-    final manager = CacheManager(repo, maxCacheSizeBytes: () => 1000);
+    final manager = CacheManager(
+      repo,
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
     await manager.checkAndEvictCache();
 
     // 4 x 400 bytes over a 1000 byte quota -> the two oldest are gone by the
@@ -81,7 +86,11 @@ void main() {
     var limit = 10000;
     final file = await _writeFile(tempDir, 'track.opus', 400);
     repo.tracks['t'] = _cachedTrack('t', file.path);
-    final manager = CacheManager(repo, maxCacheSizeBytes: () => limit);
+    final manager = CacheManager(
+      repo,
+      maxCacheSizeBytes: () => limit,
+      fileProbe: const LocalCacheFileProbe(),
+    );
 
     await manager.checkAndEvictCache();
     expect(await file.exists(), isTrue);
@@ -97,7 +106,11 @@ void main() {
     final file = await _writeFile(tempDir, 'track.opus', 400);
     failing.tracks['t'] = _cachedTrack('t', file.path);
 
-    final manager = CacheManager(failing, maxCacheSizeBytes: () => 100);
+    final manager = CacheManager(
+      failing,
+      maxCacheSizeBytes: () => 100,
+      fileProbe: const LocalCacheFileProbe(),
+    );
     await manager.checkAndEvictCache();
 
     expect(await file.exists(), isTrue);
@@ -109,7 +122,11 @@ void main() {
     final file = await _writeFile(tempDir, 'track.opus', 400);
     final track = _cachedTrack('t', file.path);
     repo.tracks['t'] = track;
-    final manager = CacheManager(repo, maxCacheSizeBytes: () => 100);
+    final manager = CacheManager(
+      repo,
+      maxCacheSizeBytes: () => 100,
+      fileProbe: const LocalCacheFileProbe(),
+    );
 
     final results = await Future.wait([
       manager.removeTrackFromCache(track),

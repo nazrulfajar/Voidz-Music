@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../features/player/domain/repositories/track_repository.dart';
+import '../cache_file_probe.dart';
 
 export '../../di/cache_providers.dart' show cacheManagerProvider;
 
@@ -20,8 +19,15 @@ class CacheManager {
   /// track is a no-op instead of deleting the same file twice.
   final Set<String> _evicting = {};
 
-  CacheManager(this._trackRepo, {required int Function() maxCacheSizeBytes})
-      : _maxCacheSizeBytes = maxCacheSizeBytes;
+  /// File access injected by the data layer; the domain owns only the policy.
+  final CacheFileProbe _fileProbe;
+
+  CacheManager(
+    this._trackRepo, {
+    required int Function() maxCacheSizeBytes,
+    required CacheFileProbe fileProbe,
+  })  : _maxCacheSizeBytes = maxCacheSizeBytes,
+        _fileProbe = fileProbe;
 
   /// Current cache budget, read live from settings.
   int get maxCacheSizeBytes => _maxCacheSizeBytes();
@@ -76,8 +82,7 @@ class CacheManager {
     final path = track.localAudioPath;
     if (path == null || path.isEmpty) return size;
     try {
-      final file = File(path);
-      if (await file.exists()) size = await file.length();
+      if (await _fileProbe.exists(path)) size = await _fileProbe.length(path);
     } catch (e) {
       appLogger.d('Cache size probe failed for ${track.sourceId}: $e');
     }
@@ -126,8 +131,7 @@ class CacheManager {
   Future<void> _deleteQuietly(String? path) async {
     if (path == null || path.isEmpty) return;
     try {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
+      if (await _fileProbe.exists(path)) await _fileProbe.delete(path);
     } catch (e) {
       appLogger.d('Cache file cleanup failed for $path: $e');
     }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/di/player_providers.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
+import '../../di/cache_providers.dart';
 import '../../domain/entities/cache_stats.dart';
 import '../../domain/usecases/cache_manager.dart';
 import '../../domain/usecases/get_cache_stats.dart';
@@ -16,5 +17,6 @@ final cacheStatsProvider = FutureProvider<CacheStats>((ref) async {
   return GetCacheStats(
     trackRepository,
     maxCacheSizeBytes: maxCacheSizeBytes,
+    fileProbe: ref.read(cacheFileProbeProvider),
   )();
 });
