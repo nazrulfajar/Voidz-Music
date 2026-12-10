@@ -7,8 +7,9 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 
@@ -44,14 +45,13 @@ Future<({ProviderContainer container, _MockSearchHistoryRepository history})>
   when(() => history.add(any())).thenAnswer((_) async => const Right(null));
   when(() => history.delete(any())).thenAnswer((_) async => const Right(null));
   when(() => history.clear()).thenAnswer((_) async => const Right(null));
+  when(() => history.watch())
+      .thenAnswer((_) => Stream.value(Right(const <SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
     overrides: [
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       apiServiceProvider.overrideWithValue(_StubSearchApi()),
-      searchHistoryProvider.overrideWith(
-        (ref) => Stream.value(const <SearchHistoryModel>[]),
-      ),
       searchHistoryRepositoryProvider.overrideWith((ref) => history),
     ],
   );
