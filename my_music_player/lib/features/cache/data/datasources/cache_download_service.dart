@@ -10,8 +10,8 @@ import '../../../../core/network/api_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
-import '../../../../features/library/presentation/providers/downloaded_provider.dart';
 import '../../../../features/lyrics/di/lyrics_providers.dart';
+import '../../../../shared/providers/cache_revision_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../features/player/presentation/providers/player_controller.dart';
@@ -522,7 +522,9 @@ class CacheDownloadService {
     appLogger.d('Successfully cached track: ${track.title} '
         '(${(size / 1024 / 1024).toStringAsFixed(1)} MB)');
 
-    _ref.invalidate(downloadedTracksProvider);
+    // Post-commit: the metadata write above succeeded. Still before
+    // eviction, preserving the previous invalidate-before-eviction order.
+    _ref.read(cacheRevisionProvider.notifier).state++;
     await _cacheManager.checkAndEvictCache();
 
     // Lyrics caching is a silent extra; it must never fail the download.
