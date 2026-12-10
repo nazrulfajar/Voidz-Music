@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
@@ -442,6 +443,18 @@ class FakeCacheDownloadService extends Mock implements CacheDownloadService {
 class FakeApiService extends Mock implements ApiService {
   @override
   Future<List<UpNextTrack>> getUpNext(String videoId) async => const [];
+
+  // Mirrors the production additive adapter: subclasses that only override
+  // the legacy [resolve] keep feeding [resolveStream] until Wave C.
+  @override
+  Future<ResolvedStream> resolveStream(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) async =>
+      ResolvedStream.fromJson(
+        await resolve(sourceId, source: source, quality: quality),
+      );
 }
 
 class FakeTrackRepository implements TrackRepository {
