@@ -4,7 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    labels:
+      - dependencies
   - package-ecosystem: pub
     directory: /my_music_player
     schedule:
       interval: weekly
+    labels:
+      - dependencies
