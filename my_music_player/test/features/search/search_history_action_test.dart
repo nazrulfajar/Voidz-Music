@@ -46,7 +46,7 @@ Future<({ProviderContainer container, _MockSearchHistoryRepository history})>
   when(() => history.delete(any())).thenAnswer((_) async => const Right(null));
   when(() => history.clear()).thenAnswer((_) async => const Right(null));
   when(() => history.watch())
-      .thenAnswer((_) => Stream.value(Right(const <SearchHistoryEntry>[])));
+      .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
     overrides: [

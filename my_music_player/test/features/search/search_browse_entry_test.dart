@@ -44,7 +44,7 @@ void main() {
     when(() => historyController.clear())
         .thenAnswer((_) async => const Right(null));
     when(() => historyController.watch())
-        .thenAnswer((_) => Stream.value(Right(const <SearchHistoryEntry>[])));
+        .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
     final router = GoRouter(
       initialLocation: '/search',

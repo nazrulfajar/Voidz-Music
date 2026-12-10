@@ -95,7 +95,7 @@ Future<ProviderContainer> _pumpSearchScreen(
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.watch())
-      .thenAnswer((_) => Stream.value(Right(const <SearchHistoryEntry>[])));
+      .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
     overrides: [

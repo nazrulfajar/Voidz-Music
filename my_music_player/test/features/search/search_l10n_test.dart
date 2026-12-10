@@ -11,7 +11,6 @@ import 'package:my_music_player/features/player/data/repositories/track_reposito
 import 'package:my_music_player/features/search/di/search_providers.dart';
 import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
 import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
-import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
@@ -29,7 +28,7 @@ Future<void> _pumpSearch(WidgetTester tester, Locale locale) async {
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.watch())
-      .thenAnswer((_) => Stream.value(Right(const <SearchHistoryEntry>[])));
+      .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   await pumpApp(
     tester,
