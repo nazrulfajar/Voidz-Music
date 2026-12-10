@@ -39,6 +39,19 @@ final playbackStateProvider = Provider<PlayerState>((ref) {
   );
 });
 
+/// Read-only live progress for features outside the player.
+///
+/// Unbound by default; see [playbackStateProvider]. The composition
+/// root binds this to the player feature's existing
+/// `playerProgressProvider`, so reading it returns the identical
+/// [PlayerProgress] instance and notifications — no second stream
+/// subscription, notifier, or mirrored progress state.
+final playbackProgressProvider = Provider<PlayerProgress>((ref) {
+  throw UnimplementedError(
+    'playbackProgressProvider must be overridden in the composition root',
+  );
+});
+
 /// The [PlaybackCommands] instance owned by the player controller.
 ///
 /// Unbound by default; see [playbackStateProvider].

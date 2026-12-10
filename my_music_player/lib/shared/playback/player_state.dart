@@ -11,10 +11,12 @@ class PlayerState {
 
   /// Snapshot of the engine position at the last state change.
   ///
-  /// Live progress comes from `playerPositionProvider` / `playerProgressProvider`;
-  /// this value only seeds progress widgets before the engine streams its
-  /// first tick (for example a restored queue that is still paused). It is
-  /// never updated by the 200 ms position stream.
+  /// Live progress comes from the progress provider (the player feature's
+  /// `playerProgressProvider`, exposed across features as
+  /// `playbackProgressProvider`); this value only seeds progress
+  /// widgets before the engine streams its first tick (for example a
+  /// restored queue that is still paused). It is never updated by the
+  /// 200 ms position stream.
   final Duration position;
 
   /// Snapshot of the media duration, see [position].
@@ -78,4 +80,14 @@ class PlayerState {
       isShuffleEnabled: isShuffleEnabled,
     );
   }
+}
+
+/// Position and duration of the current playback, as rendered by progress
+/// widgets. Canonical value for the shared playback seam; the player
+/// feature's progress provider file re-exports this same type.
+class PlayerProgress {
+  const PlayerProgress({required this.position, required this.duration});
+
+  final Duration position;
+  final Duration duration;
 }
