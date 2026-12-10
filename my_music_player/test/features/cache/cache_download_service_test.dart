@@ -13,9 +13,11 @@ import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/di/lyrics_providers.dart';
+import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/features/lyrics/domain/repositories/lyrics_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/providers/cache_revision_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
@@ -457,6 +459,8 @@ void main() {
     expect(await cachedFile('a_high_opus.opus.part').exists(), isFalse);
     expect(await cachedFile('a_high_opus.opus').exists(), isFalse);
     expect(trackRepo.tracks['a']?.isCached, isFalse);
+    // A cancelled write never committed, so it must not signal consumers.
+    expect(container!.read(cacheRevisionProvider), 0);
   });
 
   test(
@@ -502,4 +506,95 @@ void main() {
     expect(trackRepo.tracks['a']?.audioFormat, 'opus');
     expect(trackRepo.tracks['a']?.bitrateKbps, 96);
   });
+
+  test(
+    'a successful cache write bumps the revision and refreshes '
+    'downloaded tracks without a manual invalidate',
+    () async {
+      adapter = FakeHttpAdapter((options) async {
+        return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+      });
+
+      final service = buildService();
+      trackRepo.tracks['a'] = _track();
+      final subscription =
+          container!.listen(downloadedTracksProvider, (_, __) {});
+      expect(
+        await container!.read(downloadedTracksProvider.future),
+        isEmpty,
+      );
+      expect(container!.read(cacheRevisionProvider), 0);
+
+      service.setTargetTracks([_track()]);
+      await _waitFor(
+        () => trackRepo.updateTrackCalls >= 1,
+        description: 'the cache metadata write',
+      );
+      await _waitFor(
+        () => !service.isDownloading('a'),
+        description: 'track a to finish downloading',
+      );
+      await _waitFor(
+        () =>
+            container!
+                .read(downloadedTracksProvider)
+                .valueOrNull
+                ?.any((t) => t.sourceId == 'a') ??
+            false,
+        description: 'downloaded tracks to refresh after the cache write',
+      );
+
+      expect(container!.read(cacheRevisionProvider), 1);
+      expect(trackRepo.tracks['a']?.isCached, isTrue);
+
+      // Manual invalidation (settings clear / library retry) still forces
+      // a refresh independently of the revision signal.
+      trackRepo.tracks['a'] = _track();
+      container!.invalidate(downloadedTracksProvider);
+      expect(
+        await container!.read(downloadedTracksProvider.future),
+        isEmpty,
+      );
+      subscription.close();
+    },
+  );
+
+  test(
+    'a failed cache metadata write does not bump the revision or '
+    'refresh downloaded tracks',
+    () async {
+      adapter = FakeHttpAdapter((options) async {
+        return ResponseBody(Stream.value(_bytes(300000, 7)), HttpStatus.ok);
+      });
+
+      final service = buildService();
+      trackRepo.failUpdateTrack = true;
+      trackRepo.tracks['a'] = _track();
+      final subscription =
+          container!.listen(downloadedTracksProvider, (_, __) {});
+      expect(
+        await container!.read(downloadedTracksProvider.future),
+        isEmpty,
+      );
+      expect(container!.read(cacheRevisionProvider), 0);
+
+      service.setTargetTracks([_track()]);
+      await _waitFor(
+        () => trackRepo.updateTrackCalls >= 1,
+        description: 'the failed cache metadata write',
+      );
+      await _waitFor(
+        () => !service.isDownloading('a'),
+        description: 'track a to stop downloading after failed writes',
+      );
+
+      expect(trackRepo.tracks['a']?.isCached, isFalse);
+      expect(container!.read(cacheRevisionProvider), 0);
+      expect(
+        await container!.read(downloadedTracksProvider.future),
+        isEmpty,
+      );
+      subscription.close();
+    },
+  );
 }
