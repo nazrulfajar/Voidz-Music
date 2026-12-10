@@ -123,7 +123,13 @@ class _AppChromeState extends State<AppChrome> {
         MediaQuery.sizeOf(context).width >= AppShellLayout.railBreakpoint;
     final showMini =
         mode != AppChromeMode.immersive && widget.miniPlayer != null;
-    final showNav = mode == AppChromeMode.tabRoot;
+    // A software keyboard owns the bottom of the screen: the nav pill (and
+    // the wide-screen rail) would float over it and cover the focused field
+    // or search content, so navigation steps aside while it is open. The
+    // mini player is playback chrome the user may still want while typing,
+    // so it stays visible above the keyboard (issue #6).
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showNav = mode == AppChromeMode.tabRoot && !keyboardOpen;
     final showRail = showNav && useRail;
     final showBottomBar =
         mode != AppChromeMode.immersive && (showMini || (showNav && !useRail));

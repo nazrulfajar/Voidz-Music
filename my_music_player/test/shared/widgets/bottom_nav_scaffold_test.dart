@@ -494,6 +494,60 @@ void main() {
     expect(last.top, greaterThanOrEqualTo(0));
   });
 
+  testWidgets('keyboard hides the nav pill but keeps the mini-player',
+      (tester) async {
+    await _pumpShell(tester, withTrack: true);
+
+    expect(find.byType(AppBottomNav), findsOneWidget);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    final fullInset = AppChromeInsets.bottomOf(
+      tester.element(find.text('home-page')),
+    );
+    expect(fullInset, greaterThan(0));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppBottomNav), findsNothing);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    final keyboardInset = AppChromeInsets.bottomOf(
+      tester.element(find.text('home-page')),
+    );
+    expect(keyboardInset, lessThan(fullInset));
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppBottomNav), findsOneWidget);
+    expect(
+      AppChromeInsets.bottomOf(tester.element(find.text('home-page'))),
+      fullInset,
+      reason: 'chrome height must be measured again after the keyboard',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keyboard hides the wide-screen navigation rail', (tester) async {
+    await _pumpShell(
+      tester,
+      surfaceSize: const Size(915, 412),
+      withTrack: true,
+    );
+    expect(find.byType(NavigationRail), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+  });
+
   testWidgets('bottom chrome stays inside the screen at 360x640',
       (tester) async {
     await _pumpShell(tester, withTrack: true);
