@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:my_music_player/features/settings/data/models/app_settings_model
 import 'package:my_music_player/features/settings/data/repositories/settings_repository.dart';
 import 'package:my_music_player/features/settings/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/domain/repositories/settings_repository.dart';
+import 'package:my_music_player/features/settings/di/settings_providers.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
 import 'package:my_music_player/main.dart' as app;
@@ -325,12 +327,47 @@ void main() {
       when(() => collection.watchObject(1, fireImmediately: true))
           .thenAnswer((_) => Stream.value(stored()));
 
-      final snapshot = await repository.watch().first;
+      final result = await repository.watch().first;
 
-      expect(snapshot, isA<AppSettings>());
-      expect(snapshot.appThemeMode, AppThemeMode.dark);
-      expect(snapshot.enableYoutubeSource, isTrue);
-      expect(snapshot.maxCacheSizeBytes, 1073741824);
+      expect(result, isA<Right<Failure, AppSettings>>());
+      result.fold(
+        (failure) => fail('expected Right, got $failure'),
+        (snapshot) {
+          expect(snapshot, isNot(isA<AppSettingsModel>()));
+          expect(snapshot.appThemeMode, AppThemeMode.dark);
+          expect(snapshot.enableYoutubeSource, isTrue);
+          expect(snapshot.maxCacheSizeBytes, 1073741824);
+        },
+      );
+    });
+
+    test('watch maps stream errors to a typed CacheFailure', () async {
+      when(() => collection.watchObject(1, fireImmediately: true)).thenAnswer(
+        (_) => Stream<AppSettingsModel>.error(StateError('disk gone')),
+      );
+
+      final result = await repository.watch().first;
+
+      expect(result, isA<Left<Failure, AppSettings>>());
+      result.fold(
+        (failure) {
+          expect(failure, isA<CacheFailure>());
+          expect(failure.message, contains('Failed to load settings'));
+        },
+        (_) => fail('expected a Left[CacheFailure]'),
+      );
+    });
+
+    test('watch rethrows Dio cancellation unchanged', () async {
+      final cancel = DioException(
+        requestOptions: RequestOptions(path: '/settings'),
+        type: DioExceptionType.cancel,
+      );
+      when(() => collection.watchObject(1, fireImmediately: true)).thenAnswer(
+        (_) => Stream<AppSettingsModel>.error(cancel),
+      );
+
+      await expectLater(repository.watch(), emitsError(same(cancel)));
     });
 
     test('setAppThemeMode preserves hidden migration fields', () async {
@@ -356,6 +393,59 @@ void main() {
           expect(failure.message, contains('Failed to save settings'));
         },
         (_) => fail('expected a Left[CacheFailure]'),
+      );
+    });
+  });
+
+  group('appSettingsProvider typed errors', () {
+    test('surfaces a Left failure as AsyncError and keeps defaults', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(
+            _FakeSettingsRepository(
+              Stream.value(
+                const Left<Failure, AppSettings>(
+                  CacheFailure('Failed to load settings: disk gone'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container.read(appSettingsProvider.future),
+        throwsA(
+          isA<CacheFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('Failed to load settings'),
+          ),
+        ),
+      );
+      expect(container.read(themeModeProvider), ThemeMode.system);
+    });
+
+    test('propagates Dio cancellation unchanged', () async {
+      final cancel = DioException(
+        requestOptions: RequestOptions(path: '/settings'),
+        type: DioExceptionType.cancel,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(
+            _FakeSettingsRepository(
+              Stream<Either<Failure, AppSettings>>.error(cancel),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container.read(appSettingsProvider.future),
+        throwsA(same(cancel)),
       );
     });
   });
@@ -390,3 +480,12 @@ class _MockSettingsCollection extends Mock
     implements IsarCollection<AppSettingsModel> {}
 
 class _MockRef extends Mock implements Ref {}
+
+class _FakeSettingsRepository extends Fake implements SettingsRepository {
+  _FakeSettingsRepository(this._stream);
+
+  final Stream<Either<Failure, AppSettings>> _stream;
+
+  @override
+  Stream<Either<Failure, AppSettings>> watch() => _stream;
+}

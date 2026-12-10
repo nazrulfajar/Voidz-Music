@@ -4,38 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
-import '../../data/models/app_settings_model.dart';
 import '../../di/settings_providers.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 
-/// Temporary model facade over the domain [AppSettings] stream.
-///
-/// Existing consumers and test overrides still speak [AppSettingsModel];
-/// migrating every override to the domain snapshot is a later GH #2
-/// wave. Writes never go through this facade: [SettingsController]
-/// patches through the domain [SettingsRepository], which loads and
-/// mutates the stored row inside one Isar transaction.
-final appSettingsProvider = StreamProvider<AppSettingsModel>((ref) {
-  return ref.watch(settingsRepositoryProvider).watch().map(_toModel);
+/// Publishes the immutable domain [AppSettings] snapshot. A typed load
+/// failure is rethrown via orThrow so Riverpod surfaces it as AsyncError
+/// and existing default/retry handling is unchanged; Dio cancellation
+/// from the repository propagates untouched.
+final appSettingsProvider = StreamProvider<AppSettings>((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watch()
+      .map((result) => result.orThrow());
 });
-
-AppSettingsModel _toModel(AppSettings settings) => AppSettingsModel()
-  ..enableYoutubeSource = settings.enableYoutubeSource
-  ..preferredAudioQuality = settings.preferredAudioQuality
-  ..maxCacheSizeBytes = settings.maxCacheSizeBytes
-  ..autoCacheEnabled = settings.autoCacheEnabled
-  ..wifiOnlyDownload = settings.wifiOnlyDownload
-  ..resumeOnStartup = settings.resumeOnStartup
-  ..audioFocusPause = settings.audioFocusPause
-  ..crossfadeSeconds = settings.crossfadeSeconds
-  ..appThemeMode = settings.appThemeMode
-  ..appLanguageMode = settings.appLanguageMode;
 
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
 final themeModeProvider = Provider<ThemeMode>((ref) {
