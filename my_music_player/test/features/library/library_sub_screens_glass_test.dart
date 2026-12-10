@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
@@ -23,10 +25,13 @@ import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
+
+class _MockCacheManager extends Mock implements CacheManager {}
 
 Track _track(String id, {bool cached = false}) {
   return Track(
@@ -70,6 +75,7 @@ void main() {
     List<Track> downloaded = const [],
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
+    CacheManager? cacheManager,
   }) {
     return [
       audioPlayerServiceProvider.overrideWithValue(audio),
@@ -89,6 +95,8 @@ void main() {
       playlistTracksProvider.overrideWith(
         (ref, playlist) async => playlistTracks,
       ),
+      if (cacheManager != null)
+        cacheManagerProvider.overrideWithValue(cacheManager),
     ];
   }
 
@@ -190,10 +198,41 @@ void main() {
     expect(row, findsOneWidget);
     expect(tester.widget<GlassSurface>(row).quality, GlassQuality.frosted);
     expect(
+      find.descendant(of: row, matching: find.byType(AppTrackTile)),
+      findsOneWidget,
+    );
+    expect(
       find.descendant(of: row, matching: find.byType(BackdropFilter)),
       findsNothing,
     );
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('downloaded row keeps play and remove callbacks', (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeTrackFromCache(track)).thenAnswer((_) async => true);
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+      ),
+    );
+
+    final row = find.byKey(const ValueKey('downloaded-row-glass-a'));
+    final tile = tester.widget<AppTrackTile>(
+      find.descendant(of: row, matching: find.byType(AppTrackTile)),
+    );
+    expect(tile.onTap, isNotNull);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+
+    verify(() => cache.removeTrackFromCache(track)).called(1);
   });
 
   testWidgets('playlists cards are frosted and never blur', (tester) async {
