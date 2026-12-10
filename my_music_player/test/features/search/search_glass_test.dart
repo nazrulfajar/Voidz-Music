@@ -315,9 +315,7 @@ void main() {
     expect(border.top.color, AppColors.dark.textSecondary);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(
-      (field.decoration!.focusedBorder! as OutlineInputBorder)
-          .borderSide
-          .color,
+      (field.decoration!.focusedBorder! as OutlineInputBorder).borderSide.color,
       AppColors.dark.focusedBorder,
     );
   });
