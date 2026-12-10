@@ -49,6 +49,7 @@ Track _track({
 }
 
 DeviceSongsSectionsInput _input({
+  required List<Track> tracks,
   String query = '',
   DeviceFilter filter = DeviceFilter.songs,
   String? selectedArtist,
@@ -57,6 +58,7 @@ DeviceSongsSectionsInput _input({
   String unknownAlbumLabel = 'Unknown Album',
 }) {
   return DeviceSongsSectionsInput(
+    tracks: tracks,
     query: query,
     filter: filter,
     selectedArtist: selectedArtist,
@@ -68,26 +70,18 @@ DeviceSongsSectionsInput _input({
 
 void main() {
   group('device songs sections (provider)', () {
-    final tracksSource = StateProvider<List<Track>>((ref) => const <Track>[]);
     late ProviderContainer container;
     final subs = <ProviderSubscription<dynamic>>[];
 
-    Future<DeviceSongsSections> read(DeviceSongsSectionsInput input) async {
+    DeviceSongsSections read(DeviceSongsSectionsInput input) {
       subs.add(
         container.listen(deviceSongsSectionsProvider(input), (_, __) {}),
       );
-      await container.read(deviceSongsProvider.future);
       return container.read(deviceSongsSectionsProvider(input));
     }
 
     setUp(() {
-      container = ProviderContainer(
-        overrides: [
-          deviceSongsProvider.overrideWith(
-            (ref) async => ref.watch(tracksSource),
-          ),
-        ],
-      );
+      container = ProviderContainer();
     });
 
     tearDown(() {
@@ -98,37 +92,37 @@ void main() {
       container.dispose();
     });
 
-    test('songs mode filters by query across title, artist and album',
-        () async {
-      container.read(tracksSource.notifier).state = [
+    test('songs mode filters by query across title, artist and album', () {
+      final tracks = [
         _track(id: '1', title: 'Sunset Drive'),
         _track(id: '2', title: 'Morning Light', album: 'Blue'),
         _track(id: '3', title: 'Ocean', artist: 'Baim'),
       ];
 
-      final all = await read(_input());
+      final all = read(_input(tracks: tracks));
       expect(all.mode, DeviceSongsSectionMode.songs);
       expect(all.songs.map((t) => t.sourceId), ['1', '2', '3']);
 
-      final byTitle = await read(_input(query: 'sunset'));
+      final byTitle = read(_input(tracks: tracks, query: 'sunset'));
       expect(byTitle.songs.map((t) => t.sourceId), ['1']);
 
-      final byAlbum = await read(_input(query: 'BLUE'));
+      final byAlbum = read(_input(tracks: tracks, query: 'BLUE'));
       expect(byAlbum.songs.map((t) => t.sourceId), ['2']);
 
-      final byArtist = await read(_input(query: 'baim'));
+      final byArtist = read(_input(tracks: tracks, query: 'baim'));
       expect(byArtist.songs.map((t) => t.sourceId), ['3']);
     });
 
-    test('artists mode groups, labels blanks and sorts by name', () async {
-      container.read(tracksSource.notifier).state = [
+    test('artists mode groups, labels blanks and sorts by name', () {
+      final tracks = [
         _track(id: '1', title: 'A', durationMs: 1000),
         _track(id: '2', title: 'B', durationMs: 2000, thumb: '/thumb.jpg'),
         _track(id: '3', title: 'C', artist: 'baim'),
         _track(id: '4', title: 'D', artist: '  '),
       ];
 
-      final sections = await read(_input(filter: DeviceFilter.artists));
+      final sections =
+          read(_input(tracks: tracks, filter: DeviceFilter.artists));
       expect(sections.mode, DeviceSongsSectionMode.artists);
       expect(sections.artistEntries.map((e) => e.key), [
         'baim',
@@ -140,19 +134,20 @@ void main() {
       expect(nadia.totalMs, 3000);
       expect(nadia.thumbnailPath, '/thumb.jpg');
 
-      final filtered =
-          await read(_input(filter: DeviceFilter.artists, query: 'nad'));
+      final filtered = read(
+          _input(tracks: tracks, filter: DeviceFilter.artists, query: 'nad'));
       expect(filtered.artistEntries.map((e) => e.key), ['Nadia']);
     });
 
-    test('albums mode groups with unknown labels and sorts by album', () async {
-      container.read(tracksSource.notifier).state = [
+    test('albums mode groups with unknown labels and sorts by album', () {
+      final tracks = [
         _track(id: '1', title: 'A', album: 'Night Roads'),
         _track(id: '2', title: 'B', album: 'blue'),
         _track(id: '3', title: 'C', album: null, artist: ''),
       ];
 
-      final sections = await read(_input(filter: DeviceFilter.albums));
+      final sections =
+          read(_input(tracks: tracks, filter: DeviceFilter.albums));
       expect(sections.mode, DeviceSongsSectionMode.albums);
       expect(sections.albumEntries.map((e) => e.key), [
         'blue|||Nadia',
@@ -160,8 +155,8 @@ void main() {
         'Unknown Album|||Unknown Artist',
       ]);
 
-      final byArtist = await read(
-        _input(filter: DeviceFilter.albums, query: 'nadia'),
+      final byArtist = read(
+        _input(tracks: tracks, filter: DeviceFilter.albums, query: 'nadia'),
       );
       expect(byArtist.albumEntries.map((e) => e.key), [
         'blue|||Nadia',
@@ -171,8 +166,8 @@ void main() {
 
     test(
       'artist albums sort by raw-first year, entry tracks by disc/track',
-      () async {
-        container.read(tracksSource.notifier).state = [
+      () {
+        final tracks = [
           _track(
             id: '1',
             title: 'Second Cut',
@@ -207,7 +202,7 @@ void main() {
           ),
         ];
 
-        final sections = await read(_input(selectedArtist: 'Cici'));
+        final sections = read(_input(tracks: tracks, selectedArtist: 'Cici'));
         expect(sections.mode, DeviceSongsSectionMode.artistAlbums);
         expect(sections.artistAlbumEntries.map((e) => e.key), [
           'Shifted|||Cici',
@@ -219,9 +214,8 @@ void main() {
       },
     );
 
-    test('album detail sorts by disc then track number, then filters',
-        () async {
-      container.read(tracksSource.notifier).state = [
+    test('album detail sorts by disc then track number, then filters', () {
+      final tracks = [
         _track(
           id: '1',
           title: 'Disc Two Opener',
@@ -246,26 +240,31 @@ void main() {
       ];
 
       final sections =
-          await read(_input(selectedAlbumKey: 'Night Roads|||Nadia'));
+          read(_input(tracks: tracks, selectedAlbumKey: 'Night Roads|||Nadia'));
       expect(sections.mode, DeviceSongsSectionMode.albumDetail);
       expect(sections.albumTracks.map((t) => t.sourceId), ['3', '2', '1']);
 
-      final filtered = await read(
-        _input(query: 'closer', selectedAlbumKey: 'Night Roads|||Nadia'),
+      final filtered = read(
+        _input(
+            tracks: tracks,
+            query: 'closer',
+            selectedAlbumKey: 'Night Roads|||Nadia'),
       );
       expect(filtered.albumTracks.map((t) => t.sourceId), ['2']);
 
-      final missing = await read(_input(selectedAlbumKey: 'Nope|||Nadia'));
+      final missing =
+          read(_input(tracks: tracks, selectedAlbumKey: 'Nope|||Nadia'));
       expect(missing.albumTracks, isEmpty);
     });
 
-    test('unknown labels come from the input locale', () async {
-      container.read(tracksSource.notifier).state = [
+    test('unknown labels come from the input locale', () {
+      final tracks = [
         _track(id: '1', title: 'A', artist: '', album: null),
       ];
 
-      final sections = await read(
+      final sections = read(
         _input(
+          tracks: tracks,
           filter: DeviceFilter.artists,
           unknownArtistLabel: 'Artis tidak dikenal',
           unknownAlbumLabel: 'Album tidak dikenal',
@@ -274,25 +273,28 @@ void main() {
       expect(sections.artistEntries.single.key, 'Artis tidak dikenal');
     });
 
-    test('memoized by input: same input reuses, new tracks recompute',
-        () async {
-      container.read(tracksSource.notifier).state = [
+    test('memoized by input: same input reuses, new tracks recompute', () {
+      final tracks = [
         _track(id: '1', title: 'A'),
       ];
 
-      final first = await read(_input());
-      final second = await read(_input());
+      final first = read(_input(tracks: tracks));
+      final second = read(_input(tracks: tracks));
       expect(identical(first, second), isTrue);
 
-      container.read(tracksSource.notifier).state = [
+      // A rescan emits a fresh list from the repository; a new list
+      // identity with the same query/selection must recompute.
+      final refreshedTracks = [
         _track(id: '1', title: 'A'),
         _track(id: '2', title: 'B'),
       ];
-      final afterTracksChange = await read(_input());
+      final afterTracksChange = read(_input(tracks: refreshedTracks));
       expect(identical(first, afterTracksChange), isFalse);
       expect(afterTracksChange.songs.map((t) => t.sourceId), ['1', '2']);
 
-      final afterQueryChange = await read(_input(query: 'a'));
+      final afterQueryChange = read(
+        _input(tracks: refreshedTracks, query: 'a'),
+      );
       expect(identical(afterTracksChange, afterQueryChange), isFalse);
     });
   });
@@ -325,7 +327,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final sub = container.listen(
-        deviceSongsSectionsProvider(_input()),
+        deviceSongsSectionsProvider(_input(tracks: _screenTracks)),
         (_, __) {},
       );
       addTearDown(sub.close);
@@ -340,7 +342,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final before = container.read(deviceSongsSectionsProvider(_input()));
+      final before = container
+          .read(deviceSongsSectionsProvider(_input(tracks: _screenTracks)));
       expect(find.text('Sunset Drive'), findsOneWidget);
 
       await tester.tap(find.text('Sunset Drive'));
@@ -350,7 +353,8 @@ void main() {
         container.read(playerControllerProvider).currentTrack?.sourceId,
         'device-1',
       );
-      final afterPlay = container.read(deviceSongsSectionsProvider(_input()));
+      final afterPlay = container
+          .read(deviceSongsSectionsProvider(_input(tracks: _screenTracks)));
       expect(identical(before, afterPlay), isTrue);
       Finder playingIcon(String title) => find.descendant(
             of: find.ancestor(
@@ -367,7 +371,9 @@ void main() {
       expect(find.text('Sunset Drive'), findsNothing);
       expect(find.text('Morning Light'), findsWidgets);
       final afterQuery = container.read(
-        deviceSongsSectionsProvider(_input(query: 'morning')),
+        deviceSongsSectionsProvider(
+          _input(tracks: _screenTracks, query: 'morning'),
+        ),
       );
       expect(identical(before, afterQuery), isFalse);
     });
