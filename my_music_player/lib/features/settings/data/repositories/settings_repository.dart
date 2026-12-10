@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:isar/isar.dart';
 
 import '../../../../core/constants/enums.dart';
@@ -21,9 +22,19 @@ class SettingsRepositoryImpl implements SettingsRepository {
   final Isar _isar;
 
   @override
-  Stream<AppSettings> watch() => _isar.appSettingsModels
-      .watchObject(1, fireImmediately: true)
-      .map((settings) => _toSnapshot(settings ?? AppSettingsModel()));
+  Stream<Either<Failure, AppSettings>> watch() async* {
+    try {
+      await for (final settings
+          in _isar.appSettingsModels.watchObject(1, fireImmediately: true)) {
+        yield Right<Failure, AppSettings>(
+          _toSnapshot(settings ?? AppSettingsModel()),
+        );
+      }
+    } catch (error) {
+      if (error is DioException && CancelToken.isCancel(error)) rethrow;
+      yield Left(CacheFailure('Failed to load settings: $error'));
+    }
+  }
 
   AppSettings _toSnapshot(AppSettingsModel model) => AppSettings(
         enableYoutubeSource: model.enableYoutubeSource,

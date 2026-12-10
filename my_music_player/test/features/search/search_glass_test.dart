@@ -13,8 +13,9 @@ import 'package:my_music_player/features/cache/data/datasources/cache_download_s
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -46,11 +47,9 @@ const _getLucky = Track(
   source: TrackSource.youtube,
 );
 
-SearchHistoryModel _history(int id, String query) {
-  return SearchHistoryModel()
-    ..id = id
-    ..query = query
-    ..timestamp = DateTime(2026, 11, 3);
+SearchHistoryEntry _history(int id, String query) {
+  return SearchHistoryEntry(
+      id: id, query: query, timestamp: DateTime(2026, 11, 3));
 }
 
 Future<void> _pumpSearch(
@@ -58,7 +57,7 @@ Future<void> _pumpSearch(
   List<dynamic> results = const [],
   String query = '',
   String filter = 'top',
-  List<SearchHistoryModel> history = const [],
+  List<SearchHistoryEntry> history = const [],
   double textScale = 1.0,
   bool disableAnimations = false,
   double chromeBottom = 0,
@@ -69,6 +68,8 @@ Future<void> _pumpSearch(
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
+  when(() => historyController.watch())
+      .thenAnswer((_) => Stream.value(Right(history)));
 
   final container = ProviderContainer(
     overrides: [
@@ -76,7 +77,6 @@ Future<void> _pumpSearch(
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
       searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
-      searchHistoryProvider.overrideWith((ref) => Stream.value(history)),
       searchHistoryRepositoryProvider.overrideWith(
         (ref) => historyController,
       ),

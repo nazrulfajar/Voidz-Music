@@ -1,10 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/browse_dtos.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -13,7 +11,6 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
-import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
@@ -27,7 +24,6 @@ import '../../../browse/domain/entities/browse_models.dart';
 import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/search_history_repository.dart';
 import '../providers/search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -90,9 +86,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     ref.read(searchQueryProvider.notifier).state = trimmed;
-    ref.read(searchHistoryRepositoryProvider).add(trimmed).then(
-          (result) => _logHistoryFailure(result),
-        );
+    ref.read(searchHistoryActionsProvider).add(trimmed);
   }
 
   @override
@@ -428,10 +422,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               AppSectionHeader(
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
-                onAction: () => ref
-                    .read(searchHistoryRepositoryProvider)
-                    .clear()
-                    .then((result) => _logHistoryFailure(result)),
+                onAction: () => ref.read(searchHistoryActionsProvider).clear(),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -684,10 +675,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: () => ref
-                        .read(searchHistoryRepositoryProvider)
-                        .delete(id)
-                        .then((result) => _logHistoryFailure(result)),
+                    onPressed: () =>
+                        ref.read(searchHistoryActionsProvider).delete(id),
                   ),
                 ),
               ),
@@ -1084,13 +1073,4 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
   }
-}
-
-/// History writes are fire-and-forget: a database failure is logged, never
-/// thrown into the widget tree.
-void _logHistoryFailure(Either<Failure, void> result) {
-  result.fold(
-    (failure) => appLogger.d('Search history write failed: ${failure.message}'),
-    (_) {},
-  );
 }

@@ -7,9 +7,11 @@ import '../entities/app_settings.dart';
 /// Domain contract for reading and changing the singleton app settings.
 ///
 /// Every write returns a typed [Failure] instead of throwing; a cancelled
-/// operation is rethrown untouched, never wrapped as a failure.
+/// operation is rethrown untouched, never wrapped as a failure. Reads
+/// follow the same rule per event: load errors arrive as a typed
+/// [Failure], while a Dio cancellation is rethrown untouched.
 abstract class SettingsRepository {
-  Stream<AppSettings> watch();
+  Stream<Either<Failure, AppSettings>> watch();
 
   Future<Either<Failure, void>> setEnableYoutubeSource(bool enabled);
   Future<Either<Failure, void>> setPreferredAudioQuality(
