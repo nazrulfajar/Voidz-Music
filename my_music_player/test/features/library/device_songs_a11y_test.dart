@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
@@ -17,7 +17,14 @@ import 'package:my_music_player/features/player/data/datasources/audio_player_se
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/widgets/app_artwork.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/library/presentation/providers/device_songs_sections_provider.dart';
+import 'package:my_music_player/features/library/presentation/widgets/device_songs_content_sliver.dart';
+import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
+import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
@@ -77,6 +84,72 @@ const _playlist = PlaylistDetails(
   tracks: _tracks,
 );
 
+/// Records queue calls without touching real playback.
+class _QueueStubPlayerController extends PlayerController {
+  _QueueStubPlayerController(Ref ref)
+      : super(
+          FakeAudioPlayerService(),
+          FakeApiService(),
+          FakeTrackRepository(),
+          FakeCacheDownloadService(),
+          ref,
+        );
+
+  final List<(String, bool)> enqueueCalls = [];
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {
+    enqueueCalls.add((track.sourceId, playNext));
+  }
+}
+
+/// Paragraph fit for [title] at its measured render width.
+///
+/// Rebuilds the painter the rendered [Text] used (style, scaler, maxLines,
+/// ellipsis) and also counts lines in the actual [RenderParagraph] boxes, so
+/// a truncated one-line title cannot pass on width alone.
+({
+  bool didExceedMaxLines,
+  int maxLines,
+  int painterLines,
+  int renderedLines,
+  TextOverflow? overflow,
+  double widestLine,
+  double width
+}) _paragraphFit(WidgetTester tester, String title) {
+  final finder = find.text(title);
+  final text = tester.widget<Text>(finder);
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  final context = tester.element(finder);
+  final painter = TextPainter(
+    text: TextSpan(text: title, style: text.style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.localeOf(context),
+    maxLines: text.maxLines,
+    ellipsis: text.overflow == TextOverflow.ellipsis ? '\u2026' : null,
+  );
+  try {
+    painter.layout(maxWidth: paragraph.size.width);
+    final lines = painter.computeLineMetrics();
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: title.length),
+    );
+    return (
+      didExceedMaxLines: painter.didExceedMaxLines,
+      maxLines: text.maxLines ?? 0,
+      painterLines: lines.length,
+      renderedLines: boxes.map((box) => box.top).toSet().length,
+      overflow: text.overflow,
+      widestLine:
+          lines.map((line) => line.width).reduce((a, b) => a > b ? a : b),
+      width: paragraph.size.width,
+    );
+  } finally {
+    painter.dispose();
+  }
+}
+
 void main() {
   late FakeAudioPlayerService audio;
   late FakeTrackRepository trackRepo;
@@ -116,10 +189,14 @@ void main() {
     ThemeMode themeMode = ThemeMode.dark,
     double textScale = 1.0,
     Locale locale = const Locale('id'),
+    List<Override> extraOverrides = const [],
   }) async {
     await pumpApp(
       tester,
-      ProviderScope(overrides: overrides(), child: screen),
+      ProviderScope(
+        overrides: [...overrides(), ...extraOverrides],
+        child: screen,
+      ),
       themeMode: themeMode,
       textScale: textScale,
       locale: locale,
@@ -132,6 +209,7 @@ void main() {
     ThemeMode themeMode = ThemeMode.dark,
     double textScale = 1.0,
     Locale locale = const Locale('id'),
+    List<Override> extraOverrides = const [],
   }) {
     return pumpScreen(
       tester,
@@ -139,6 +217,7 @@ void main() {
       themeMode: themeMode,
       textScale: textScale,
       locale: locale,
+      extraOverrides: extraOverrides,
     );
   }
 
@@ -204,6 +283,222 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('root device songs exposes explicit back with library fallback',
+      (tester) async {
+    await pumpDevice(tester);
+
+    expect(find.byType(AppBackButton), findsOneWidget);
+    final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.fallbackLocation, '/library');
+    // No inline handler at root: AppBackButton pops or uses the fallback.
+    expect(back.onPressed, isNull);
+    expect(find.bySemanticsLabel('Kembali'), findsOneWidget);
+  });
+
+  testWidgets('queue confirmations float above the app chrome', (tester) async {
+    late _QueueStubPlayerController player;
+    await pumpScreen(
+      tester,
+      const AppChromeInsets(bottom: 88, child: DeviceSongsScreen()),
+      extraOverrides: [
+        playerControllerProvider.overrideWith((ref) {
+          player = _QueueStubPlayerController(ref);
+          return player;
+        }),
+      ],
+    );
+
+    Future<void> choose(String action, String confirmation) async {
+      await tester.tap(find.bySemanticsLabel('Opsi lagu').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(find.text(confirmation), findsOneWidget);
+      final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snack.behavior, SnackBarBehavior.floating);
+      // 16dp base margin + 88dp measured chrome inset.
+      expect(snack.margin, const EdgeInsets.fromLTRB(16, 0, 16, 104));
+    }
+
+    await choose('Tambah ke antrean', 'Ditambahkan ke antrean');
+    expect(player.enqueueCalls, [('device-1', false)]);
+
+    // The messenger queues a second bar behind the visible one; clear it so
+    // the Play Next confirmation is the active bar.
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await choose('Putar berikutnya', 'Akan diputar berikutnya');
+    expect(player.enqueueCalls, [('device-1', false), ('device-1', true)]);
+  });
+
+  testWidgets('device song titles fit their paragraph at 200% in 360dp',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    const active = Track(
+      sourceId: 'device-active',
+      title: 'Morning Glass',
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 215000,
+      source: TrackSource.local,
+      localAudioPath: '/music/morning-glass.mp3',
+      fileSizeBytes: 5242880,
+      audioFormat: 'mp3',
+      bitrateKbps: 320,
+    );
+    const inactive = Track(
+      sourceId: 'device-inactive',
+      title: 'Golden Hour',
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 188000,
+      source: TrackSource.local,
+      localAudioPath: '/music/golden-hour.mp3',
+      fileSizeBytes: 4194304,
+      audioFormat: 'm4a',
+      bitrateKbps: 256,
+    );
+    const longTitle =
+        'A very long morning glass golden hour song title that keeps going';
+
+    Future<void> pumpSliver(
+      DeviceSongsSections sections, {
+      double textScale = 2.0,
+      String currentSourceId = 'device-active',
+    }) async {
+      await pumpApp(
+        tester,
+        ProviderScope(
+          child: CustomScrollView(
+            slivers: [
+              DeviceSongsContentSliver(
+                sections: sections,
+                scanCompleted: true,
+                currentSourceId: currentSourceId,
+                onScanNow: () {},
+                onSearchMusic: () {},
+                onSelectArtist: (_) {},
+                onSelectAlbum: (_) {},
+                onShowOptions: (_, __) {},
+                onPlayTrack: (_, __) {},
+              ),
+            ],
+          ),
+        ),
+        textScale: textScale,
+        locale: const Locale('id'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    const modes = [
+      DeviceSongsSections(
+        mode: DeviceSongsSectionMode.songs,
+        trackCount: 2,
+        songs: [active, inactive],
+      ),
+      DeviceSongsSections(
+        mode: DeviceSongsSectionMode.albumDetail,
+        trackCount: 2,
+        albumTracks: [active, inactive],
+      ),
+    ];
+    for (final sections in modes) {
+      await pumpSliver(sections);
+
+      // The visible badge no longer competes with the title; the trailing
+      // equalizer icon keeps the now-playing semantics.
+      expect(find.byType(NowPlayingBadge), findsNothing);
+      // Merged into the row container label (AppTrackTile semantics).
+      expect(find.bySemanticsLabel(RegExp('Sedang diputar')), findsWidgets);
+      // The inactive row keeps its options affordance beside the title.
+      expect(find.bySemanticsLabel('Opsi lagu'), findsOneWidget);
+      expect(find.byType(AppArtwork), findsNWidgets(2));
+      expect(
+        tester.getSize(find.byType(AppArtwork).first),
+        const Size(48, 48),
+      );
+      expect(
+        tester.getSize(find.byType(AppArtwork).last),
+        const Size(48, 48),
+      );
+      expect(
+        tester.getSize(find.byType(AppTrackTile).first).height,
+        greaterThanOrEqualTo(72),
+      );
+      for (final title in ['Morning Glass', 'Golden Hour']) {
+        final fit = _paragraphFit(tester, title);
+        expect(fit.width, greaterThan(0), reason: title);
+        expect(
+          fit.widestLine,
+          lessThanOrEqualTo(fit.width + 0.5),
+          reason: '$title widest line exceeds its measured width',
+        );
+        expect(
+          fit.didExceedMaxLines,
+          isFalse,
+          reason: '$title truncated at 360dp/200% (width ${fit.width})',
+        );
+        expect(
+          fit.painterLines,
+          inInclusiveRange(2, fit.maxLines),
+          reason: '$title should wrap at 200%, not ellipsize',
+        );
+        expect(
+          fit.renderedLines,
+          fit.painterLines,
+          reason: '$title rendered lines differ from its painter',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    // Normal scale keeps the one-line layout.
+    await pumpSliver(modes.first, textScale: 1.0);
+    for (final title in ['Morning Glass', 'Golden Hour']) {
+      final fit = _paragraphFit(tester, title);
+      expect(fit.maxLines, 1, reason: title);
+      expect(fit.overflow, TextOverflow.ellipsis, reason: title);
+    }
+    expect(tester.takeException(), isNull);
+
+    // Very long titles still ellipsize within the wrapped cap at 200%.
+    const longTrack = Track(
+      sourceId: 'device-long',
+      title: longTitle,
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 215000,
+      source: TrackSource.local,
+      localAudioPath: '/music/long.mp3',
+      fileSizeBytes: 5242880,
+      audioFormat: 'mp3',
+      bitrateKbps: 320,
+    );
+    await pumpSliver(
+      const DeviceSongsSections(
+        mode: DeviceSongsSectionMode.songs,
+        trackCount: 1,
+        songs: [longTrack],
+      ),
+      currentSourceId: 'device-long',
+    );
+    final longFit = _paragraphFit(tester, longTitle);
+    expect(longFit.overflow, TextOverflow.ellipsis);
+    expect(
+      longFit.didExceedMaxLines,
+      isTrue,
+      reason: 'long title should ellipsize, not grow unbounded',
+    );
+    expect(longFit.painterLines, longFit.maxLines);
+    expect(longFit.maxLines, inInclusiveRange(2, 3));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets('light theme uses the glass scaffold and text tokens',
