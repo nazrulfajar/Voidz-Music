@@ -7,6 +7,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/widgets/glass_filter_chip.dart';
 import 'device_songs_helpers.dart';
 
 /// Play/shuffle actions shown while drilling into an artist or album.
@@ -135,17 +136,17 @@ class DeviceSongsFilterChips extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _GlassFilterChip(
+                  GlassFilterChip(
                     label: '${l10n.searchFilterSongs} • ${tracks.length}',
                     selected: filter == DeviceFilter.songs,
                     onSelected: () => onFilterChanged(DeviceFilter.songs),
                   ),
-                  _GlassFilterChip(
+                  GlassFilterChip(
                     label: '${l10n.searchFilterArtists} • ${artists.length}',
                     selected: filter == DeviceFilter.artists,
                     onSelected: () => onFilterChanged(DeviceFilter.artists),
                   ),
-                  _GlassFilterChip(
+                  GlassFilterChip(
                     label: '${l10n.searchFilterAlbums} • ${albums.length}',
                     selected: filter == DeviceFilter.albums,
                     onSelected: () => onFilterChanged(DeviceFilter.albums),
@@ -232,45 +233,6 @@ class DeviceSongsPlayAllBar extends StatelessWidget {
           },
           loading: () => const SizedBox.shrink(),
           error: (_, __) => const SizedBox.shrink(),
-        ),
-      ),
-    );
-  }
-}
-
-/// Device filter chip on the v3 chip tokens. Chips never blur (§0.2).
-class _GlassFilterChip extends StatelessWidget {
-  const _GlassFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = AppGlass.of(context);
-    final t = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        backgroundColor: glass.chipSubtleFill,
-        selectedColor: glass.chipSelectedFill,
-        labelStyle: TextStyle(
-          color: selected ? t.textPrimary : t.textSecondary,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-        ),
-        side: BorderSide(
-          color: selected ? glass.chipSelectedBorder : glass.chipSubtleBorder,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.full),
         ),
       ),
     );
