@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../data/models/search_history_model.dart';
-import '../../data/repositories/search_history_repository.dart';
+import '../../di/search_providers.dart';
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 final searchFilterProvider = StateProvider<String>((ref) => 'top');
@@ -93,5 +94,17 @@ final searchStateProvider = Provider.autoDispose<SearchState>((ref) {
 
 final searchHistoryProvider =
     StreamProvider.autoDispose<List<SearchHistoryModel>>((ref) {
-  return ref.watch(searchHistoryRepositoryProvider).watch();
+  // shortcut: temporary model adapter until fixtures migrate in wave 2;
+  // typed failures/cancellation pass through [Either.orThrow] unchanged.
+  return ref.watch(searchHistoryRepositoryProvider).watch().map(
+        (either) => either
+            .orThrow()
+            .map(
+              (entry) => SearchHistoryModel()
+                ..id = entry.id
+                ..query = entry.query
+                ..timestamp = entry.timestamp,
+            )
+            .toList(),
+      );
 });

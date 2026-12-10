@@ -1,0 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/isar_provider.dart';
+import '../data/repositories/search_history_repository.dart';
+import '../domain/repositories/search_history_repository.dart';
+
+/// Dependency-injection surface for the search feature.
+final searchHistoryRepositoryProvider =
+    Provider<SearchHistoryRepository>((ref) {
+  return SearchHistoryRepositoryImpl(ref.watch(isarProvider));
+});
