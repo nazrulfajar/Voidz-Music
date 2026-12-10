@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
@@ -27,13 +28,13 @@ class _StubSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
-    return const <Map<String, dynamic>>[];
+    return const <SearchBrowseResult>[];
   }
 }
 

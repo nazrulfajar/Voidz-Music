@@ -39,8 +39,8 @@ final class SearchError extends SearchState {
 final class SearchData extends SearchState {
   const SearchData(this.items, {this.isLoadingMore = false});
 
-  /// Either [Track]s or the raw artist/album/playlist maps returned by the
-  /// API; the screen narrows each item with `is` checks.
+  /// Either [Track]s (songs filter) or typed browse search results; the
+  /// screen narrows each item by type.
   final List<Object> items;
 
   /// True while the current result set is loading an extra page.

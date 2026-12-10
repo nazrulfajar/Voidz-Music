@@ -53,7 +53,7 @@ class ApiService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
@@ -61,13 +61,31 @@ class ApiService {
   }) async {
     try {
       final results = await _music.search(query, filter: filter, limit: limit);
-      return results.whereType<Map<String, dynamic>>().toList();
+      return results
+          .whereType<Map<String, dynamic>>()
+          .map((json) => _parseBrowseResult(json, filter))
+          .toList();
     } catch (error) {
       throw _mapped(
         error,
         context: 'Gagal mencari $filter',
         resolver: false,
       );
+    }
+  }
+
+  /// Parses one entry; a malformed entry becomes a placeholder so the
+  /// remaining results, their order, and the count are preserved.
+  /// Whole-search failures (including cancellation) never reach here:
+  /// they come from the awaited search above and go through [_mapped].
+  static SearchBrowseResult _parseBrowseResult(
+    Map<String, dynamic> json,
+    String filter,
+  ) {
+    try {
+      return SearchBrowseResult.fromJson(json, filter: filter);
+    } catch (_) {
+      return const SearchUnparseableResult();
     }
   }
 
