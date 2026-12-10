@@ -30,7 +30,7 @@ import 'features/player/presentation/providers/player_controller.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
-import 'features/library/data/models/play_history_model.dart';
+import 'shared/data/models/play_history_model.dart';
 import 'features/search/data/models/search_history_model.dart';
 import 'features/player/data/repositories/track_repository_impl.dart'
     show TrackRepositoryImpl;

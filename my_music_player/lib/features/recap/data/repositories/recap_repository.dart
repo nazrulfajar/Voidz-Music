@@ -5,7 +5,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/data/models/track_model.dart';
-import '../../../library/data/models/play_history_model.dart';
+import '../../../../shared/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
 import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
