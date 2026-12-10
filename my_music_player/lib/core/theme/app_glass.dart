@@ -183,28 +183,30 @@ class AppGlass {
     ],
     bloomWhite: Color(0x4DFFFFFF),
     bloomCold: Color(0xA6B7D6E8),
-    // The card hairline was raised from 14% to 18% after the light
-    // contrast audit (#6): at 14% it measured 1.36:1 against the card
-    // composite, weaker than the verified dark hairline (1.47:1). §0.2
-    // light remains provisional until the device audit closes.
+    // Device audit (#6, Vivo): secondary text already held AA over every
+    // composite (worst 5.88:1 on the opaque surface), but the hairlines
+    // washed out on the near-white gradient (card 1.48:1, chrome 1.29:1,
+    // subtle chip 1.24:1). Borders were raised to 30%/25%/30%/20% ink;
+    // fills, blooms and gradient stay translucent as audited. §0.2 light
+    // remains provisional until the after-fix device capture closes it.
     card: GlassRecipe(
       fill: Color(0x99FFFFFF),
-      border: Color(0x2E0A1018),
+      border: Color(0x4D0A1018),
       blurSigma: 16,
       shadow: AppShadows.none,
     ),
     chrome: GlassRecipe(
       fill: Color(0xCCFFFFFF),
-      border: Color(0x1F0A1018),
+      border: Color(0x400A1018),
       blurSigma: 26,
       shadow: AppShadows.glassChromeLight,
     ),
     // Chips do not blur. Tinted borders match the card/chrome hairline so
     // selected and subtle states stay visible on the light gradient.
     chipSelectedFill: Color(0xD9FFFFFF),
-    chipSelectedBorder: Color(0x2E0A1018),
+    chipSelectedBorder: Color(0x4D0A1018),
     chipSubtleFill: Color(0xCCFFFFFF),
-    chipSubtleBorder: Color(0x1A0A1018),
+    chipSubtleBorder: Color(0x330A1018),
     statusSuccess: Color(0xFF0F7A55),
     statusWarning: Color(0xFF8A5A00),
     statusError: Color(0xFFB3263A),

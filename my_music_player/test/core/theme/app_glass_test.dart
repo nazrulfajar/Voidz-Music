@@ -59,12 +59,12 @@ void main() {
       expect(tokens.bloomCold, const Color(0xA6B7D6E8));
 
       expect(tokens.card.fill, const Color(0x99FFFFFF));
-      expect(tokens.card.border, const Color(0x2E0A1018));
+      expect(tokens.card.border, const Color(0x4D0A1018));
       expect(tokens.card.blurSigma, 16);
       expect(tokens.card.shadow, isEmpty);
 
       expect(tokens.chrome.fill, const Color(0xCCFFFFFF));
-      expect(tokens.chrome.border, const Color(0x1F0A1018));
+      expect(tokens.chrome.border, const Color(0x400A1018));
       expect(tokens.chrome.blurSigma, 26);
       final chromeShadow = tokens.chrome.shadow.single;
       expect(chromeShadow.color, const Color(0x1F0A1018));
@@ -160,6 +160,72 @@ void main() {
       );
       expect(
         _contrastRatio(AppColors.light.textSecondary, subtleComposite),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    test('light boundaries stay visible on every gradient stop (#6)', () {
+      // Device audit (#6): the provisional hairlines washed out on the
+      // near-white gradient (card border 1.48:1, chrome 1.29:1, subtle chip
+      // 1.24:1). Boundaries must stay clearly visible over every stop.
+      for (final stop in AppGlass.light.gradientStops) {
+        final card = Color.alphaBlend(AppGlass.light.card.fill, stop);
+        final chrome = Color.alphaBlend(AppGlass.light.chrome.fill, stop);
+        final selected =
+            Color.alphaBlend(AppGlass.light.chipSelectedFill, stop);
+        final subtle = Color.alphaBlend(AppGlass.light.chipSubtleFill, stop);
+
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.card.border, card),
+            card,
+          ),
+          greaterThanOrEqualTo(1.9),
+          reason: 'card border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chrome.border, chrome),
+            chrome,
+          ),
+          greaterThanOrEqualTo(1.7),
+          reason: 'chrome border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chipSelectedBorder, selected),
+            selected,
+          ),
+          greaterThanOrEqualTo(1.9),
+          reason: 'selected chip border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chipSubtleBorder, subtle),
+            subtle,
+          ),
+          greaterThanOrEqualTo(1.5),
+          reason: 'subtle chip border over $stop',
+        );
+      }
+    });
+
+    test('light secondary text holds AA over the cold bloom centre (#6)', () {
+      // Worst real composite: card/chrome over the bloomCold centre painted
+      // on the darkest gradient stop, not just the bare stop.
+      final background = Color.alphaBlend(
+        AppGlass.light.bloomCold,
+        AppGlass.light.gradientStops.last,
+      );
+      final card = Color.alphaBlend(AppGlass.light.card.fill, background);
+      final chrome = Color.alphaBlend(AppGlass.light.chrome.fill, background);
+
+      expect(
+        _contrastRatio(AppColors.light.textSecondary, card),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrastRatio(AppColors.light.textSecondary, chrome),
         greaterThanOrEqualTo(4.5),
       );
     });
