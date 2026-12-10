@@ -139,7 +139,7 @@ jobs:
       # Only a tag push publishes a release.
       - name: Create GitHub Release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Voidz Music ${{ github.ref_name }}
           files: |
