@@ -25,7 +25,6 @@ const Set<String> _presentationDataImplAllowlist = {
   // PlayerController takes the audio/cache services by type; splitting the
   // controller is wave B.
   'features/player/presentation/providers/player_controller.dart',
-  'features/player/presentation/providers/sleep_timer_provider.dart',
 };
 
 /// Normalizes a package or relative import to a lib-relative path.
