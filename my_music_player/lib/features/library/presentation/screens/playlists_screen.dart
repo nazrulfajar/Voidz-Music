@@ -83,7 +83,7 @@ class PlaylistsScreen extends ConsumerWidget {
     final tokens = AppColors.of(context);
     final action = await showModalBottomSheet<_PlaylistAction>(
       context: context,
-      backgroundColor: tokens.row,
+      backgroundColor: tokens.panel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.xxxl),

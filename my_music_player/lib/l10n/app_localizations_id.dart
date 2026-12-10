@@ -183,6 +183,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Gagal memuat pengaturan';
+
+  @override
   String get commonPlay => 'Putar';
 
   @override

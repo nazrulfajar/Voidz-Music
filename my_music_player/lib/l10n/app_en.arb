@@ -83,6 +83,7 @@
   "settingsVersion": "Version",
   "settingsLicenses": "Licenses",
   "settingsError": "Error: {message}",
+  "settingsLoadError": "Could not load settings",
   "@settingsError": {
     "placeholders": {
       "message": {

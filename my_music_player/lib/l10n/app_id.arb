@@ -48,6 +48,7 @@
   "settingsVersion": "Versi",
   "settingsLicenses": "Lisensi",
   "settingsError": "Galat: {message}",
+  "settingsLoadError": "Gagal memuat pengaturan",
   "commonPlay": "Putar",
   "commonPlayAll": "Putar Semua",
   "commonShuffle": "Acak",

@@ -107,7 +107,7 @@ class RecentlyPlayedScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final action = await showModalBottomSheet<_RecentAction>(
       context: context,
-      backgroundColor: tokens.row,
+      backgroundColor: tokens.panel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.xxxl),

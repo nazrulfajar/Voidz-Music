@@ -386,6 +386,12 @@ abstract class AppLocalizations {
   /// **'Error: {message}'**
   String settingsError(String message);
 
+  /// No description provided for @settingsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load settings'**
+  String get settingsLoadError;
+
   /// No description provided for @commonPlay.
   ///
   /// In en, this message translates to:

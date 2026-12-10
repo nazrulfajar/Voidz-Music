@@ -184,6 +184,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Could not load settings';
+
+  @override
   String get commonPlay => 'Play';
 
   @override
