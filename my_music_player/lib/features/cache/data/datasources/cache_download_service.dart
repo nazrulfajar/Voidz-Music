@@ -195,28 +195,20 @@ class CacheDownloadService {
   Future<_RefreshedStream?> _refreshStream(Track track, String? quality) async {
     try {
       final api = _ref.read(apiServiceProvider);
-      final fresh = await api.resolve(
+      final fresh = await api.resolveStream(
         track.sourceId,
         source: track.source.name,
         quality: quality ?? 'medium',
       );
-      final newUrl = fresh['stream_url'] as String?;
-      if (newUrl == null || newUrl.isEmpty) return null;
-      final rawHeaders = fresh['headers'];
-      final headers = rawHeaders == null
-          ? null
-          : (rawHeaders as Map).map<String, String>(
-              (key, value) => MapEntry(key.toString(), value.toString()),
-            );
       return _RefreshedStream(
-        newUrl,
-        headers,
+        fresh.streamUrl,
+        fresh.headers,
         track.copyWith(
-          streamUrl: newUrl,
-          streamUrlExpiresAt: DateTime.tryParse(fresh['expires_at'] ?? ''),
-          audioFormat: fresh['format'] ?? track.audioFormat,
-          bitrateKbps: fresh['bitrate_kbps'] ?? track.bitrateKbps,
-          fileSizeBytes: fresh['file_size_bytes'] ?? track.fileSizeBytes,
+          streamUrl: fresh.streamUrl,
+          streamUrlExpiresAt: fresh.expiresAt,
+          audioFormat: fresh.format ?? track.audioFormat,
+          bitrateKbps: fresh.bitrateKbps ?? track.bitrateKbps,
+          fileSizeBytes: fresh.fileSizeBytes ?? track.fileSizeBytes,
         ),
       );
     } catch (e) {

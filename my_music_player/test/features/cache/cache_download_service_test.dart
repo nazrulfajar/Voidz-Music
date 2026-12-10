@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/di/lyrics_providers.dart';
@@ -57,6 +58,36 @@ class _ResolvingApiService extends FakeApiService {
     }
     calls++;
     return responses[(calls - 1).clamp(0, responses.length - 1)];
+  }
+}
+
+/// Answers only the typed entry point; the legacy map entry fails loudly
+/// so a caller still on `resolve()` cannot pass by accident.
+class _TypedResolvingApiService extends FakeApiService {
+  _TypedResolvingApiService(this.result);
+
+  final ResolvedStream result;
+  int streamCalls = 0;
+  int legacyCalls = 0;
+
+  @override
+  Future<ResolvedStream> resolveStream(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) async {
+    streamCalls++;
+    return result;
+  }
+
+  @override
+  Future<Map<String, dynamic>> resolve(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) async {
+    legacyCalls++;
+    throw StateError('legacy resolve must not be used by CacheDownloadService');
   }
 }
 
@@ -426,5 +457,49 @@ void main() {
     expect(await cachedFile('a_high_opus.opus.part').exists(), isFalse);
     expect(await cachedFile('a_high_opus.opus').exists(), isFalse);
     expect(trackRepo.tracks['a']?.isCached, isFalse);
+  });
+
+  test(
+      'retry re-resolve uses resolveStream and keeps track metadata when '
+      'typed optionals are absent', () async {
+    var calls = 0;
+    adapter = FakeHttpAdapter((options) async {
+      calls++;
+      if (calls == 1) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      }
+      // Fresh typed URL, and no fresh headers: the download must fall back
+      // to the stored headersFor entry ('old-agent'), not an empty map.
+      expect(options.uri.toString(), contains('fresh=1'));
+      expect(options.headers['User-Agent'], 'old-agent');
+      return ResponseBody(Stream.value(_bytes(300000, 6)), HttpStatus.ok);
+    });
+
+    final api = _TypedResolvingApiService(
+      const ResolvedStream(streamUrl: 'https://stream.example/a?fresh=1'),
+    );
+    final service = buildService(api: api);
+    final track = _track().copyWith(bitrateKbps: 96);
+    trackRepo.tracks['a'] = track;
+    service.setTargetTracks([track]);
+    await _waitFor(
+      () => calls >= 2,
+      description: 'the retried HTTP request',
+    );
+    await _waitFor(
+      () => !service.isDownloading('a'),
+      description: 'track a to finish downloading',
+    );
+
+    expect(api.streamCalls, 1);
+    expect(api.legacyCalls, 0);
+    expect(trackRepo.tracks['a']?.isCached, isTrue);
+    // This site fell back to the track's previous metadata when the
+    // resolver omitted it.
+    expect(trackRepo.tracks['a']?.audioFormat, 'opus');
+    expect(trackRepo.tracks['a']?.bitrateKbps, 96);
   });
 }
