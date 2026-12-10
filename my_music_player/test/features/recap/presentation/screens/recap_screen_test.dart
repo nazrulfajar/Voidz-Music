@@ -7,6 +7,8 @@ import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';
@@ -23,6 +25,7 @@ void main() {
     int month = 10,
     Recap? recap,
     Locale locale = const Locale('id'),
+    List<Override> extraOverrides = const [],
   }) async {
     lastQuery = null;
     await pumpApp(
@@ -38,6 +41,7 @@ void main() {
           return recap ?? Recap.empty(query.year);
         }),
         recapYearsProvider.overrideWith((ref) async => [2026, 2025]),
+        ...extraOverrides,
       ],
     );
     await tester.pumpAndSettle();
@@ -132,6 +136,77 @@ void main() {
     expect(find.text('Lagu Unik'), findsOneWidget);
     expect(find.text('#1 PALING SERING 2026'), findsOneWidget);
     expect(find.text('9× diputar'), findsWidgets);
+  });
+
+  testWidgets('tapping recap tracks plays them through the playback seam',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    const first = Track(
+      sourceId: 'recap-1',
+      title: 'Night Drive',
+      artist: 'Aurora',
+      durationMs: 215000,
+      source: TrackSource.youtube,
+    );
+    const second = Track(
+      sourceId: 'recap-2',
+      title: 'Cold Light',
+      artist: 'Aurora',
+      durationMs: 198000,
+      source: TrackSource.youtube,
+    );
+    const recap = Recap(
+      year: 2026,
+      mostPlayed: first,
+      mostPlayedCount: 9,
+      topSongs: [first, second],
+      topSongCounts: [9, 5],
+      topArtists: [],
+      topAlbums: [],
+      totalPlays: 45,
+      totalTracks: 12,
+    );
+
+    await pumpRecap(
+      tester,
+      recap: recap,
+      extraOverrides: [
+        playbackStateProvider.overrideWithValue(
+          PlayerState(currentTrack: first),
+        ),
+        playbackCommandsProvider.overrideWithValue(commands),
+      ],
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Night Drive').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Night Drive').first);
+    await tester.pump();
+    expect(commands.playedTrack?.sourceId, 'recap-1');
+    expect(
+      commands.playedQueue?.map((track) => track.sourceId).toList(),
+      ['recap-1'],
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Cold Light'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    // The state seam marks the current track's tile as playing.
+    expect(find.byIcon(Icons.equalizer), findsOneWidget);
+    await tester.tap(find.text('Cold Light'));
+    await tester.pump();
+    expect(commands.playedTrack?.sourceId, 'recap-2');
+    expect(
+      commands.playedQueue?.map((track) => track.sourceId).toList(),
+      ['recap-1', 'recap-2'],
+    );
   });
 
   group('Recap back navigation', () {
@@ -267,6 +342,26 @@ void main() {
       );
     });
   });
+}
+
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Track? playedTrack;
+  List<Track>? playedQueue;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    playedTrack = track;
+    playedQueue = queue;
+  }
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {}
 }
 
 class _Stub extends StatelessWidget {
