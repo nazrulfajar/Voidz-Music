@@ -1,17 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/device_songs_provider.dart';
 import '../widgets/device_songs_helpers.dart';
 
 /// Inputs selecting one device-songs section.
 ///
-/// Tracks are deliberately not part of the input: they come from
-/// [deviceSongsProvider], which this provider watches, so a rescan
-/// recomputes the section while playback-only rebuilds reuse it. The
-/// unknown-label strings key the grouping to the active locale.
+/// [DeviceSongsScreen] passes the tracks snapshot it already watches, so a
+/// rescan (which emits a fresh list) recomputes the section while
+/// playback-only rebuilds reuse it. The unknown-label strings key the
+/// grouping to the active locale.
 class DeviceSongsSectionsInput {
   const DeviceSongsSectionsInput({
+    required this.tracks,
     required this.query,
     required this.filter,
     required this.selectedArtist,
@@ -20,6 +20,10 @@ class DeviceSongsSectionsInput {
     required this.unknownAlbumLabel,
   });
 
+  /// Tracks snapshot, compared by identity (see ==): the repository
+  /// returns a fresh list per read, so identity is the refresh signal.
+  /// Mutating this list in place will not invalidate the cache.
+  final List<Track> tracks;
   final String query;
   final DeviceFilter filter;
   final String? selectedArtist;
@@ -30,6 +34,7 @@ class DeviceSongsSectionsInput {
   @override
   bool operator ==(Object other) =>
       other is DeviceSongsSectionsInput &&
+      identical(tracks, other.tracks) &&
       other.query == query &&
       other.filter == filter &&
       other.selectedArtist == selectedArtist &&
@@ -39,6 +44,7 @@ class DeviceSongsSectionsInput {
 
   @override
   int get hashCode => Object.hash(
+        identityHashCode(tracks),
         query,
         filter,
         selectedArtist,
@@ -102,14 +108,13 @@ class DeviceSongsSections {
 
 /// Memoized sections for the device songs screen.
 ///
-/// Keyed by [DeviceSongsSectionsInput] via the family and invalidated only
-/// when [deviceSongsProvider] emits new tracks, so playback rebuilds that
-/// keep the same input reuse the identical [DeviceSongsSections] instance.
-final deviceSongsSectionsProvider = Provider.autoDispose
-    .family<DeviceSongsSections, DeviceSongsSectionsInput>((ref, input) {
-  final tracks = ref.watch(deviceSongsProvider).valueOrNull ?? const <Track>[];
-  return computeDeviceSongsSections(tracks, input);
-});
+/// Keyed by [DeviceSongsSectionsInput] via the family; the screen passes
+/// the tracks snapshot it already watches, so playback rebuilds that keep
+/// the same input reuse the identical [DeviceSongsSections] instance.
+final deviceSongsSectionsProvider =
+    Provider.autoDispose.family<DeviceSongsSections, DeviceSongsSectionsInput>(
+  (_, input) => computeDeviceSongsSections(input),
+);
 
 /// Pure grouping/filtering/sorting behind [deviceSongsSectionsProvider].
 ///
@@ -117,9 +122,9 @@ final deviceSongsSectionsProvider = Provider.autoDispose
 /// during `build`, including the artist-albums sort keying on the year of
 /// each album's first grouped (unsorted) track.
 DeviceSongsSections computeDeviceSongsSections(
-  List<Track> tracks,
   DeviceSongsSectionsInput input,
 ) {
+  final tracks = input.tracks;
   final mode = _modeOf(input);
   return switch (mode) {
     DeviceSongsSectionMode.songs => DeviceSongsSections(
