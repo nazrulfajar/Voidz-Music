@@ -528,6 +528,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('keyboard inset shrinks the route body only once',
+      (tester) async {
+    await _pumpShell(tester, withTrack: true);
+
+    final before = tester.getCenter(find.text('home-page'));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    // The route scaffold must absorb the 300dp keyboard inset exactly
+    // once. If the AppChrome host scaffold also resizes, the body shrinks
+    // by 600 and the route content is squeezed into the top of the screen
+    // leaving a blank area above the keyboard.
+    final after = tester.getCenter(find.text('home-page'));
+    expect(after.dy, closeTo(before.dy - 150, 1));
+  });
+
   testWidgets('keyboard hides the wide-screen navigation rail', (tester) async {
     await _pumpShell(
       tester,
