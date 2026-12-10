@@ -114,8 +114,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
       if (context.mounted) Navigator.pop(context); // close loading
 
-      if (results.isNotEmpty && results.first['browse_id'] != null) {
-        final id = results.first['browse_id'];
+      if (results.isNotEmpty && results.first.browseId != null) {
+        final id = results.first.browseId;
         if (context.mounted) {
           // Premium: canonical push, player stays — no Navigator.pop(player)
           context.push('/artist/$id');
@@ -156,8 +156,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
       if (context.mounted) Navigator.pop(context); // close loading
 
-      if (results.isNotEmpty && results.first['browse_id'] != null) {
-        final id = results.first['browse_id'];
+      if (results.isNotEmpty && results.first.browseId != null) {
+        final id = results.first.browseId;
         if (context.mounted) {
           context.push('/album/$id');
         }

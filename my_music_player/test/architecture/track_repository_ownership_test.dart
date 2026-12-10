@@ -9,7 +9,10 @@ import 'package:my_music_player/features/player/di/player_providers.dart'
     as legacy_di;
 import 'package:my_music_player/features/player/domain/repositories/track_repository.dart'
     as legacy;
+import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart'
+    as legacy_device;
 import 'package:my_music_player/shared/domain/repositories/track_repository.dart';
+import 'package:my_music_player/shared/providers/device_songs_provider.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 
 class _StubTrackRepository extends Mock implements TrackRepository {}
@@ -88,9 +91,13 @@ void main() {
             'play_history_recorder.dart': [
           'shared/domain/repositories/track_repository.dart',
         ],
+        'lib/shared/providers/device_songs_provider.dart': [
+          'track_repository_provider.dart',
+          '../data/datasources/local_audio_datasource.dart',
+        ],
         'lib/features/player/presentation/providers/'
             'device_songs_provider.dart': [
-          'shared/providers/track_repository_provider.dart',
+          'shared/providers/device_songs_provider.dart',
         ],
       };
       const forbidden = <String, List<String>>{
@@ -116,8 +123,6 @@ void main() {
             'play_history_recorder.dart': [
           "import '../../domain/repositories/track_repository.dart';",
         ],
-        // device_songs_provider keeps player/di for
-        // localAudioDataSourceProvider (a later wave), so no entry here.
       };
       expected.forEach((path, imports) {
         final source = _read(path);
@@ -129,6 +134,50 @@ void main() {
               reason: '$path must not import $bad');
         }
       });
+    });
+
+    test('device scan seam is defined in shared, forwarded by player', () {
+      final canonical =
+          _read('lib/shared/providers/device_songs_provider.dart');
+      expect(canonical, contains('final deviceSongsProvider'));
+      expect(canonical, contains('final deviceScanControllerProvider'));
+      expect(canonical, contains('final devicePermissionStatusProvider'));
+      expect(canonical, contains('final localAudioDataSourceProvider'));
+      expect(canonical, isNot(contains('features/')));
+
+      final shim = _read(
+        'lib/features/player/presentation/providers/device_songs_provider.dart',
+      );
+      expect(
+        shim,
+        contains('shared/providers/device_songs_provider.dart'),
+      );
+      expect(shim, isNot(contains('final deviceSongsProvider')));
+
+      final di = _read('lib/features/player/di/player_providers.dart');
+      expect(di, isNot(contains('final localAudioDataSourceProvider')));
+
+      for (final path in [
+        'lib/features/library/presentation/screens/device_songs_screen.dart',
+        'lib/features/library/presentation/screens/library_screen.dart',
+        'lib/features/library/presentation/providers/playlist_provider.dart',
+      ]) {
+        final source = _read(path);
+        expect(
+          source,
+          contains('shared/providers/device_songs_provider.dart'),
+          reason: path,
+        );
+        expect(
+          source,
+          isNot(
+            contains(
+              'player/presentation/providers/device_songs_provider.dart',
+            ),
+          ),
+          reason: path,
+        );
+      }
     });
 
     test('composition root imports the shared provider', () {
@@ -171,6 +220,34 @@ void main() {
       expect(container.read(trackRepositoryProvider), same(stub));
       expect(container.read(legacy_di.trackRepositoryProvider), same(stub));
       expect(container.read(impl.trackRepositoryProvider), same(stub));
+    });
+
+    test('player path forwards the shared device-scan identities', () {
+      expect(
+        identical(legacy_device.deviceSongsProvider, deviceSongsProvider),
+        isTrue,
+      );
+      expect(
+        identical(
+          legacy_device.deviceScanControllerProvider,
+          deviceScanControllerProvider,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          legacy_device.devicePermissionStatusProvider,
+          devicePermissionStatusProvider,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          legacy_device.localAudioDataSourceProvider,
+          localAudioDataSourceProvider,
+        ),
+        isTrue,
+      );
     });
 
     test('unoverridden provider keeps the composition-root error', () {
