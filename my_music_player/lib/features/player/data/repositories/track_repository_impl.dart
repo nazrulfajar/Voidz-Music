@@ -5,7 +5,7 @@ import '../../../../core/constants/enums.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
 import '../../../../shared/data/models/track_model.dart';
-import '../datasources/local_audio_datasource.dart';
+import '../../../../shared/data/datasources/local_audio_datasource.dart';
 import '../../../../shared/data/mappers/track_mapper.dart';
 
 // Compatibility re-export for importers that wave A may not touch
