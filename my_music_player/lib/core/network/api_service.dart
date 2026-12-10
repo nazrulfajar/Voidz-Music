@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/failures.dart';
 import 'browse_dtos.dart';
+import 'resolved_stream.dart';
 import 'track_search_result.dart';
 import 'up_next_track.dart';
 import 'youtube_music_service.dart';
@@ -139,6 +140,10 @@ class ApiService {
     }
   }
 
+  /// Legacy map payload. Kept for existing callers and fake overrides.
+  ///
+  /// Wave B: migrate the production callers to [resolveStream].
+  /// Wave C: delete this and make the resolver return [ResolvedStream].
   Future<Map<String, dynamic>> resolve(
     String sourceId, {
     String source = 'youtube',
@@ -155,6 +160,30 @@ class ApiService {
       }
       return data;
     } catch (error) {
+      throw _mapped(
+        error,
+        context: 'Gagal resolve stream YouTube',
+        resolver: true,
+      );
+    }
+  }
+
+  /// Resolves a stream and parses the legacy payload once into a
+  /// [ResolvedStream].
+  ///
+  /// Reuses [resolve] dispatch (not the resolver directly) so existing
+  /// overrides of [resolve] keep working until Wave C deletes it.
+  Future<ResolvedStream> resolveStream(
+    String sourceId, {
+    String source = 'youtube',
+    String quality = 'medium',
+  }) async {
+    try {
+      final data = await resolve(sourceId, source: source, quality: quality);
+      return ResolvedStream.fromJson(data);
+    } catch (error) {
+      // Idempotent for errors already mapped by resolve: Failure and
+      // cancellation pass through _mapped unchanged.
       throw _mapped(
         error,
         context: 'Gagal resolve stream YouTube',
