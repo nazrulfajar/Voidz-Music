@@ -17,7 +17,13 @@ import 'package:my_music_player/features/player/data/datasources/audio_player_se
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/library/presentation/providers/device_songs_sections_provider.dart';
+import 'package:my_music_player/features/library/presentation/widgets/device_songs_content_sliver.dart';
+import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
+import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
@@ -77,6 +83,25 @@ const _playlist = PlaylistDetails(
   tracks: _tracks,
 );
 
+/// Records queue calls without touching real playback.
+class _QueueStubPlayerController extends PlayerController {
+  _QueueStubPlayerController(Ref ref)
+      : super(
+          FakeAudioPlayerService(),
+          FakeApiService(),
+          FakeTrackRepository(),
+          FakeCacheDownloadService(),
+          ref,
+        );
+
+  final List<(String, bool)> enqueueCalls = [];
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {
+    enqueueCalls.add((track.sourceId, playNext));
+  }
+}
+
 void main() {
   late FakeAudioPlayerService audio;
   late FakeTrackRepository trackRepo;
@@ -116,10 +141,14 @@ void main() {
     ThemeMode themeMode = ThemeMode.dark,
     double textScale = 1.0,
     Locale locale = const Locale('id'),
+    List<Override> extraOverrides = const [],
   }) async {
     await pumpApp(
       tester,
-      ProviderScope(overrides: overrides(), child: screen),
+      ProviderScope(
+        overrides: [...overrides(), ...extraOverrides],
+        child: screen,
+      ),
       themeMode: themeMode,
       textScale: textScale,
       locale: locale,
@@ -132,6 +161,7 @@ void main() {
     ThemeMode themeMode = ThemeMode.dark,
     double textScale = 1.0,
     Locale locale = const Locale('id'),
+    List<Override> extraOverrides = const [],
   }) {
     return pumpScreen(
       tester,
@@ -139,6 +169,7 @@ void main() {
       themeMode: themeMode,
       textScale: textScale,
       locale: locale,
+      extraOverrides: extraOverrides,
     );
   }
 
@@ -204,6 +235,130 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('root device songs exposes explicit back with library fallback',
+      (tester) async {
+    await pumpDevice(tester);
+
+    expect(find.byType(AppBackButton), findsOneWidget);
+    final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.fallbackLocation, '/library');
+    // No inline handler at root: AppBackButton pops or uses the fallback.
+    expect(back.onPressed, isNull);
+    expect(find.bySemanticsLabel('Kembali'), findsOneWidget);
+  });
+
+  testWidgets('queue confirmations float above the app chrome', (tester) async {
+    late _QueueStubPlayerController player;
+    await pumpScreen(
+      tester,
+      const AppChromeInsets(bottom: 88, child: DeviceSongsScreen()),
+      extraOverrides: [
+        playerControllerProvider.overrideWith((ref) {
+          player = _QueueStubPlayerController(ref);
+          return player;
+        }),
+      ],
+    );
+
+    Future<void> choose(String action, String confirmation) async {
+      await tester.tap(find.bySemanticsLabel('Opsi lagu').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(find.text(confirmation), findsOneWidget);
+      final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snack.behavior, SnackBarBehavior.floating);
+      // 16dp base margin + 88dp measured chrome inset.
+      expect(snack.margin, const EdgeInsets.fromLTRB(16, 0, 16, 104));
+    }
+
+    await choose('Tambah ke antrean', 'Ditambahkan ke antrean');
+    expect(player.enqueueCalls, [('device-1', false)]);
+
+    // The messenger queues a second bar behind the visible one; clear it so
+    // the Play Next confirmation is the active bar.
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await choose('Putar berikutnya', 'Akan diputar berikutnya');
+    expect(player.enqueueCalls, [('device-1', false), ('device-1', true)]);
+  });
+
+  testWidgets('active row title stays readable at 200% in 360dp',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    const active = Track(
+      sourceId: 'device-active',
+      title: 'Morning Glass',
+      artist: 'Nadia',
+      album: 'Night Roads',
+      durationMs: 215000,
+      source: TrackSource.local,
+      localAudioPath: '/music/morning-glass.mp3',
+      fileSizeBytes: 5242880,
+      audioFormat: 'mp3',
+      bitrateKbps: 320,
+    );
+
+    Future<void> pumpSliver(DeviceSongsSections sections) async {
+      await pumpApp(
+        tester,
+        ProviderScope(
+          child: CustomScrollView(
+            slivers: [
+              DeviceSongsContentSliver(
+                sections: sections,
+                scanCompleted: true,
+                currentSourceId: 'device-active',
+                onScanNow: () {},
+                onSearchMusic: () {},
+                onSelectArtist: (_) {},
+                onSelectAlbum: (_) {},
+                onShowOptions: (_, __) {},
+                onPlayTrack: (_, __) {},
+              ),
+            ],
+          ),
+        ),
+        textScale: 2.0,
+        locale: const Locale('id'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    const modes = [
+      DeviceSongsSections(
+        mode: DeviceSongsSectionMode.songs,
+        trackCount: 1,
+        songs: [active],
+      ),
+      DeviceSongsSections(
+        mode: DeviceSongsSectionMode.albumDetail,
+        trackCount: 1,
+        albumTracks: [active],
+      ),
+    ];
+    for (final sections in modes) {
+      await pumpSliver(sections);
+
+      // The visible badge no longer competes with the title; the trailing
+      // equalizer icon keeps the now-playing semantics.
+      expect(find.byType(NowPlayingBadge), findsNothing);
+      // Merged into the row container label (AppTrackTile semantics).
+      expect(find.bySemanticsLabel(RegExp('Sedang diputar')), findsWidgets);
+      final titleWidth = tester.getSize(find.text('Morning Glass')).width;
+      expect(
+        titleWidth,
+        greaterThan(170),
+        reason: 'active title truncated at 360dp/200%',
+      );
+      expect(tester.takeException(), isNull);
+    }
+    semantics.dispose();
   });
 
   testWidgets('light theme uses the glass scaffold and text tokens',
