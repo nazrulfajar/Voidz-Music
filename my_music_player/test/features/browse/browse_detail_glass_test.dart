@@ -39,28 +39,28 @@ const _track = Track(
   source: TrackSource.youtube,
 );
 
-final _album = AlbumDetails(
+const _album = AlbumDetails(
   browseId: 'a1',
   title: 'Album one',
   artist: 'Artist one',
   year: '2026',
   trackCount: 1,
-  tracks: const [_track],
+  tracks: [_track],
 );
 
-final _artist = ArtistDetails(
+const _artist = ArtistDetails(
   browseId: 'r1',
   name: 'Artist one',
   subscribers: '1 subscriber',
-  topSongs: const [_track],
+  topSongs: [_track],
 );
 
-final _playlist = PlaylistDetails(
+const _playlist = PlaylistDetails(
   browseId: 'p1',
   title: 'Playlist one',
   author: 'Author one',
   trackCount: 1,
-  tracks: const [_track],
+  tracks: [_track],
 );
 
 void main() {

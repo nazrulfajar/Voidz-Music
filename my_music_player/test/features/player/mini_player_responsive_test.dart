@@ -31,8 +31,8 @@ class _StubPlayerController extends PlayerController {
       currentTrack: _track,
       currentQueue: [_track],
       currentIndex: 0,
-      position: Duration(seconds: 10),
-      duration: Duration(seconds: 200),
+      position: const Duration(seconds: 10),
+      duration: const Duration(seconds: 200),
     );
   }
 }
