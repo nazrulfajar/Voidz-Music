@@ -409,6 +409,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       BuildContext context, WidgetRef ref, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final historyAsync = ref.watch(searchHistoryProvider);
+    // With the keyboard up the viewport shrinks and the big empty panel
+    // would only show as a clipped slice covering the screen. Hide it
+    // while typing; the browse section below moves into view instead.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return historyAsync.when(
       data: (history) {
@@ -420,13 +424,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppStatePanel(
-                  variant: AppStateVariant.empty,
-                  icon: Icons.search_rounded,
-                  title: l10n.searchIdleTitle,
-                  message: l10n.searchIdleMessage,
-                ),
-                const SizedBox(height: AppSpacing.space8),
+                if (!keyboardOpen) ...[
+                  AppStatePanel(
+                    variant: AppStateVariant.empty,
+                    icon: Icons.search_rounded,
+                    title: l10n.searchIdleTitle,
+                    message: l10n.searchIdleMessage,
+                  ),
+                  const SizedBox(height: AppSpacing.space8),
+                ] else
+                  const SizedBox(height: AppSpacing.space4),
                 _buildBrowseSection(context, t),
               ],
             ),

@@ -20,6 +20,7 @@ import 'package:my_music_player/features/search/presentation/screens/search_scre
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
+import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/glass_filter_chip.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -61,6 +62,7 @@ Future<void> _pumpSearch(
   double textScale = 1.0,
   bool disableAnimations = false,
   double chromeBottom = 0,
+  double viewInsetsBottom = 0,
 }) async {
   final historyController = _MockSearchHistoryRepository();
   when(() => historyController.delete(any()))
@@ -100,6 +102,17 @@ Future<void> _pumpSearch(
     child = Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: inner,
+      ),
+    );
+  }
+  if (viewInsetsBottom > 0) {
+    final inner = child;
+    child = Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          viewInsets: EdgeInsets.only(bottom: viewInsetsBottom),
+        ),
         child: inner,
       ),
     );
@@ -355,6 +368,16 @@ void main() {
       tester.widget<GlassSurface>(fieldFinder).showBorder,
       isFalse,
     );
+  });
+
+  testWidgets('keyboard open hides the idle empty panel', (tester) async {
+    await _pumpSearch(tester, viewInsetsBottom: 300);
+
+    // The big empty-state panel must not leave a clipped slice covering
+    // the search screen while the keyboard is up; the browse section
+    // below it moves up into the visible area instead.
+    expect(find.byType(AppStatePanel), findsNothing);
+    expect(find.text('Browse by source'), findsOneWidget);
   });
 
   testWidgets('idle browse content scrolls fully above the app chrome',
