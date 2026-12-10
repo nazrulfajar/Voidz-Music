@@ -9,6 +9,7 @@ import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
@@ -200,12 +201,12 @@ class _Header extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
-        AppIconButton(
+        AppBackButton(
           icon: Icons.arrow_back_ios_new_rounded,
-          semanticLabel: l10n.commonBack,
-          onPressed: onBack,
           iconSize: 18,
-          filled: false,
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.plain,
+          onPressed: onBack,
         ),
         Expanded(
           child: Text(

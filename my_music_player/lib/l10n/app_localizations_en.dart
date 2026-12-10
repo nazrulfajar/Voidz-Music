@@ -549,6 +549,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistsLoadError => 'Failed to load playlists';
 
   @override
+  String get playlistsEmptyTitle => 'No playlists yet';
+
+  @override
+  String get playlistsEmptySubtitle =>
+      'Create a playlist to start collecting your music.';
+
+  @override
   String get playlistsNew => 'New playlist';
 
   @override
@@ -728,6 +735,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistDetailNotFound => 'Playlist not found';
+
+  @override
+  String get playlistDetailLoadError => 'Could not load playlist';
 
   @override
   String get playlistDetailTagline => 'Your collection, your soundtrack';

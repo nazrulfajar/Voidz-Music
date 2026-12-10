@@ -926,6 +926,18 @@ abstract class AppLocalizations {
   /// **'Failed to load playlists'**
   String get playlistsLoadError;
 
+  /// No description provided for @playlistsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet'**
+  String get playlistsEmptyTitle;
+
+  /// No description provided for @playlistsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a playlist to start collecting your music.'**
+  String get playlistsEmptySubtitle;
+
   /// No description provided for @playlistsNew.
   ///
   /// In en, this message translates to:
@@ -1219,6 +1231,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist not found'**
   String get playlistDetailNotFound;
+
+  /// No description provided for @playlistDetailLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load playlist'**
+  String get playlistDetailLoadError;
 
   /// No description provided for @playlistDetailTagline.
   ///
