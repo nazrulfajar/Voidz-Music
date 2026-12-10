@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
 import '../../../player/di/player_providers.dart';
@@ -30,8 +31,13 @@ class SettingsController {
   SettingsController(this._ref, this._repository);
 
   Future<void> _updateSettings(
-      void Function(AppSettingsModel settings) updateFn) {
-    return _repository.update(updateFn);
+    void Function(AppSettingsModel settings) updateFn,
+  ) async {
+    final result = await _repository.update(updateFn);
+    result.fold(
+      (failure) => appLogger.d('Settings update failed: ${failure.message}'),
+      (_) {},
+    );
   }
 
   Future<void> toggleYoutubeSource(bool enabled) async {
