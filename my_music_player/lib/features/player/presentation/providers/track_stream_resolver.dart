@@ -5,7 +5,7 @@ import 'package:logger/logger.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 
 /// Outcome of one stream resolution attempt.
 class StreamResolution {
