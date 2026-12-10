@@ -283,4 +283,42 @@ void main() {
     );
     expect(find.text('One More Time'), findsOneWidget);
   });
+
+  testWidgets('unparseable result stays visible and keeps the count honest',
+      (tester) async {
+    await _pumpSearch(
+      tester,
+      query: 'daft punk',
+      filter: 'artists',
+      results: [
+        <String, dynamic>{'unexpected': 'payload'},
+      ],
+    );
+
+    expect(find.text("This result can't be shown"), findsOneWidget);
+    expect(find.text('1 artist'), findsOneWidget);
+  });
+
+  testWidgets('focus ring is two layers: focusedBorder + textSecondary',
+      (tester) async {
+    await _pumpSearch(tester, history: [_history(1, 'daft punk')]);
+
+    expect(find.byKey(const Key('search-focus-outline')), findsNothing);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    final outline = tester.widget<DecoratedBox>(
+      find.byKey(const Key('search-focus-outline')),
+    );
+    final border = (outline.decoration as BoxDecoration).border! as Border;
+    expect(border.top.color, AppColors.dark.textSecondary);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(
+      (field.decoration!.focusedBorder! as OutlineInputBorder)
+          .borderSide
+          .color,
+      AppColors.dark.focusedBorder,
+    );
+  });
 }

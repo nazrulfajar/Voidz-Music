@@ -303,6 +303,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchError => 'Check your connection and try again.';
 
   @override
+  String get searchResultUnavailable => 'This result can\'t be shown';
+
+  @override
   String get searchNoResultsTitle => 'No results found';
 
   @override

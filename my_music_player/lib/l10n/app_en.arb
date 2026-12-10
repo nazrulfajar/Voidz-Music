@@ -156,6 +156,7 @@
   "searchOfflineTitle": "You're offline",
   "searchOfflineMessage": "Search is available when connected",
   "searchError": "Check your connection and try again.",
+  "searchResultUnavailable": "This result can't be shown",
   "searchNoResultsTitle": "No results found",
   "searchNoResultsMessage": "No results for \"{query}\"",
   "@searchNoResultsMessage": {

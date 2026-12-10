@@ -530,6 +530,12 @@ abstract class AppLocalizations {
   /// **'Check your connection and try again.'**
   String get searchError;
 
+  /// No description provided for @searchResultUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This result can\'t be shown'**
+  String get searchResultUnavailable;
+
   /// No description provided for @searchNoResultsTitle.
   ///
   /// In en, this message translates to:

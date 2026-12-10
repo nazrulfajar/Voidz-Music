@@ -299,6 +299,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get searchError => 'Periksa koneksi lalu coba lagi.';
 
   @override
+  String get searchResultUnavailable => 'Hasil ini tidak bisa ditampilkan';
+
+  @override
   String get searchNoResultsTitle => 'Tidak ada hasil';
 
   @override

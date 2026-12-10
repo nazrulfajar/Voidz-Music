@@ -33,12 +33,16 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _searchFocusNode.addListener(_onSearchFocusChanged);
   }
+
+  void _onSearchFocusChanged() => setState(() {});
 
   void _onScroll() {
     if (_scrollController.position.pixels >=
@@ -64,6 +68,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode
+      ..removeListener(_onSearchFocusChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -276,88 +283,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       : const SizedBox.shrink();
                                 }
                                 final item = items[index - 1];
-
-                                if (currentFilter == 'artists') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final artist = ArtistItem.fromJson(item);
-                                      return _buildArtistTile(
-                                        artist,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'albums') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final album = AlbumItem.fromJson(item);
-                                      return _buildAlbumTile(
-                                        album,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'playlists') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final playlist =
-                                          PlaylistItem.fromJson(item);
-                                      return _buildPlaylistTile(
-                                        playlist,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'top') {
-                                  if (item is Map<String, dynamic> &&
-                                      item.containsKey('result_type')) {
-                                    final type = item['result_type'];
-                                    if (type == 'artist') {
-                                      return _buildArtistTile(
-                                        ArtistItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else if (type == 'album') {
-                                      return _buildAlbumTile(
-                                        AlbumItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else if (type == 'playlist') {
-                                      return _buildPlaylistTile(
-                                        PlaylistItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else {
-                                      final track = Track.fromJson(item);
-                                      return _buildTrackTile(
-                                        track,
-                                        context,
-                                        t,
-                                        ref,
-                                      );
-                                    }
-                                  }
-                                  return const SizedBox.shrink();
-                                } else {
-                                  if (item is Track) {
-                                    return _buildTrackTile(
-                                      item,
-                                      context,
-                                      t,
-                                      ref,
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }
+                                final tile = _buildResultTile(
+                                  item,
+                                  currentFilter,
+                                  context,
+                                  t,
+                                  ref,
+                                );
+                                // A result that fails to parse stays visible
+                                // as an honest fallback row instead of
+                                // silently vanishing from the counted list.
+                                return tile ??
+                                    _buildUnparseableTile(context, t, l10n);
                               },
                             ),
                         },
@@ -366,6 +303,78 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// One result row, or null when the payload cannot be parsed.
+  Widget? _buildResultTile(
+    Object item,
+    String filter,
+    BuildContext context,
+    AppColorTokens t,
+    WidgetRef ref,
+  ) {
+    try {
+      switch (filter) {
+        case 'artists':
+          if (item is Map<String, dynamic>) {
+            return _buildArtistTile(ArtistItem.fromJson(item), context, t);
+          }
+        case 'albums':
+          if (item is Map<String, dynamic>) {
+            return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
+          }
+        case 'playlists':
+          if (item is Map<String, dynamic>) {
+            return _buildPlaylistTile(PlaylistItem.fromJson(item), context, t);
+          }
+        case 'top':
+          if (item is Map<String, dynamic> && item.containsKey('result_type')) {
+            final type = item['result_type'];
+            if (type == 'artist') {
+              return _buildArtistTile(ArtistItem.fromJson(item), context, t);
+            } else if (type == 'album') {
+              return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
+            } else if (type == 'playlist') {
+              return _buildPlaylistTile(
+                  PlaylistItem.fromJson(item), context, t);
+            }
+            return _buildTrackTile(Track.fromJson(item), context, t, ref);
+          }
+        default:
+          if (item is Track) {
+            return _buildTrackTile(item, context, t, ref);
+          }
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  /// Honest placeholder for a result the API returned but we cannot parse.
+  Widget _buildUnparseableTile(
+    BuildContext context,
+    AppColorTokens t,
+    AppLocalizations l10n,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space2),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, size: 18, color: t.textMuted),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Text(
+              l10n.searchResultUnavailable,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: t.textMuted),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -512,6 +521,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       constraints: const BoxConstraints(minHeight: 48),
       child: Stack(
         alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 47),
@@ -520,6 +530,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               quality: GlassQuality.blurred,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: TextField(
+                focusNode: _searchFocusNode,
                 controller: _searchController,
                 enabled: isOnline,
                 style: TextStyle(
@@ -577,6 +588,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
           ),
+          // Second focus layer from §2.5: the field paints focusedBorder,
+          // this 1px textSecondary outline sits 2dp outside it.
+          if (_searchFocusNode.hasFocus)
+            Positioned(
+              left: -2,
+              top: -2,
+              right: -2,
+              bottom: -2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const Key('search-focus-outline'),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.lg + 2),
+                    border: Border.all(color: t.textSecondary),
+                  ),
+                ),
+              ),
+            ),
           if (_searchController.text.isNotEmpty)
             Positioned(
               right: 0,
