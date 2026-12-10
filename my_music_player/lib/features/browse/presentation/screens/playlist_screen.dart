@@ -235,6 +235,7 @@ class PlaylistScreen extends ConsumerWidget {
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               final track = playlist.tracks[index];
+              final launcher = ref.read(addToPlaylistLauncherProvider);
               return Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -292,9 +293,9 @@ class PlaylistScreen extends ConsumerWidget {
                         key: ValueKey(
                           'playlist-track-options-${track.sourceId}',
                         ),
-                        onAddToPlaylist: () => ref
-                            .read(addToPlaylistLauncherProvider)
-                            ?.call(context, track: track),
+                        onAddToPlaylist: launcher == null
+                            ? null
+                            : () => launcher(context, track: track),
                         tooltip: l10n.browseTrackOptions,
                       ),
                       onTap: () {
