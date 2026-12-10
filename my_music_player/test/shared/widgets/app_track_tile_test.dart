@@ -78,6 +78,21 @@ void main() {
     expect(tester.getSize(find.byType(AppArtwork)), const Size(48, 48));
   });
 
+  testWidgets('keeps one-line title at 200% without the wrap opt-in', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      subject(title: 'Morning Glass'),
+      textScale: 2,
+    );
+
+    final title = tester.widget<Text>(find.text('Morning Glass'));
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('keeps tap, downloaded, and now-playing semantics', (
     tester,
   ) async {

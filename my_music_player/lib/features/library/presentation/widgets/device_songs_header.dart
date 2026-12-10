@@ -46,16 +46,16 @@ class DeviceSongsHeader extends StatelessWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       toolbarHeight: textScaler.scale(56),
-      leading: hasDrill
-          ? Center(
-              child: AppBackButton(
-                semanticLabel: l10n.commonBack,
-                fallbackLocation: '/library',
-                variant: AppBackVariant.plain,
-                onPressed: onBack,
-              ),
-            )
-          : null,
+      // Always explicit: drill-down pops inline via [onBack]; at root the
+      // button pops or falls back to /library on cold deep links.
+      leading: Center(
+        child: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          fallbackLocation: '/library',
+          variant: AppBackVariant.plain,
+          onPressed: hasDrill ? onBack : null,
+        ),
+      ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

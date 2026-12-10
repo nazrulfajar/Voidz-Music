@@ -3,20 +3,20 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../l10n/app_localizations.dart';
-import '../domain/entities/track.dart';
-import '../../features/library/presentation/widgets/add_to_playlist_sheet.dart';
 
 enum _TrackOption { like, addToPlaylist, remove }
 
 /// Shared track options menu used by every track list (design spec #6, M4).
 ///
-/// The add-to-playlist action is always present; a caller that owns a like or
-/// removal action passes [onLike]/[onRemove]. The menu keeps the established
-/// 48dp target, the per-screen tooltip, and the raised token surface.
+/// Every action is owned by the calling screen: pass [onAddToPlaylist] to
+/// offer add-to-playlist (e.g. opening the library-owned sheet), [onLike]
+/// for like/unlike, and [onRemove] for removal. The menu keeps the
+/// established 48dp target, the per-screen tooltip, and the raised token
+/// surface, and it never imports a feature.
 class AppTrackOptionsMenu extends StatelessWidget {
   const AppTrackOptionsMenu({
     super.key,
-    required this.track,
+    this.onAddToPlaylist,
     this.onLike,
     this.likeLabel,
     this.onRemove,
@@ -26,7 +26,8 @@ class AppTrackOptionsMenu extends StatelessWidget {
     this.iconSize = 20,
   });
 
-  final Track track;
+  /// Optional add-to-playlist action owned by the calling screen.
+  final VoidCallback? onAddToPlaylist;
 
   /// Optional like/unlike action owned by the calling screen.
   final VoidCallback? onLike;
@@ -60,7 +61,7 @@ class AppTrackOptionsMenu extends StatelessWidget {
             case _TrackOption.like:
               onLike?.call();
             case _TrackOption.addToPlaylist:
-              showAddToPlaylistSheet(context, track: track);
+              onAddToPlaylist?.call();
             case _TrackOption.remove:
               onRemove?.call();
           }
@@ -74,13 +75,14 @@ class AppTrackOptionsMenu extends StatelessWidget {
                 style: TextStyle(color: tokens.textPrimary),
               ),
             ),
-          PopupMenuItem<_TrackOption>(
-            value: _TrackOption.addToPlaylist,
-            child: Text(
-              l10n.browseAddToPlaylist,
-              style: TextStyle(color: tokens.textPrimary),
+          if (onAddToPlaylist != null)
+            PopupMenuItem<_TrackOption>(
+              value: _TrackOption.addToPlaylist,
+              child: Text(
+                l10n.browseAddToPlaylist,
+                style: TextStyle(color: tokens.textPrimary),
+              ),
             ),
-          ),
           if (onRemove != null)
             PopupMenuItem<_TrackOption>(
               value: _TrackOption.remove,

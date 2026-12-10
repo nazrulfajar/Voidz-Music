@@ -12,7 +12,7 @@ import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
 import '../../../../features/library/presentation/providers/downloaded_provider.dart';
 import '../../../../features/lyrics/di/lyrics_providers.dart';
-import '../../../../features/player/di/player_providers.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../features/player/presentation/providers/player_controller.dart';
 import '../../domain/usecases/cache_manager.dart';
