@@ -31,9 +31,7 @@ class AutoQueueAppender {
       if (isStale()) return false;
       if (upNextData.isEmpty) return false;
 
-      final newTracks = upNextData
-          .map((json) => Track.fromJson(json as Map<String, dynamic>))
-          .toList();
+      final newTracks = upNextData.map((track) => track.toTrack()).toList();
 
       // Prevent duplicating tracks already in queue.
       final queuedIds = existingIds();

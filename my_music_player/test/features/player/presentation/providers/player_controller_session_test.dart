@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/local_proxy_server.dart';
+import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
@@ -85,11 +88,30 @@ class ControllableApiService extends FakeApiService {
   }
 }
 
+/// Adds a controllable up-next fetch on top of the resolve control.
+class ControllableUpNextApi extends ControllableApiService {
+  final List<Completer<List<UpNextTrack>>> upNext = [];
+
+  @override
+  Future<List<UpNextTrack>> getUpNext(String videoId) {
+    final completer = Completer<List<UpNextTrack>>();
+    upNext.add(completer);
+    return completer.future;
+  }
+
+  void completeUpNext(List<String> ids) {
+    upNext.lastWhere((c) => !c.isCompleted).complete([
+      for (final id in ids)
+        UpNextTrack(sourceId: id, title: 'Auto $id', durationMs: 1000),
+    ]);
+  }
+}
+
 void main() {
   late FakeAudioPlayerService audio;
   late FakeTrackRepository trackRepo;
   late FakeQueueRepository queueRepo;
-  late ControllableApiService api;
+  late ControllableUpNextApi api;
   late FakePlaylistRepository playlistRepo;
   late FakeCacheDownloadService cacheService;
   late ProviderContainer container;
@@ -99,7 +121,7 @@ void main() {
     audio = FakeAudioPlayerService();
     trackRepo = FakeTrackRepository();
     queueRepo = FakeQueueRepository();
-    api = ControllableApiService();
+    api = ControllableUpNextApi();
     playlistRepo = FakePlaylistRepository();
     cacheService = FakeCacheDownloadService();
 
@@ -304,6 +326,121 @@ void main() {
 
       expect(audio.player.setAudioSourceCalls, 0);
       expect(audio.player.playCalls, 0);
+    });
+  });
+
+  group('typed playback errors', () {
+    test('a PlayerException with code 403 recovers, other codes do not',
+        () async {
+      final play = controller.playTrack(_remoteTrack('r'));
+      await pumpEventQueue();
+      api.complete('r');
+      await play;
+      await pumpEventQueue();
+
+      audio.player.emitPlaybackError(PlayerException(500, 'server error'));
+      await pumpEventQueue();
+      expect(api.pendingCount('r'), 0,
+          reason: 'a non-403 code must not trigger stream recovery');
+      expect(controller.state.errorMessage, isNotNull);
+
+      audio.player.emitPlaybackError(PlayerException(403, 'expired'));
+      await pumpEventQueue();
+      expect(api.pendingCount('r'), 1,
+          reason: 'a 403 code triggers exactly one recovery resolve');
+
+      api.complete('r');
+      await pumpEventQueue();
+    });
+  });
+
+  group('proxy re-resolve owner', () {
+    test('a re-resolve that outlives its slot does not overwrite the track',
+        () async {
+      final play = controller.playTrack(_remoteTrack('r'));
+      await pumpEventQueue();
+      api.complete('r');
+      await play;
+      await pumpEventQueue();
+
+      final reResolve =
+          LocalProxyServer.instance.onResolveExpired!('r', 'http://127.0.0.1');
+      await pumpEventQueue();
+      expect(api.pendingCount('r'), 1);
+
+      await controller.dismissPlayer();
+      api.complete('r');
+      expect(await reResolve, isNull,
+          reason: 'a dismissed session must not be rewritten by the proxy');
+    });
+  });
+
+  group('shuffle session', () {
+    test('toggling shuffle drops a resolve started for the old order',
+        () async {
+      final a = _remoteTrack('a');
+      final b = _remoteTrack('b');
+      final c = _remoteTrack('c');
+
+      final play = controller.playTrack(a, queue: [a, b, c]);
+      await pumpEventQueue();
+      api.complete('a');
+      await play;
+      await pumpEventQueue();
+
+      final oldResolve =
+          api.pending.firstWhere((p) => !p.completer.isCompleted);
+
+      await controller.toggleShuffle();
+      final appendCalls = audio.appendToPlaylistCalls;
+
+      oldResolve.completer
+          .complete({'stream_url': 'https://stream.example/old'});
+      await pumpEventQueue();
+
+      expect(audio.appendToPlaylistCalls, appendCalls,
+          reason: 'the resolve from the pre-shuffle session is dropped');
+    });
+  });
+
+  group('like toggle', () {
+    test('a failed like write rolls the track back', () async {
+      trackRepo.failUpdateTrack = true;
+      final track = _localTrack('t');
+      await controller.playTrack(track);
+      await pumpEventQueue();
+      expect(controller.state.currentTrack?.isLiked, isFalse);
+
+      await controller.toggleLike();
+
+      expect(controller.state.currentTrack?.isLiked, isFalse,
+          reason: 'the optimistic flag is rolled back on a database failure');
+      expect(controller.state.currentTrack?.sourceId, 't');
+    });
+  });
+
+  group('auto-queue retrigger', () {
+    test('a fetch that lands after the loop gave up still resolves next',
+        () async {
+      final a = _remoteTrack('a');
+      final b = _remoteTrack('b');
+
+      final play = controller.playTrack(a, queue: [a, b]);
+      await pumpEventQueue();
+      api.complete('a');
+      await play;
+      await pumpEventQueue();
+      expect(api.pendingCount('b'), 1);
+
+      // The auto fetch was started fire-and-forget while b resolved.
+      api.complete('b');
+      await pumpEventQueue();
+
+      api.completeUpNext(['c']);
+      await pumpEventQueue();
+
+      expect(api.pendingCount('c'), 1,
+          reason: 'a fetch that adds tracks must trigger resolve-next again');
     });
   });
 }

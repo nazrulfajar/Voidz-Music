@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/failures.dart';
 import 'track_search_result.dart';
+import 'up_next_track.dart';
 import 'youtube_music_service.dart';
 import 'youtube_resolver_service.dart';
 
@@ -105,9 +106,11 @@ class ApiService {
     }
   }
 
-  Future<List<dynamic>> getUpNext(String videoId) async {
+  /// Up-next recommendations, parsed once into [UpNextTrack]s.
+  Future<List<UpNextTrack>> getUpNext(String videoId) async {
     try {
-      return await _music.getUpNext(videoId);
+      final results = await _music.getUpNext(videoId);
+      return results.map(UpNextTrack.fromJson).toList();
     } catch (error) {
       throw _mapped(
         error,

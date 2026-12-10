@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/domain/repositories/playlist_repository.dart';
@@ -432,13 +433,16 @@ class FakeCacheDownloadService extends Mock implements CacheDownloadService {
 
 class FakeApiService extends Mock implements ApiService {
   @override
-  Future<List<dynamic>> getUpNext(String videoId) async => const [];
+  Future<List<UpNextTrack>> getUpNext(String videoId) async => const [];
 }
 
 class FakeTrackRepository implements TrackRepository {
   final Map<String, Track> tracks = {};
   int saveTrackCalls = 0;
   int updateTrackCalls = 0;
+
+  /// When true every [updateTrack] write fails, like a closed database.
+  bool failUpdateTrack = false;
 
   @override
   Future<Either<Failure, void>> saveTrack(Track track) async {
@@ -450,6 +454,9 @@ class FakeTrackRepository implements TrackRepository {
   @override
   Future<Either<Failure, void>> updateTrack(Track track) async {
     updateTrackCalls++;
+    if (failUpdateTrack) {
+      return const Left(CacheFailure('database unavailable'));
+    }
     tracks[track.sourceId] = track;
     return const Right(null);
   }

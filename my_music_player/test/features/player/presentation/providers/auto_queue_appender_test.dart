@@ -1,14 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/features/player/presentation/providers/auto_queue_appender.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import 'fakes.dart';
 
 class _UpNextApi extends FakeApiService {
-  List<dynamic> response = [];
+  List<UpNextTrack> response = [];
 
   @override
-  Future<List<dynamic>> getUpNext(String videoId) async => response;
+  Future<List<UpNextTrack>> getUpNext(String videoId) async => response;
 }
 
 Map<String, dynamic> _json(String id) => {
@@ -28,7 +29,7 @@ void main() {
   });
 
   test('a stale session drops the fetched tracks', () async {
-    api.response = [_json('a')];
+    api.response = [UpNextTrack.fromJson(_json('a'))];
     var appended = 0;
 
     final result = await appender.appendNext(
@@ -47,7 +48,9 @@ void main() {
   });
 
   test('dedups queued ids and caps at ten tracks', () async {
-    api.response = [for (var i = 0; i < 12; i++) _json('t$i')];
+    api.response = [
+      for (var i = 0; i < 12; i++) UpNextTrack.fromJson(_json('t$i')),
+    ];
     List<Track>? appended;
     var changed = 0;
 

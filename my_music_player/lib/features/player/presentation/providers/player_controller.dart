@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,6 +130,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     // Wire proxy 403 re-resolve. The proxy hands over the stable owner id
     // (track source id), never a guessed URL match.
     LocalProxyServer.instance.onResolveExpired = (ownerId, expiredUrl) async {
+      final sessionId = _queueSessionId;
       try {
         final idx = _queue.indexOfSourceId(ownerId);
         final owner = idx == -1 ? null : _queue.trackAt(idx);
@@ -137,25 +139,28 @@ class PlayerController extends StateNotifier<PlayerState> {
         final quality = settings?.preferredAudioQuality.name ?? 'medium';
         final data = await _apiService.resolve(owner.sourceId,
             source: owner.source.name, quality: quality);
+        // The await may outlive the slot: only the session that started the
+        // refresh may rewrite the queue, and only while that slot still
+        // belongs to the same owner.
+        if (_isStale(sessionId)) return null;
+        final current = _queue.trackAt(idx);
+        if (current == null || current.sourceId != ownerId) return null;
         final newUrl = data['stream_url'] as String?;
         if (newUrl == null || newUrl.isEmpty) return null;
         final rawHeaders = data['headers'];
         final Map<String, String>? headers = rawHeaders?.map<String, String>(
             (k, v) => MapEntry(k.toString(), v.toString()));
         if (headers != null) {
-          _streamResolver.setHeaders(owner.sourceId, headers);
+          _streamResolver.setHeaders(ownerId, headers);
         }
-        final current = _queue.trackAt(idx);
-        if (current != null) {
-          _queue.replaceAt(
-            idx,
-            current.copyWith(
-              streamUrl: newUrl,
-              streamUrlExpiresAt: DateTime.tryParse(data['expires_at'] ?? ''),
-            ),
-          );
-          _syncQueueState();
-        }
+        _queue.replaceAt(
+          idx,
+          current.copyWith(
+            streamUrl: newUrl,
+            streamUrlExpiresAt: DateTime.tryParse(data['expires_at'] ?? ''),
+          ),
+        );
+        _syncQueueState();
         return ProxyResolvedSource(newUrl, headers: headers);
       } catch (e) {
         _log.d('Proxy re-resolve failed: $e');
@@ -390,7 +395,17 @@ class PlayerController extends StateNotifier<PlayerState> {
         errorMessage: 'Network error: Please check your internet connection.');
   }
 
-  bool _isExpiredStreamError(Object error) => error.toString().contains('403');
+  /// Whether [error] means the stream URL expired (HTTP 403).
+  ///
+  /// Typed sources win: just_audio reports a [PlayerException] carrying a
+  /// numeric code, and network failures arrive as a [DioException] with a
+  /// response status. The string match is the documented last resort for
+  /// wrapped platform errors that lose their type.
+  bool _isExpiredStreamError(Object error) {
+    if (error is PlayerException) return error.code == 403;
+    if (error is DioException) return error.response?.statusCode == 403;
+    return error.toString().contains('403');
+  }
 
   void _scheduleSaveQueue() {
     _saveDebounce?.cancel();
@@ -722,13 +737,19 @@ class PlayerController extends StateNotifier<PlayerState> {
       final seedTrack = _queue.lastTrack;
       if (seedTrack == null) return;
 
-      await _autoQueueAppender.appendNext(
+      final added = await _autoQueueAppender.appendNext(
         seedSourceId: seedTrack.sourceId,
         existingIds: () => _queue.sourceIds,
         isStale: () => _isStale(sessionId),
         appendAuto: _queue.appendAuto,
         onQueueChanged: _syncQueueState,
       );
+      // The resolve loop may have given up while this fetch was in flight.
+      // Ask for another pass, but only for the same live session and only
+      // when the fetch actually grew the queue (an empty fetch would loop).
+      if (added && !_isStale(sessionId)) {
+        _resolveAndAppendNextTrack();
+      }
     } finally {
       // Only the owning session may clear the flag: a newer fetch may already
       // have set it for a different queue.
@@ -946,10 +967,11 @@ class PlayerController extends StateNotifier<PlayerState> {
       return;
     }
 
-    // Clear the upcoming tracks in the player's playlist and resolve the new next track.
+    // Clear the upcoming tracks in the player's playlist and resolve the
+    // new next track. A new session drops a slow resolve from the old order.
+    _beginSession();
     await _audioService.clearUpcoming();
     _syncWindowAnchor();
-    _isResolvingNext = false;
     _resolveAndAppendNextTrack();
     _scheduleSaveQueue();
   }
@@ -961,16 +983,20 @@ class PlayerController extends StateNotifier<PlayerState> {
     final newStatus = !currentTrack.isLiked;
     final updatedTrack = currentTrack.copyWith(isLiked: newStatus);
 
-    // Update state first for instant UI response
+    // Optimistic UI, rolled back below when the database rejects the write.
     state = state.copyWith(currentTrack: updatedTrack);
-
-    // Also update in queue
     if (_queue.currentIndex != -1) {
       _queue.replaceCurrent(updatedTrack);
     }
 
-    // Save to DB
-    await _trackRepo.updateTrack(updatedTrack);
+    final result = await _trackRepo.updateTrack(updatedTrack);
+    if (result.isLeft()) {
+      state = state.copyWith(currentTrack: currentTrack);
+      if (_queue.currentIndex != -1) {
+        _queue.replaceCurrent(currentTrack);
+      }
+      return;
+    }
 
     // Invalidate library providers so Liked Songs playlist UI updates
     _ref.invalidate(allPlaylistsProvider);
