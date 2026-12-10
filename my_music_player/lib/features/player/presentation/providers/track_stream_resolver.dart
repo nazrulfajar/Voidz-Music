@@ -145,25 +145,22 @@ class TrackStreamResolver {
     }
 
     try {
-      final resolveData = await _apiService.resolve(
+      final stream = await _apiService.resolveStream(
         track.sourceId,
         source: track.source.name,
         quality: preferredQuality,
       );
-      final rawHeaders = resolveData['headers'];
-      Map<String, String>? headers;
-      if (rawHeaders != null) {
-        headers = rawHeaders.map<String, String>(
-            (key, value) => MapEntry(key.toString(), value.toString()));
-        _headers[track.sourceId] = headers!;
+      final headers = stream.headers;
+      if (headers != null) {
+        _headers[track.sourceId] = headers;
       }
 
       final updatedTrack = track.copyWith(
-        streamUrl: resolveData['stream_url'],
-        streamUrlExpiresAt: DateTime.tryParse(resolveData['expires_at'] ?? ''),
-        audioFormat: resolveData['format'],
-        bitrateKbps: resolveData['bitrate_kbps'],
-        fileSizeBytes: resolveData['file_size_bytes'],
+        streamUrl: stream.streamUrl,
+        streamUrlExpiresAt: stream.expiresAt,
+        audioFormat: stream.format,
+        bitrateKbps: stream.bitrateKbps,
+        fileSizeBytes: stream.fileSizeBytes,
         cachedQuality: preferredQuality,
         isCached: false, // Reset cache flags in case the file was missing
         localAudioPath: null,

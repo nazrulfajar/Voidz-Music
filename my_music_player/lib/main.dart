@@ -15,6 +15,7 @@ import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
 import 'shared/providers/add_to_playlist_provider.dart';
 import 'shared/providers/track_repository_provider.dart';
+import 'shared/playback/playback_providers.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
@@ -67,6 +68,25 @@ Locale? resolveAppLocale(
       return const Locale('id');
   }
 }
+
+/// Production bindings for the shared playback seam.
+///
+/// Each override watches the one existing `playerControllerProvider`, so
+/// the shared state/commands/headers providers delegate to the same
+/// controller instance — no second notifier, no mirrored state. Tests that
+/// stub `playerControllerProvider` spread this list to drive the seam
+/// through their stub.
+final List<Override> playbackSeamOverrides = [
+  playbackStateProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider),
+  ),
+  playbackCommandsProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier),
+  ),
+  playbackHeadersProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier).getHeaders,
+  ),
+];
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -201,6 +221,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        ...playbackSeamOverrides,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
