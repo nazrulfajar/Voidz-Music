@@ -52,20 +52,6 @@ class _FakeResolver extends YoutubeResolverService {
   void close() {}
 }
 
-class _LegacyFakeApi extends ApiService {
-  _LegacyFakeApi(super._music, super._resolver);
-
-  Map<String, dynamic> result = const {'stream_url': 'https://example.test/x'};
-
-  @override
-  Future<Map<String, dynamic>> resolve(
-    String sourceId, {
-    String source = 'youtube',
-    String quality = 'medium',
-  }) async =>
-      result;
-}
-
 void main() {
   late _FakeMusic music;
   late _FakeResolver resolver;
@@ -97,7 +83,7 @@ void main() {
       resolver.result = {'stream_url': ''};
 
       await expectLater(
-        api.resolve('vid1'),
+        api.resolveStream('vid1'),
         throwsA(isA<ResolverFailure>()),
       );
     });
@@ -117,7 +103,7 @@ void main() {
       resolver.resolveError = Exception('Gagal resolve stream YouTube: 403');
 
       await expectLater(
-        api.resolve('vid1'),
+        api.resolveStream('vid1'),
         throwsA(isA<ResolverFailure>()),
       );
     });
@@ -125,7 +111,7 @@ void main() {
     test('unsupported source is a typed ResolverFailure, not unimplemented',
         () async {
       await expectLater(
-        api.resolve('vid1', source: 'spotify'),
+        api.resolveStream('vid1', source: 'spotify'),
         throwsA(isA<ResolverFailure>()),
       );
     });
@@ -139,7 +125,7 @@ void main() {
       );
 
       await expectLater(
-        api.resolve('vid1'),
+        api.resolveStream('vid1'),
         throwsA(
           isA<DioException>()
               .having((e) => e.type, 'type', DioExceptionType.cancel),
@@ -380,20 +366,6 @@ void main() {
       );
     });
 
-    test('an existing legacy resolve override feeds resolveStream', () async {
-      final legacyApi = _LegacyFakeApi(music, resolver)
-        ..result = {
-          'stream_url': 'https://example.test/from-legacy-fake',
-          'format': 'AAC',
-          'file_size_bytes': 42,
-        };
-
-      final stream = await legacyApi.resolveStream('vid1');
-
-      expect(stream.streamUrl, 'https://example.test/from-legacy-fake');
-      expect(stream.format, 'AAC');
-      expect(stream.fileSizeBytes, 42);
-    });
   });
 
   test('successful search still returns tracks', () async {

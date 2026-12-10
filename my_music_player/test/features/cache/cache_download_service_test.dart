@@ -47,7 +47,7 @@ class _ResolvingApiService extends FakeApiService {
   int calls = 0;
 
   @override
-  Future<Map<String, dynamic>> resolve(
+  Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
@@ -56,18 +56,17 @@ class _ResolvingApiService extends FakeApiService {
       throw StateError('no resolve responses in test');
     }
     calls++;
-    return responses[(calls - 1).clamp(0, responses.length - 1)];
+    return ResolvedStream.fromJson(
+      responses[(calls - 1).clamp(0, responses.length - 1)],
+    );
   }
 }
 
-/// Answers only the typed entry point; the legacy map entry fails loudly
-/// so a caller still on `resolve()` cannot pass by accident.
 class _TypedResolvingApiService extends FakeApiService {
   _TypedResolvingApiService(this.result);
 
   final ResolvedStream result;
   int streamCalls = 0;
-  int legacyCalls = 0;
 
   @override
   Future<ResolvedStream> resolveStream(
@@ -79,15 +78,6 @@ class _TypedResolvingApiService extends FakeApiService {
     return result;
   }
 
-  @override
-  Future<Map<String, dynamic>> resolve(
-    String sourceId, {
-    String source = 'youtube',
-    String quality = 'medium',
-  }) async {
-    legacyCalls++;
-    throw StateError('legacy resolve must not be used by CacheDownloadService');
-  }
 }
 
 Track _track({String id = 'a', int? fileSizeBytes = 300000}) {
@@ -505,7 +495,6 @@ void main() {
     );
 
     expect(api.streamCalls, 1);
-    expect(api.legacyCalls, 0);
     expect(trackRepo.tracks['a']?.isCached, isTrue);
     // This site fell back to the track's previous metadata when the
     // resolver omitted it.
