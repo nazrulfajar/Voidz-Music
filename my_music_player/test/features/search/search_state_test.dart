@@ -13,8 +13,9 @@ import 'package:my_music_player/features/cache/data/datasources/cache_download_s
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -93,14 +94,13 @@ Future<ProviderContainer> _pumpSearchScreen(
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
+  when(() => historyController.watch())
+      .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
     overrides: [
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       apiServiceProvider.overrideWithValue(api),
-      searchHistoryProvider.overrideWith(
-        (ref) => Stream.value(const <SearchHistoryModel>[]),
-      ),
       searchHistoryRepositoryProvider.overrideWith(
         (ref) => historyController,
       ),

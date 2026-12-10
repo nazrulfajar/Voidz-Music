@@ -1,23 +1,43 @@
 import 'package:dartz/dartz.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 import 'package:isar/isar.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
-import '../../../../core/providers/isar_provider.dart';
+import '../../domain/entities/search_history_entry.dart';
+import '../../domain/repositories/search_history_repository.dart';
 import '../models/search_history_model.dart';
 
 /// Owns the Isar access for recent search queries.
-class SearchHistoryRepository {
-  SearchHistoryRepository(this._isar);
+class SearchHistoryRepositoryImpl implements SearchHistoryRepository {
+  SearchHistoryRepositoryImpl(this._isar);
 
   final Isar _isar;
 
-  Stream<List<SearchHistoryModel>> watch() => _isar.searchHistoryModels
-      .where()
-      .sortByTimestampDesc()
-      .watch(fireImmediately: true);
+  @override
+  Stream<Either<Failure, List<SearchHistoryEntry>>> watch() async* {
+    try {
+      yield* _isar.searchHistoryModels
+          .where()
+          .sortByTimestampDesc()
+          .watch(fireImmediately: true)
+          .map((models) => Right<Failure, List<SearchHistoryEntry>>(
+                models.map(_toEntry).toList(),
+              ));
+    } catch (error) {
+      if (error is DioException && CancelToken.isCancel(error)) rethrow;
+      yield Left(CacheFailure('Failed to read search history: $error'));
+    }
+  }
 
+  static SearchHistoryEntry _toEntry(SearchHistoryModel model) =>
+      SearchHistoryEntry(
+        id: model.id,
+        query: model.query,
+        timestamp: model.timestamp,
+      );
+
+  @override
   Future<Either<Failure, void>> add(String query) {
     if (query.isEmpty) return Future.value(const Right(null));
     return guardRepositoryCall(
@@ -47,6 +67,7 @@ class SearchHistoryRepository {
     });
   }
 
+  @override
   Future<Either<Failure, void>> delete(int id) {
     return guardRepositoryCall(
       () => _isar.writeTxn(() async {
@@ -57,6 +78,7 @@ class SearchHistoryRepository {
     );
   }
 
+  @override
   Future<Either<Failure, void>> clear() {
     return guardRepositoryCall(
       () => _isar.writeTxn(() async {
@@ -67,8 +89,3 @@ class SearchHistoryRepository {
     );
   }
 }
-
-final searchHistoryRepositoryProvider =
-    Provider<SearchHistoryRepository>((ref) {
-  return SearchHistoryRepository(ref.watch(isarProvider));
-});
