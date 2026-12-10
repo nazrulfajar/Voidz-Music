@@ -108,10 +108,13 @@ class ArtistScreen extends ConsumerWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
+                      // Worst-case (white/black artwork) contrast: at
+                      // >= 0.90 alpha textSecondary stays >= 4.5:1 and
+                      // textPrimary >= 14:1 in both themes (§2.5).
                       colors: [
-                        t.background.withValues(alpha: 0.25),
-                        t.background.withValues(alpha: 0.80),
-                        t.background.withValues(alpha: 0.97),
+                        t.background.withValues(alpha: 0.30),
+                        t.background.withValues(alpha: 0.92),
+                        t.background.withValues(alpha: 0.98),
                       ],
                     ),
                   ),
