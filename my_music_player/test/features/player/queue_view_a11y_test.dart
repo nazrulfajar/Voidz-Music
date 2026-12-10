@@ -10,6 +10,7 @@ import 'package:my_music_player/features/player/data/datasources/audio_player_se
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
@@ -58,6 +59,7 @@ Future<_TestPlayerController> _pumpQueue(
   List<Track>? tracks,
   ThemeMode themeMode = ThemeMode.dark,
   double textScale = 1.0,
+  AddToPlaylistLauncher? addToPlaylistLauncher,
 }) async {
   final audio = FakeAudioPlayerService();
   final trackRepo = FakeTrackRepository();
@@ -83,6 +85,10 @@ Future<_TestPlayerController> _pumpQueue(
         appSettingsProvider.overrideWith(
           (ref) => const Stream.empty(),
         ),
+        if (addToPlaylistLauncher != null)
+          addToPlaylistLauncherProvider.overrideWithValue(
+            addToPlaylistLauncher,
+          ),
         playerControllerProvider.overrideWith((ref) {
           controller = _TestPlayerController(
             audio,
@@ -174,5 +180,44 @@ void main() {
 
     final title = tester.widget<Text>(find.text('Track 1'));
     expect(title.style?.color, AppColors.light.accent);
+  });
+
+  testWidgets('queue add-to-playlist uses the shared launcher provider',
+      (tester) async {
+    Track? launchedTrack;
+    List<Track>? launchedTracks;
+    var calls = 0;
+    await _pumpQueue(
+      tester,
+      addToPlaylistLauncher: (context, {track, tracks}) {
+        calls++;
+        launchedTrack = track;
+        launchedTracks = tracks;
+      },
+    );
+
+    await tester.tap(find.bySemanticsLabel('Track options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to playlist'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 1);
+    expect(launchedTrack?.sourceId, '1');
+    expect(launchedTracks, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('queue add-to-playlist is a safe no-op without a launcher',
+      (tester) async {
+    await _pumpQueue(tester);
+
+    await tester.tap(find.bySemanticsLabel('Track options').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Add to playlist'), findsOneWidget);
+    await tester.tap(find.text('Add to playlist'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add to Playlist'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

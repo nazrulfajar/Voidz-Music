@@ -13,7 +13,9 @@ import 'core/router/app_router.dart';
 import 'core/utils/app_logger.dart';
 import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
+import 'shared/providers/add_to_playlist_provider.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
+import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
 import 'features/settings/data/database_schema_migration.dart';
@@ -200,6 +202,9 @@ Future<void> main() async {
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
+        addToPlaylistLauncherProvider.overrideWithValue(
+          showAddToPlaylistSheet,
+        ),
       ],
       child: const MainApp(),
     ),
