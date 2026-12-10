@@ -1,5 +1,5 @@
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 import '../cache_file_probe.dart';
 import '../entities/cache_stats.dart';
 

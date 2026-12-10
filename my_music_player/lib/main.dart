@@ -14,6 +14,7 @@ import 'core/utils/app_logger.dart';
 import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
 import 'shared/providers/add_to_playlist_provider.dart';
+import 'shared/providers/track_repository_provider.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
@@ -31,7 +32,8 @@ import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
 import 'features/library/data/models/play_history_model.dart';
 import 'features/search/data/models/search_history_model.dart';
-import 'features/player/data/repositories/track_repository_impl.dart';
+import 'features/player/data/repositories/track_repository_impl.dart'
+    show TrackRepositoryImpl;
 import 'features/cache/data/datasources/thumbnail_upgrade_service.dart';
 import 'core/providers/isar_provider.dart';
 import 'core/network/local_proxy_server.dart';
