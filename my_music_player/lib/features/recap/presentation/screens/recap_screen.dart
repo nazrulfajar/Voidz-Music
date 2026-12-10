@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/utils/artwork_url.dart';
@@ -59,103 +60,109 @@ class RecapScreen extends ConsumerWidget {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          _PeriodControls(
-            period: period,
-            year: year,
-            month: month,
-            years: years,
-            onPeriodChanged: (value) =>
-                ref.read(selectedRecapPeriodProvider.notifier).state = value,
-            onMonthChanged: (value) =>
-                ref.read(selectedRecapMonthProvider.notifier).state = value,
-            onYearChanged: (value) =>
-                ref.read(selectedRecapYearProvider.notifier).state = value,
-          ),
-          Expanded(
-            child: recapAsync.when(
-              data: (recap) {
-                if (recap.totalPlays == 0) {
-                  return Center(
-                    child: AppEmptyState(
-                      icon: Icons.auto_awesome_outlined,
-                      title: l10n.recapEmptyTitle(label),
-                      subtitle: l10n.recapEmptySubtitle,
-                    ),
-                  );
-                }
-                return RefreshIndicator(
-                  color: tokens.accent,
-                  backgroundColor: tokens.raised,
-                  onRefresh: () async => ref.invalidate(recapProvider(query)),
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(child: _HeaderStats(recap: recap)),
-                      SliverToBoxAdapter(
-                        child: _MostPlayedCard(
-                          track: recap.mostPlayed!,
-                          count: recap.mostPlayedCount,
-                          periodLabel: label,
-                          ref: ref,
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: _SectionHeader(
-                          title: l10n.recapTopSongsTitle,
-                          subtitle: l10n.recapTopSongsSubtitle(periodPhrase),
-                        ),
-                      ),
-                      SliverList.builder(
-                        itemCount: recap.topSongs.length,
-                        itemBuilder: (c, i) => _SongTile(
-                          rank: i + 1,
-                          track: recap.topSongs[i],
-                          count: recap.topSongCounts[i],
-                          ref: ref,
-                          queue: recap.topSongs,
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: _SectionHeader(
-                          title: l10n.recapTopArtistsTitle,
-                          subtitle: l10n.recapTopArtistsSubtitle,
-                        ),
-                      ),
-                      SliverList.builder(
-                        itemCount: recap.topArtists.length,
-                        itemBuilder: (c, i) => _ArtistTile(
-                          rank: i + 1,
-                          data: recap.topArtists[i],
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: _SectionHeader(
-                          title: l10n.recapTopAlbumsTitle,
-                          subtitle: l10n.recapTopAlbumsSubtitle,
-                        ),
-                      ),
-                      SliverList.builder(
-                        itemCount: recap.topAlbums.length,
-                        itemBuilder: (c, i) => _AlbumTile(
-                          rank: i + 1,
-                          data: recap.topAlbums[i],
-                        ),
-                      ),
-                      const ChromeBottomSliver(),
-                    ],
-                  ),
-                );
-              },
-              loading: () => const ShimmerSection(isGrid: false, itemCount: 6),
-              error: (e, st) => AppErrorState(
-                error: l10n.recapLoadError,
-                onRetry: () => ref.invalidate(recapProvider(query)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+          child: Column(
+            children: [
+              _PeriodControls(
+                period: period,
+                year: year,
+                month: month,
+                years: years,
+                onPeriodChanged: (value) =>
+                    ref.read(selectedRecapPeriodProvider.notifier).state = value,
+                onMonthChanged: (value) =>
+                    ref.read(selectedRecapMonthProvider.notifier).state = value,
+                onYearChanged: (value) =>
+                    ref.read(selectedRecapYearProvider.notifier).state = value,
               ),
-            ),
+              Expanded(
+                child: recapAsync.when(
+                  data: (recap) {
+                    if (recap.totalPlays == 0) {
+                      return Center(
+                        child: AppEmptyState(
+                          icon: Icons.auto_awesome_outlined,
+                          title: l10n.recapEmptyTitle(label),
+                          subtitle: l10n.recapEmptySubtitle,
+                        ),
+                      );
+                    }
+                    return RefreshIndicator(
+                      color: tokens.accent,
+                      backgroundColor: tokens.raised,
+                      onRefresh: () async => ref.invalidate(recapProvider(query)),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(child: _HeaderStats(recap: recap)),
+                          SliverToBoxAdapter(
+                            child: _MostPlayedCard(
+                              track: recap.mostPlayed!,
+                              count: recap.mostPlayedCount,
+                              periodLabel: label,
+                              ref: ref,
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: _SectionHeader(
+                              title: l10n.recapTopSongsTitle,
+                              subtitle: l10n.recapTopSongsSubtitle(periodPhrase),
+                            ),
+                          ),
+                          SliverList.builder(
+                            itemCount: recap.topSongs.length,
+                            itemBuilder: (c, i) => _SongTile(
+                              rank: i + 1,
+                              track: recap.topSongs[i],
+                              count: recap.topSongCounts[i],
+                              ref: ref,
+                              queue: recap.topSongs,
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: _SectionHeader(
+                              title: l10n.recapTopArtistsTitle,
+                              subtitle: l10n.recapTopArtistsSubtitle,
+                            ),
+                          ),
+                          SliverList.builder(
+                            itemCount: recap.topArtists.length,
+                            itemBuilder: (c, i) => _ArtistTile(
+                              rank: i + 1,
+                              data: recap.topArtists[i],
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: _SectionHeader(
+                              title: l10n.recapTopAlbumsTitle,
+                              subtitle: l10n.recapTopAlbumsSubtitle,
+                            ),
+                          ),
+                          SliverList.builder(
+                            itemCount: recap.topAlbums.length,
+                            itemBuilder: (c, i) => _AlbumTile(
+                              rank: i + 1,
+                              data: recap.topAlbums[i],
+                            ),
+                          ),
+                          const ChromeBottomSliver(),
+                        ],
+                      ),
+                    );
+                  },
+                  loading: () => const ShimmerSection(isGrid: false, itemCount: 6),
+                  error: (e, st) => AppErrorState(
+                    error: l10n.recapLoadError,
+                    onRetry: () => ref.invalidate(recapProvider(query)),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -498,10 +505,9 @@ class _MostPlayedCard extends StatelessWidget {
                             track.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
+                            style: theme.textTheme.titleLarge?.copyWith(
                               color: onGradient,
                               fontWeight: FontWeight.bold,
-                              fontSize: 18,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -685,10 +691,9 @@ class _SongTile extends StatelessWidget {
                   ),
                   child: Text(
                     '#$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: rank == 1 ? tokens.onAccent : tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),
@@ -809,10 +814,9 @@ class _ArtistTile extends StatelessWidget {
                   ),
                   child: Text(
                     '$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),
@@ -920,10 +924,9 @@ class _AlbumTile extends StatelessWidget {
                   ),
                   child: Text(
                     '#$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),

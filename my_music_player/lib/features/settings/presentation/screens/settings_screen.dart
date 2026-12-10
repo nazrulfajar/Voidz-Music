@@ -8,6 +8,7 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -55,213 +56,219 @@ class SettingsScreen extends ConsumerWidget {
             variant: AppBackVariant.plain,
           ),
         ),
-        body: settingsAsync.when(
-          data: (settings) {
-            final cacheMb = settings.maxCacheSizeBytes / (1024 * 1024);
-            final crossfade = settings.crossfadeSeconds.clamp(0, 12);
-
-            return ListView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenInset,
-                AppSpacing.space2,
-                AppSpacing.screenInset,
-                math.max(
-                  AppSpacing.space12,
-                  AppChromeInsets.scrollBottomOf(context) + AppSpacing.space2,
-                ),
-              ),
-              children: [
-                _buildSectionTitle(tokens, l10n.settingsSectionPlayback),
-                _buildGroup(
-                    tokens,
-                    [
-                      _SettingsRow(
-                        label: l10n.settingsAudioQuality,
-                        value:
-                            _qualityLabel(l10n, settings.preferredAudioQuality),
-                        showChevron: true,
-                        onTap: () => _pickAudioQuality(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                          settings.preferredAudioQuality,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsGaplessCrossfade,
-                        value: crossfade == 0
-                            ? l10n.settingsGapless
-                            : l10n.settingsCrossfadeValue(crossfade),
-                        showChevron: true,
-                        onTap: () => _pickCrossfade(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                          crossfade,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsResumeOnStartup,
-                        isToggle: true,
-                        toggled: settings.resumeOnStartup,
-                        onTap: () => controller.toggleResumeOnStartup(
-                          !settings.resumeOnStartup,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsAudioFocus,
-                        subtitle: l10n.settingsAudioFocusSubtitle,
-                        isToggle: true,
-                        toggled: settings.audioFocusPause,
-                        onTap: () => controller.toggleAudioFocusPause(
-                          !settings.audioFocusPause,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsYoutubeSource,
-                        subtitle: l10n.settingsYoutubeSourceSubtitle,
-                        isToggle: true,
-                        toggled: settings.enableYoutubeSource,
-                        onTap: () => controller.toggleYoutubeSource(
-                          !settings.enableYoutubeSource,
-                        ),
-                      ),
-                    ],
-                    key: const Key('settings-group-playback')),
-                _buildSectionTitle(tokens, l10n.settingsSectionDownloads),
-                _buildGroup(
-                    tokens,
-                    [
-                      _SettingsRow(
-                        label: l10n.settingsWifiOnly,
-                        isToggle: true,
-                        toggled: settings.wifiOnlyDownload,
-                        onTap: () => controller.toggleWifiOnly(
-                          !settings.wifiOnlyDownload,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsStorageLimit,
-                        value: _formatStorageLimit(cacheMb),
-                        showChevron: true,
-                        onTap: () => _pickStorageLimit(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                          cacheMb,
-                        ),
-                      ),
-                      cacheStatsAsync.when(
-                        data: (stats) => _SettingsRow(
-                          label: l10n.settingsStorageUsed,
-                          value: '${_formatBytes(stats.totalCacheSizeBytes)} / '
-                              '${_formatBytes(stats.maxCacheSizeBytes)}',
-                          subtitle: _storageSummary(
-                            l10n,
-                            stats.totalCachedTracks,
-                            stats.pinnedTrackIds.length,
+        body: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            child: settingsAsync.when(
+              data: (settings) {
+                final cacheMb = settings.maxCacheSizeBytes / (1024 * 1024);
+                final crossfade = settings.crossfadeSeconds.clamp(0, 12);
+    
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenInset,
+                    AppSpacing.space2,
+                    AppSpacing.screenInset,
+                    math.max(
+                      AppSpacing.space12,
+                      AppChromeInsets.scrollBottomOf(context) + AppSpacing.space2,
+                    ),
+                  ),
+                  children: [
+                    _buildSectionTitle(tokens, l10n.settingsSectionPlayback),
+                    _buildGroup(
+                        tokens,
+                        [
+                          _SettingsRow(
+                            label: l10n.settingsAudioQuality,
+                            value:
+                                _qualityLabel(l10n, settings.preferredAudioQuality),
+                            showChevron: true,
+                            onTap: () => _pickAudioQuality(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                              settings.preferredAudioQuality,
+                            ),
                           ),
-                        ),
-                        loading: () => _SettingsRow(
-                          label: l10n.settingsStorageUsed,
-                          value: '...',
-                        ),
-                        error: (_, __) => _SettingsRow(
-                          label: l10n.settingsStorageUsed,
-                          value: l10n.settingsUnavailable,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsAutoCache,
-                        subtitle: l10n.settingsAutoCacheSubtitle,
-                        isToggle: true,
-                        toggled: settings.autoCacheEnabled,
-                        onTap: () => controller.toggleAutoCache(
-                          !settings.autoCacheEnabled,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsClearCache,
-                        subtitle: l10n.settingsClearCacheSubtitle,
-                        showChevron: true,
-                        onTap: () => _confirmClearCache(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                        ),
-                      ),
-                    ],
-                    key: const Key('settings-group-downloads')),
-                _buildSectionTitle(tokens, l10n.settingsSectionAppearance),
-                _buildGroup(
-                    tokens,
-                    [
-                      _SettingsRow(
-                        label: l10n.settingsTheme,
-                        value: _themeModeLabel(l10n, settings.appThemeMode),
-                        showChevron: true,
-                        onTap: () => _pickThemeMode(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                          settings.appThemeMode,
-                        ),
-                      ),
-                      _SettingsRow(
-                        label: l10n.language,
-                        value:
-                            _languageModeLabel(l10n, settings.appLanguageMode),
-                        showChevron: true,
-                        onTap: () => _pickLanguageMode(
-                          context,
-                          tokens,
-                          theme,
-                          l10n,
-                          controller,
-                          settings.appLanguageMode,
-                        ),
-                      ),
-                    ],
-                    key: const Key('settings-group-appearance')),
-                _buildSectionTitle(tokens, l10n.settingsSectionAbout),
-                _buildGroup(
-                    tokens,
-                    [
-                      _SettingsRow(
-                        label: l10n.settingsVersion,
-                        value: appVersion,
-                      ),
-                      _SettingsRow(
-                        label: l10n.settingsLicenses,
-                        showChevron: true,
-                        onTap: () => showLicensePage(
-                          context: context,
-                          applicationName: appName,
-                          applicationVersion: appVersion,
-                        ),
-                      ),
-                    ],
-                    key: const Key('settings-group-about')),
-              ],
-            );
-          },
-          loading: () => Center(
-            child: CircularProgressIndicator(color: tokens.accent),
-          ),
-          error: (e, st) => AppErrorState(
-            error: l10n.settingsLoadError,
-            cause: e,
-            onRetry: () => ref.invalidate(appSettingsProvider),
+                          _SettingsRow(
+                            label: l10n.settingsGaplessCrossfade,
+                            value: crossfade == 0
+                                ? l10n.settingsGapless
+                                : l10n.settingsCrossfadeValue(crossfade),
+                            showChevron: true,
+                            onTap: () => _pickCrossfade(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                              crossfade,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsResumeOnStartup,
+                            isToggle: true,
+                            toggled: settings.resumeOnStartup,
+                            onTap: () => controller.toggleResumeOnStartup(
+                              !settings.resumeOnStartup,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsAudioFocus,
+                            subtitle: l10n.settingsAudioFocusSubtitle,
+                            isToggle: true,
+                            toggled: settings.audioFocusPause,
+                            onTap: () => controller.toggleAudioFocusPause(
+                              !settings.audioFocusPause,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsYoutubeSource,
+                            subtitle: l10n.settingsYoutubeSourceSubtitle,
+                            isToggle: true,
+                            toggled: settings.enableYoutubeSource,
+                            onTap: () => controller.toggleYoutubeSource(
+                              !settings.enableYoutubeSource,
+                            ),
+                          ),
+                        ],
+                        key: const Key('settings-group-playback')),
+                    _buildSectionTitle(tokens, l10n.settingsSectionDownloads),
+                    _buildGroup(
+                        tokens,
+                        [
+                          _SettingsRow(
+                            label: l10n.settingsWifiOnly,
+                            isToggle: true,
+                            toggled: settings.wifiOnlyDownload,
+                            onTap: () => controller.toggleWifiOnly(
+                              !settings.wifiOnlyDownload,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsStorageLimit,
+                            value: _formatStorageLimit(cacheMb),
+                            showChevron: true,
+                            onTap: () => _pickStorageLimit(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                              cacheMb,
+                            ),
+                          ),
+                          cacheStatsAsync.when(
+                            data: (stats) => _SettingsRow(
+                              label: l10n.settingsStorageUsed,
+                              value: '${_formatBytes(stats.totalCacheSizeBytes)} / '
+                                  '${_formatBytes(stats.maxCacheSizeBytes)}',
+                              subtitle: _storageSummary(
+                                l10n,
+                                stats.totalCachedTracks,
+                                stats.pinnedTrackIds.length,
+                              ),
+                            ),
+                            loading: () => _SettingsRow(
+                              label: l10n.settingsStorageUsed,
+                              value: '...',
+                            ),
+                            error: (_, __) => _SettingsRow(
+                              label: l10n.settingsStorageUsed,
+                              value: l10n.settingsUnavailable,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsAutoCache,
+                            subtitle: l10n.settingsAutoCacheSubtitle,
+                            isToggle: true,
+                            toggled: settings.autoCacheEnabled,
+                            onTap: () => controller.toggleAutoCache(
+                              !settings.autoCacheEnabled,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsClearCache,
+                            subtitle: l10n.settingsClearCacheSubtitle,
+                            showChevron: true,
+                            onTap: () => _confirmClearCache(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                            ),
+                          ),
+                        ],
+                        key: const Key('settings-group-downloads')),
+                    _buildSectionTitle(tokens, l10n.settingsSectionAppearance),
+                    _buildGroup(
+                        tokens,
+                        [
+                          _SettingsRow(
+                            label: l10n.settingsTheme,
+                            value: _themeModeLabel(l10n, settings.appThemeMode),
+                            showChevron: true,
+                            onTap: () => _pickThemeMode(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                              settings.appThemeMode,
+                            ),
+                          ),
+                          _SettingsRow(
+                            label: l10n.language,
+                            value:
+                                _languageModeLabel(l10n, settings.appLanguageMode),
+                            showChevron: true,
+                            onTap: () => _pickLanguageMode(
+                              context,
+                              tokens,
+                              theme,
+                              l10n,
+                              controller,
+                              settings.appLanguageMode,
+                            ),
+                          ),
+                        ],
+                        key: const Key('settings-group-appearance')),
+                    _buildSectionTitle(tokens, l10n.settingsSectionAbout),
+                    _buildGroup(
+                        tokens,
+                        [
+                          _SettingsRow(
+                            label: l10n.settingsVersion,
+                            value: appVersion,
+                          ),
+                          _SettingsRow(
+                            label: l10n.settingsLicenses,
+                            showChevron: true,
+                            onTap: () => showLicensePage(
+                              context: context,
+                              applicationName: appName,
+                              applicationVersion: appVersion,
+                            ),
+                          ),
+                        ],
+                        key: const Key('settings-group-about')),
+                  ],
+                );
+              },
+              loading: () => Center(
+                child: CircularProgressIndicator(color: tokens.accent),
+              ),
+              error: (e, st) => AppErrorState(
+                error: l10n.settingsLoadError,
+                cause: e,
+                onRetry: () => ref.invalidate(appSettingsProvider),
+              ),
+            ),
           ),
         ),
       ),
@@ -752,7 +759,6 @@ class _SettingsRow extends StatelessWidget {
                       label,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: enabled ? tokens.textPrimary : tokens.textMuted,
-                        fontSize: 14,
                       ),
                     ),
                     if (subtitle != null) ...[
@@ -761,7 +767,6 @@ class _SettingsRow extends StatelessWidget {
                         subtitle!,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: tokens.textSecondary,
-                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -788,7 +793,6 @@ class _SettingsRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: tokens.textSecondary,
-                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

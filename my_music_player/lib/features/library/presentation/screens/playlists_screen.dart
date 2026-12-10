@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_back_button.dart';
@@ -40,7 +41,7 @@ class PlaylistsScreen extends ConsumerWidget {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
               child: Column(
                 children: [
                   _Header(
@@ -130,8 +131,8 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
         AppBackButton(
@@ -146,11 +147,7 @@ class _Header extends StatelessWidget {
             l10n.playlistsTitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: tokens.textPrimary,
-            ),
+            style: textTheme.headlineMedium,
           ),
         ),
         const SizedBox(width: AppSpacing.space2),
@@ -178,6 +175,7 @@ class _PlaylistsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -188,7 +186,9 @@ class _PlaylistsBody extends StatelessWidget {
           ),
           child: Text(
             l10n.commonPlaylistCount(playlists.length),
-            style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+            style: textTheme.labelSmall?.copyWith(
+              color: tokens.textSecondary,
+            ),
           ),
         ),
         _NewPlaylistRow(onTap: onCreate),
@@ -240,6 +240,7 @@ class _NewPlaylistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       key: const Key('playlists-new-glass'),
       quality: GlassQuality.frosted,
@@ -278,11 +279,7 @@ class _NewPlaylistRow extends StatelessWidget {
                       l10n.playlistsNew,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: tokens.textPrimary,
-                      ),
+                      style: textTheme.titleSmall,
                     ),
                   ),
                   Icon(
@@ -309,6 +306,7 @@ class _PlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return GlassSurface.card(
       key: ValueKey('playlists-card-glass-${playlist.id}'),
       quality: GlassQuality.frosted,
@@ -361,19 +359,14 @@ class _PlaylistCard extends StatelessWidget {
                       playlist.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: tokens.textPrimary,
-                      ),
+                      style: textTheme.titleSmall,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       playlistMeta(playlist, l10n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
+                      style: textTheme.labelSmall?.copyWith(
                         color: tokens.textSecondary,
                       ),
                     ),

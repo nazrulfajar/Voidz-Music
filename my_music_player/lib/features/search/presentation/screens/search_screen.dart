@@ -165,7 +165,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
             child: Column(
               children: [
                 Padding(
@@ -238,9 +238,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             headerLabel().toUpperCase(),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
                                               letterSpacing: 1.1,
                                               color: t.textSecondary,
                                             ),
@@ -256,8 +257,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
                                               color: t.textSecondary,
                                             ),
                                           ),
@@ -489,10 +492,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         children: [
           Text(
             l10n.searchBrowseBySource,
-            style: TextStyle(
-              fontSize: 16,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: t.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.space3),
@@ -531,14 +532,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 focusNode: _searchFocusNode,
                 controller: _searchController,
                 enabled: isOnline,
-                style: TextStyle(
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isOnline ? t.textPrimary : t.textMuted,
                 ),
                 decoration: InputDecoration(
                   hintText: isOnline ? l10n.searchHint : l10n.searchHintOffline,
-                  hintStyle: TextStyle(
-                    fontSize: 14,
+                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: t.textMuted,
                   ),
                   filled: false,
@@ -675,10 +674,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             query,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.textPrimary,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: tokens.textPrimary),
                           ),
                         ),
                       ),
@@ -783,10 +782,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               artist.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
-                              ).copyWith(color: t.textPrimary),
+                                color: t.textPrimary,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -796,10 +798,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       '${artist.subscribers}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -863,10 +865,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               album.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: t.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -880,10 +883,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ].join(' • '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -945,10 +948,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               playlist.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: t.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -957,10 +961,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               '${playlist.itemCount ?? '0'}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.textSecondary,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: t.textSecondary),
                             ),
                           ],
                         ),
@@ -1041,10 +1045,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       track.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 14,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
                                         fontWeight: FontWeight.w600,
-                                        color: t.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -1063,10 +1068,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 track.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: t.textSecondary,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: t.textSecondary),
                               ),
                             ],
                           ),
@@ -1081,10 +1086,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         else
                           Text(
                             formatTrackDuration(track.durationMs),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: t.textSecondary,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: t.textSecondary),
                           ),
                       ],
                     ),
