@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -75,6 +76,9 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+  /// One auto-pop per route visit; the empty panel stays as the manual path.
+  bool _autoPopped = false;
+
   /// Header controls are frosted even when the screen allows blur; the play
   /// halo and dock are the two blurred layers of the production cap.
   GlassQuality get _headerQuality => widget.glassQuality == GlassQuality.blurred
@@ -228,6 +232,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final t = AppColors.of(context);
 
     if (currentTrack == null) {
+      _scheduleAutoPop(playerState);
       final l10n = AppLocalizations.of(context);
       return Scaffold(
         backgroundColor: Colors.transparent,
@@ -348,7 +353,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         _buildTitleRow(context, track, tokens),
                         const SizedBox(height: AppSpacing.space2),
                         _SeekBar(tokens: tokens),
-                        if (playerState.errorMessage != null) ...[
+                        if (playerState.error != null) ...[
                           const SizedBox(height: AppSpacing.space4),
                           _buildErrorCard(playerState, track),
                         ],
@@ -450,7 +455,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   _buildTitleRow(context, track, tokens),
                                   const SizedBox(height: AppSpacing.md),
                                   _SeekBar(tokens: tokens),
-                                  if (playerState.errorMessage != null) ...[
+                                  if (playerState.error != null) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     _buildErrorCard(playerState, track),
                                   ],
@@ -785,8 +790,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
+  /// Leaves the empty player once, after the first frame.
+  ///
+  /// A restored queue can briefly report no track, so the pop only runs when
+  /// the queue is genuinely empty and nothing started playing meanwhile.
+  void _scheduleAutoPop(PlayerState playerState) {
+    if (_autoPopped) return;
+    if (playerState.currentQueue.isNotEmpty) return;
+    _autoPopped = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final latest = ref.read(playerControllerProvider);
+      if (latest.currentTrack != null || latest.currentQueue.isNotEmpty) {
+        return;
+      }
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
+    });
+  }
+
   Widget _buildErrorCard(PlayerState playerState, Track track) {
     return _PlaybackErrorCard(
+      failure: playerState.error,
       onRetry: () {
         ref.read(playerControllerProvider.notifier).playTrack(
               track,
@@ -1007,9 +1032,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 }
 
 class _PlaybackErrorCard extends StatelessWidget {
-  const _PlaybackErrorCard({required this.onRetry});
+  const _PlaybackErrorCard({required this.onRetry, this.failure});
 
   final VoidCallback onRetry;
+  final Failure? failure;
 
   @override
   Widget build(BuildContext context) {
@@ -1049,7 +1075,9 @@ class _PlaybackErrorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  l10n.playerStreamUnavailable,
+                  failure is NetworkFailure
+                      ? l10n.playerNetworkUnavailable
+                      : l10n.playerStreamUnavailable,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,

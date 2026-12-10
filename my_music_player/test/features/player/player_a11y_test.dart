@@ -217,6 +217,46 @@ void main() {
     await tester.tap(find.text('open player'));
     await tester.pumpAndSettle();
 
+    // With a genuinely empty queue the route leaves itself once...
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(find.text('open player'), findsOneWidget);
+  });
+
+  testWidgets('empty player keeps the manual panel when a queue exists',
+      (tester) async {
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PlayerScreen()),
+              ),
+              child: const Text('open player'),
+            ),
+          ),
+        ),
+      ),
+      overrides: [
+        appSettingsProvider.overrideWith(
+          (ref) => const Stream<AppSettingsModel>.empty(),
+        ),
+        playerControllerProvider.overrideWith(
+          (ref) => _StubPlayerController(
+            ref,
+            PlayerState(currentQueue: [_track('v0')]),
+          ),
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('open player'));
+    await tester.pumpAndSettle();
+
+    // A non-empty queue may still be restoring: never auto-pop, keep the
+    // panel and its explicit way out.
+    expect(find.byType(PlayerScreen), findsOneWidget);
     expect(find.byType(AppStatePanel), findsOneWidget);
     expect(find.text('Nothing playing'), findsOneWidget);
     expect(find.text('Pick a song to start playback.'), findsOneWidget);

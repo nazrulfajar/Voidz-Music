@@ -44,13 +44,13 @@ const _track = Track(
   source: TrackSource.youtube,
 );
 
-PlayerState _playerState({String? errorMessage}) {
+PlayerState _playerState({Failure? error}) {
   return PlayerState(
     currentTrack: _track,
     currentQueue: const [_track],
     currentIndex: 0,
     duration: const Duration(seconds: 200),
-    errorMessage: errorMessage,
+    error: error,
   );
 }
 
@@ -557,7 +557,8 @@ void main() {
             playerControllerProvider.overrideWith((ref) {
               controller = _RecordingPlayerController(
                 ref,
-                _playerState(errorMessage: 'raw resolver failure'),
+                _playerState(
+                    error: const ResolverFailure('raw resolver failure')),
               );
               return controller;
             }),
@@ -598,7 +599,7 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(
                 ref,
-                _playerState(errorMessage: 'raw failure'),
+                _playerState(error: const NetworkFailure('raw failure')),
               ),
             ),
           ],

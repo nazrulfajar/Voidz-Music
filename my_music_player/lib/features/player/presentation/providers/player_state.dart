@@ -1,5 +1,6 @@
 import 'package:just_audio/just_audio.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../shared/domain/entities/track.dart';
 
 class PlayerState {
@@ -20,7 +21,14 @@ class PlayerState {
   final Duration duration;
   final LoopMode loopMode;
   final bool isShuffleEnabled;
-  final String? errorMessage;
+
+  /// Typed failure behind the error surface; the UI maps it to localized copy.
+  final Failure? error;
+
+  /// Raw message kept for diagnostics and legacy readers.
+  ///
+  /// Widgets must render localized copy from [error], never this string.
+  String? get errorMessage => error?.message;
 
   PlayerState({
     this.currentTrack,
@@ -31,7 +39,7 @@ class PlayerState {
     this.duration = Duration.zero,
     this.loopMode = LoopMode.off,
     this.isShuffleEnabled = false,
-    this.errorMessage,
+    this.error,
   });
 
   PlayerState copyWith({
@@ -43,7 +51,7 @@ class PlayerState {
     Duration? duration,
     LoopMode? loopMode,
     bool? isShuffleEnabled,
-    String? errorMessage,
+    Failure? error,
   }) {
     return PlayerState(
       currentTrack: currentTrack ?? this.currentTrack,
@@ -54,7 +62,7 @@ class PlayerState {
       duration: duration ?? this.duration,
       loopMode: loopMode ?? this.loopMode,
       isShuffleEnabled: isShuffleEnabled ?? this.isShuffleEnabled,
-      errorMessage: errorMessage ?? this.errorMessage,
+      error: error ?? this.error,
     );
   }
 
@@ -68,7 +76,6 @@ class PlayerState {
       duration: duration,
       loopMode: loopMode,
       isShuffleEnabled: isShuffleEnabled,
-      errorMessage: null,
     );
   }
 }

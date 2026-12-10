@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart' hide PlayerState;
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';
 import '../../data/datasources/audio_player_service.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -392,7 +393,8 @@ class PlayerController extends StateNotifier<PlayerState> {
     }
     if (!_isCurrentSession(sessionId)) return;
     state = state.copyWith(
-        errorMessage: 'Network error: Please check your internet connection.');
+      error: const NetworkFailure('playback stream failed'),
+    );
   }
 
   /// Whether [error] means the stream URL expired (HTTP 403).
@@ -447,8 +449,8 @@ class PlayerController extends StateNotifier<PlayerState> {
     if (!_isCurrentSession(sessionId)) return;
     if (resolvedTrack == null) {
       state = state.copyWith(
-          errorMessage:
-              'Failed to resolve "${track.title}". Please check your connection.');
+        error: ResolverFailure('failed to resolve ${track.sourceId}'),
+      );
       // The selection failed: stop the old audio instead of leaving it
       // playing behind a track that never loaded.
       await _stopPlayerWindow();
@@ -479,8 +481,8 @@ class PlayerController extends StateNotifier<PlayerState> {
       if (!_isCurrentSession(sessionId)) return;
       _log.d('Failed to play track: $e');
       state = state.copyWith(
-          errorMessage:
-              'Network error: Failed to stream track. Please check connection.');
+        error: const NetworkFailure('stream failed to start'),
+      );
       return;
     }
 
@@ -611,8 +613,10 @@ class PlayerController extends StateNotifier<PlayerState> {
                   continue;
                 } else {
                   state = state.copyWith(
-                      errorMessage:
-                          '3 tracks failed to resolve — playback paused');
+                    error: const ResolverFailure(
+                      '3 tracks failed to resolve',
+                    ),
+                  );
                   break;
                 }
               }
@@ -672,8 +676,10 @@ class PlayerController extends StateNotifier<PlayerState> {
                 continue;
               } else {
                 state = state.copyWith(
-                    errorMessage:
-                        '3 tracks failed to resolve — playback paused');
+                  error: const ResolverFailure(
+                    '3 tracks failed to resolve',
+                  ),
+                );
                 break;
               }
             }
@@ -908,8 +914,8 @@ class PlayerController extends StateNotifier<PlayerState> {
     if (!_isCurrentSession(sessionId)) return;
     if (resolvedTrack == null) {
       state = state.copyWith(
-          errorMessage:
-              'Failed to resolve "${track.title}". Please check your connection.');
+        error: ResolverFailure('failed to resolve ${track.sourceId}'),
+      );
       await _stopPlayerWindow();
       return;
     }
@@ -935,8 +941,8 @@ class PlayerController extends StateNotifier<PlayerState> {
       if (!_isCurrentSession(sessionId)) return;
       _log.d('Failed to play track: $e');
       state = state.copyWith(
-          errorMessage:
-              'Network error: Failed to stream track. Please check connection.');
+        error: const NetworkFailure('stream failed to start'),
+      );
       await _stopPlayerWindow();
       return;
     }
@@ -1129,8 +1135,13 @@ class PlayerController extends StateNotifier<PlayerState> {
       snapshot,
       currentPositionMs: _audioService.player.position.inMilliseconds,
     );
-    // Atomic: clear + putAll dalam satu txn via repository (crash-safe)
-    (await queueRepo.replaceQueue(items: items, state: qState)).orThrow();
+    // Atomic: clear + putAll dalam satu txn via repository (crash-safe).
+    // Fire-and-forget from a timer: a database failure is logged, not thrown.
+    final result = await queueRepo.replaceQueue(items: items, state: qState);
+    result.fold(
+      (failure) => _log.w('Persisted queue save failed: ${failure.message}'),
+      (_) {},
+    );
   }
 
   Future<void> restoreQueueState() async {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/local_proxy_server.dart';
 import 'package:my_music_player/core/network/up_next_track.dart';
@@ -342,7 +343,7 @@ void main() {
       await pumpEventQueue();
       expect(api.pendingCount('r'), 0,
           reason: 'a non-403 code must not trigger stream recovery');
-      expect(controller.state.errorMessage, isNotNull);
+      expect(controller.state.error, isA<NetworkFailure>());
 
       audio.player.emitPlaybackError(PlayerException(403, 'expired'));
       await pumpEventQueue();
