@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -35,13 +36,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (hour < 12) return l10n.homeGreetingMorning;
     if (hour < 17) return l10n.homeGreetingAfternoon;
     return l10n.homeGreetingEvening;
-  }
-
-  String _formatDuration(int ms) {
-    final d = Duration(milliseconds: ms);
-    final m = d.inMinutes;
-    final s = d.inSeconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   void _playTrack(Track track, List<Track> queue) {
@@ -366,8 +360,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 ),
                                               ),
                                               Text(
-                                                _formatDuration(
-                                                    track.durationMs),
+                                                formatClockDuration(Duration(
+                                                  milliseconds:
+                                                      track.durationMs,
+                                                )),
                                                 style: theme
                                                     .textTheme.labelSmall
                                                     ?.copyWith(

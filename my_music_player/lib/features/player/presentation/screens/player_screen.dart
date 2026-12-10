@@ -11,6 +11,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_artwork.dart';
@@ -758,11 +759,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         track.artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 21 / 15,
-                          color: tokens.textSecondary,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(color: tokens.textSecondary),
                       ),
                     ),
                   ),
@@ -1267,12 +1267,6 @@ class _DoubleTapArtworkState extends State<DoubleTapArtwork>
   }
 }
 
-String _formatDuration(Duration d) {
-  final minutes = d.inMinutes;
-  final seconds = d.inSeconds % 60;
-  return '$minutes:${seconds.toString().padLeft(2, '0')}';
-}
-
 /// Seek slider and time labels.
 ///
 /// Lives in its own consumer so position ticks rebuild only this strip, and
@@ -1325,10 +1319,10 @@ class _SeekBarState extends ConsumerState<_SeekBar> {
                       .clamp(0.0, maxMs),
                   max: maxMs,
                   semanticFormatterCallback: (value) {
-                    final current = _formatDuration(
+                    final current = formatClockDuration(
                       Duration(milliseconds: value.toInt()),
                     );
-                    final total = _formatDuration(duration);
+                    final total = formatClockDuration(duration);
                     return '$current / $total';
                   },
                   onChanged: (value) {
@@ -1350,12 +1344,18 @@ class _SeekBarState extends ConsumerState<_SeekBar> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              _formatDuration(position),
-              style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+              formatClockDuration(position),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: tokens.textSecondary),
             ),
             Text(
-              _formatDuration(duration),
-              style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+              formatClockDuration(duration),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: tokens.textSecondary),
             ),
           ],
         ),

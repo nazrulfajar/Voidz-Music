@@ -276,10 +276,9 @@ class DeviceSongsContentSliver extends StatelessWidget {
                         ),
                         child: Text(
                           '$trackNo',
-                          style: TextStyle(
+                          style: theme.textTheme.labelLarge?.copyWith(
                             color: isPlaying ? t.accent : t.textSecondary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
                           ),
                         ),
                       )

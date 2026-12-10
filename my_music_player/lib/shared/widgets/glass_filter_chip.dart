@@ -50,11 +50,10 @@ class GlassFilterChip extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               backgroundColor: glass.chipSubtleFill,
               selectedColor: glass.chipSelectedFill,
-              labelStyle: TextStyle(
-                fontSize: 12,
-                color: selected ? tokens.textPrimary : tokens.textSecondary,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              ),
+              labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: selected ? tokens.textPrimary : tokens.textSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
               side: BorderSide(
                 color: selected
                     ? glass.chipSelectedBorder

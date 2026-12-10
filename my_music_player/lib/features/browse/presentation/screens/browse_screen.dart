@@ -7,6 +7,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_back_button.dart';
@@ -27,13 +28,6 @@ import '../widgets/browse_source_card.dart';
 /// repository. There is no feed endpoint and no obsolete source.
 class BrowseScreen extends ConsumerWidget {
   const BrowseScreen({super.key});
-
-  String _formatDuration(int ms) {
-    final d = Duration(milliseconds: ms);
-    final m = d.inMinutes;
-    final s = d.inSeconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,7 +112,9 @@ class BrowseScreen extends ConsumerWidget {
                           for (final track in tracks)
                             _RecentTrackRow(
                               track: track,
-                              durationLabel: _formatDuration(track.durationMs),
+                              durationLabel: formatClockDuration(
+                                Duration(milliseconds: track.durationMs),
+                              ),
                               onTap: () => ref
                                   .read(playerControllerProvider.notifier)
                                   .playTrack(track, queue: tracks),
@@ -203,8 +199,7 @@ class _RecentTrackRow extends StatelessWidget {
                             track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: t.textPrimary,
                             ),
@@ -214,10 +209,8 @@ class _RecentTrackRow extends StatelessWidget {
                             track.artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: t.textSecondary,
-                            ),
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: t.textSecondary),
                           ),
                         ],
                       ),

@@ -7,6 +7,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_back_button.dart';
@@ -478,7 +479,9 @@ class _RecentTrackRow extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.space2),
                   Text(
-                    _formatDuration(track.durationMs),
+                    formatClockDuration(
+                      Duration(milliseconds: track.durationMs),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textSecondary,
@@ -510,10 +513,4 @@ class _EmptyHistory extends StatelessWidget {
       onAction: onSearch,
     );
   }
-}
-
-String _formatDuration(int milliseconds) {
-  final duration = Duration(milliseconds: milliseconds);
-  return '${duration.inMinutes}:'
-      '${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
 }

@@ -91,7 +91,10 @@ class DeviceSongsScanErrorBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.deviceSongsScanFailed,
-                  style: TextStyle(color: t.textPrimary, fontSize: 13),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(color: t.textPrimary),
                 ),
               ),
               TextButton(

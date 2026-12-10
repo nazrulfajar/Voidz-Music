@@ -124,11 +124,13 @@ void showDeviceSongsOptions(
                                 formatFileSize(track.fileSizeBytes),
                               formatTrackDuration(track.durationMs),
                             ].join(' • '),
-                            style: TextStyle(
-                              color: tt.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(
+                                  color: tt.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
                         ),
                       ],
@@ -139,7 +141,10 @@ void showDeviceSongsOptions(
                 leading: Icon(Icons.folder_open, color: tt.textMuted),
                 title: Text(
                   track.localAudioPath ?? '',
-                  style: TextStyle(color: tt.textSecondary, fontSize: 12),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: tt.textSecondary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
