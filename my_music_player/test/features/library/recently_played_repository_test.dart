@@ -260,7 +260,7 @@ void main() {
 
     expect(await recentIds(), ['a', 'b']);
 
-    final recap = (await RecapRepository(isar).getRecap(2026)).orThrow();
+    final recap = (await RecapRepositoryImpl(isar).getRecap(2026)).orThrow();
     expect(recap.totalPlays, 3);
     expect(recap.mostPlayed?.sourceId, 'a');
     expect(recap.mostPlayedCount, 2);
