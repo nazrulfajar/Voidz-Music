@@ -189,6 +189,7 @@ class AppStatePanel extends StatelessWidget {
                 actionLabel!,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: tokens.onAccent,
                     ),
               ),
               style: FilledButton.styleFrom(

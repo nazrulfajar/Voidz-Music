@@ -1077,6 +1077,7 @@ class _PlaybackErrorCard extends StatelessWidget {
               l10n.playerRetry,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
+                    color: t.onAccent,
                   ),
             ),
           ),
