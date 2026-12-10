@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/failures.dart';
+import 'browse_dtos.dart';
 import 'track_search_result.dart';
 import 'up_next_track.dart';
 import 'youtube_music_service.dart';
@@ -70,9 +71,9 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> getArtistDetails(String artistId) async {
+  Future<ArtistDetailsDto> getArtistDetails(String artistId) async {
     try {
-      return await _music.getArtist(artistId);
+      return ArtistDetailsDto.fromJson(await _music.getArtist(artistId));
     } catch (error) {
       throw _mapped(
         error,
@@ -82,9 +83,9 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> getAlbumDetails(String albumId) async {
+  Future<AlbumDetailsDto> getAlbumDetails(String albumId) async {
     try {
-      return await _music.getAlbum(albumId);
+      return AlbumDetailsDto.fromJson(await _music.getAlbum(albumId));
     } catch (error) {
       throw _mapped(
         error,
@@ -94,9 +95,9 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> getPlaylistDetails(String playlistId) async {
+  Future<PlaylistDetailsDto> getPlaylistDetails(String playlistId) async {
     try {
-      return await _music.getPlaylist(playlistId);
+      return PlaylistDetailsDto.fromJson(await _music.getPlaylist(playlistId));
     } catch (error) {
       throw _mapped(
         error,

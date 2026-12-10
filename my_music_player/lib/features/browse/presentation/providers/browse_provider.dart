@@ -18,20 +18,17 @@ final browseRecentlyPlayedProvider = FutureProvider<List<Track>>((ref) async {
 final artistDetailsProvider =
     FutureProvider.autoDispose.family<ArtistDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getArtistDetails(id);
-  return ArtistDetails.fromJson(data);
+  return ArtistDetails.fromDto(await apiService.getArtistDetails(id));
 });
 
 final albumDetailsProvider =
     FutureProvider.autoDispose.family<AlbumDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getAlbumDetails(id);
-  return AlbumDetails.fromJson(data);
+  return AlbumDetails.fromDto(await apiService.getAlbumDetails(id));
 });
 
 final playlistDetailsProvider =
     FutureProvider.autoDispose.family<PlaylistDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getPlaylistDetails(id);
-  return PlaylistDetails.fromJson(data);
+  return PlaylistDetails.fromDto(await apiService.getPlaylistDetails(id));
 });
