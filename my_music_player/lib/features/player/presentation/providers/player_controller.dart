@@ -13,6 +13,7 @@ import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart'
     show audioPlayerServiceProvider, queueRepositoryProvider;
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
 
@@ -48,7 +49,8 @@ final playerControllerProvider =
       audioService, apiService, trackRepo, cacheDownloadService, ref);
 });
 
-class PlayerController extends StateNotifier<PlayerState> {
+class PlayerController extends StateNotifier<PlayerState>
+    implements PlaybackCommands {
   final AudioPlayerService _audioService;
   final ApiService _apiService;
   final TrackRepository _trackRepo;
@@ -444,6 +446,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     super.dispose();
   }
 
+  @override
   Future<void> playTrack(Track track, {List<Track>? queue}) async {
     final sessionId = _beginSession();
     await _ensureNotificationPermission();
@@ -699,6 +702,7 @@ class PlayerController extends StateNotifier<PlayerState> {
   }
 
   /// Premium: Add to Queue / Play Next — konsisten tanpa replace current
+  @override
   Future<void> addToQueue(Track track, {bool playNext = false}) async {
     if (_queue.isEmpty) {
       await playTrack(track);
@@ -829,9 +833,11 @@ class PlayerController extends StateNotifier<PlayerState> {
     await _audioService.stop();
   }
 
+  @override
   Future<void> seek(Duration position) async =>
       await _audioService.seek(position);
 
+  @override
   Future<void> togglePlayPause() async {
     if (state.isPlaying) {
       await pause();

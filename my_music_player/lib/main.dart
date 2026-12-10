@@ -15,6 +15,7 @@ import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
 import 'shared/providers/add_to_playlist_provider.dart';
 import 'shared/providers/track_repository_provider.dart';
+import 'shared/playback/playback_providers.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
@@ -27,6 +28,7 @@ import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
 import 'features/settings/presentation/providers/settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
+import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
@@ -67,6 +69,29 @@ Locale? resolveAppLocale(
       return const Locale('id');
   }
 }
+
+/// Production bindings for the shared playback seam.
+///
+/// Each override watches the one existing `playerControllerProvider`, so
+/// the shared state/commands/headers providers delegate to the same
+/// controller instance — no second notifier, no mirrored state. Progress
+/// delegates the same way to the existing `playerProgressProvider`.
+/// Tests that stub `playerControllerProvider` spread this list to drive
+/// the seam through their stub.
+final List<Override> playbackSeamOverrides = [
+  playbackStateProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider),
+  ),
+  playbackProgressProvider.overrideWith(
+    (ref) => ref.watch(playerProgressProvider),
+  ),
+  playbackCommandsProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier),
+  ),
+  playbackHeadersProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier).getHeaders,
+  ),
+];
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -201,6 +226,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        ...playbackSeamOverrides,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),

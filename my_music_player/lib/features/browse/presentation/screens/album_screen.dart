@@ -7,6 +7,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -15,7 +16,6 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
 
@@ -56,7 +56,7 @@ class AlbumScreen extends ConsumerWidget {
   ) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final playerState = ref.watch(playerControllerProvider);
+    final playerState = ref.watch(playbackStateProvider);
     final heroHeight = (MediaQuery.sizeOf(context).height * 0.45)
         .clamp(220.0, 350.0)
         .toDouble();
@@ -162,9 +162,7 @@ class AlbumScreen extends ConsumerWidget {
                           ElevatedButton.icon(
                             onPressed: () {
                               if (album.tracks.isNotEmpty) {
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       album.tracks.first,
                                       queue: album.tracks,
                                     );
@@ -197,9 +195,7 @@ class AlbumScreen extends ConsumerWidget {
                               if (album.tracks.isNotEmpty) {
                                 final shuffled = List.of(album.tracks)
                                   ..shuffle();
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       shuffled.first,
                                       queue: shuffled,
                                     );
@@ -310,7 +306,7 @@ class AlbumScreen extends ConsumerWidget {
                         ),
                         onTap: () {
                           ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(track, queue: album.tracks);
                         },
                       ),

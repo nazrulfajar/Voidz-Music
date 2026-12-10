@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_glass.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../shared/widgets/glass_surface.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_glass.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
+import 'glass_surface.dart';
 
 /// Full-width source card used by the browse hub and the Search entry point.
 ///

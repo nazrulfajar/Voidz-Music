@@ -125,10 +125,6 @@ const Set<String> _baselineEdges = {
   'features/recap/presentation/screens/recap_screen.dart -> '
       'features/player/presentation/providers/player_controller.dart',
   'features/search/presentation/screens/search_screen.dart -> '
-      'features/browse/domain/entities/browse_models.dart',
-  'features/search/presentation/screens/search_screen.dart -> '
-      'features/browse/presentation/widgets/browse_source_card.dart',
-  'features/search/presentation/screens/search_screen.dart -> '
       'features/player/presentation/providers/player_controller.dart',
   'features/settings/presentation/providers/settings_provider.dart -> '
       'features/cache/di/cache_providers.dart',
