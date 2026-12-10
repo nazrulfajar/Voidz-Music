@@ -304,7 +304,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('resolves the provisional light gradient', (tester) async {
+    testWidgets('resolves the light gradient', (tester) async {
       await pumpApp(
         tester,
         const GlassBackground(),
@@ -515,7 +515,7 @@ void main() {
       expect(AppGlass.light.chipSelectedBorder, const Color(0x4D0A1018));
       expect(AppGlass.light.chipSubtleFill, const Color(0xCCFFFFFF));
       expect(AppGlass.light.chipSubtleBorder, const Color(0x330A1018));
-      expect(AppGlass.light.provisional, isTrue);
+      expect(AppGlass.light.provisional, isFalse);
     });
   });
 }
