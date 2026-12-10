@@ -505,10 +505,9 @@ class _MostPlayedCard extends StatelessWidget {
                             track.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
+                            style: theme.textTheme.titleLarge?.copyWith(
                               color: onGradient,
                               fontWeight: FontWeight.bold,
-                              fontSize: 18,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -692,10 +691,9 @@ class _SongTile extends StatelessWidget {
                   ),
                   child: Text(
                     '#$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: rank == 1 ? tokens.onAccent : tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),
@@ -816,10 +814,9 @@ class _ArtistTile extends StatelessWidget {
                   ),
                   child: Text(
                     '$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),
@@ -927,10 +924,9 @@ class _AlbumTile extends StatelessWidget {
                   ),
                   child: Text(
                     '#$rank',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: tokens.textPrimary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 10,
                     ),
                   ),
                 ),

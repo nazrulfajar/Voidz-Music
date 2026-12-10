@@ -759,7 +759,6 @@ class _SettingsRow extends StatelessWidget {
                       label,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: enabled ? tokens.textPrimary : tokens.textMuted,
-                        fontSize: 14,
                       ),
                     ),
                     if (subtitle != null) ...[
@@ -768,7 +767,6 @@ class _SettingsRow extends StatelessWidget {
                         subtitle!,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: tokens.textSecondary,
-                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -795,7 +793,6 @@ class _SettingsRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: tokens.textSecondary,
-                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

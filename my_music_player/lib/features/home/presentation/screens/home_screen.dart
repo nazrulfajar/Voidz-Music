@@ -126,7 +126,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 style: theme.textTheme.headlineLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: t.textPrimary,
-                                  fontSize: 28,
                                 ),
                               ),
                             ),
@@ -369,7 +368,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                     .textTheme.labelSmall
                                                     ?.copyWith(
                                                   color: t.textSecondary,
-                                                  fontSize: 11,
                                                   letterSpacing: 0,
                                                 ),
                                               ),
@@ -480,7 +478,6 @@ class _ContinueListeningCard extends StatelessWidget {
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: tokens.textPrimary,
-                              fontSize: 16,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
@@ -675,11 +672,7 @@ class _QuickCard extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: t.textPrimary,
-                            fontSize: 13,
-                          ),
+                          style: theme.textTheme.labelLarge,
                         ),
                         Text(
                           meta,
@@ -687,7 +680,6 @@ class _QuickCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: t.textSecondary,
-                            fontSize: 11,
                             letterSpacing: 0,
                           ),
                         ),

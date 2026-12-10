@@ -536,9 +536,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             children: [
               Text(
                 l10n.playerPlayingFrom,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: tokens.textSecondary,
                   letterSpacing: 1.2,
                 ),
@@ -546,11 +544,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               const SizedBox(height: 2),
               Text(
                 track.source.name.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textPrimary,
-                ),
+                style: Theme.of(context).textTheme.labelLarge,
               ),
             ],
           ),
@@ -690,10 +684,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           if (track.audioFormat?.trim().isNotEmpty ?? false)
             track.audioFormat!.trim().toUpperCase(),
         ].join(' · '),
-        style: TextStyle(
-          fontSize: 10,
-          color: tokens.textPrimary,
-        ),
+        style: Theme.of(context).textTheme.labelSmall,
         textAlign: TextAlign.center,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -733,12 +724,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   track.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    height: 34 / 28,
-                    color: tokens.textPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 4),
                 Semantics(
@@ -1056,10 +1042,8 @@ class _PlaybackErrorCard extends StatelessWidget {
               children: [
                 Text(
                   l10n.playerPlaybackFailed,
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: t.textPrimary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
@@ -1067,9 +1051,7 @@ class _PlaybackErrorCard extends StatelessWidget {
                   failure is NetworkFailure
                       ? l10n.playerNetworkUnavailable
                       : l10n.playerStreamUnavailable,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: t.textSecondary,
                   ),
                 ),
@@ -1093,8 +1075,7 @@ class _PlaybackErrorCard extends StatelessWidget {
             ),
             child: Text(
               l10n.playerRetry,
-              style: const TextStyle(
-                fontSize: 14,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1142,9 +1123,7 @@ class _DockItem extends StatelessWidget {
                     maxLines: 1,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: color,
                     ),
                   ),

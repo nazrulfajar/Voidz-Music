@@ -136,7 +136,7 @@ class AppNavigationRail extends StatelessWidget {
     final tokens = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context);
-    final labelStyle = textTheme.labelSmall?.copyWith(fontSize: 11);
+    final labelStyle = textTheme.labelSmall;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(
