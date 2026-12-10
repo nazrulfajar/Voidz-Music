@@ -220,4 +220,36 @@ void main() {
     expect(controller.removeCalls, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('queue swipe asks before removing and cancel keeps the row',
+      (tester) async {
+    final controller = await _pumpQueue(tester);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Track 2'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.removeCalls, 1);
+    expect(controller.lastRemovedIndex, 1);
+    expect(tester.takeException(), isNull);
+  });
 }

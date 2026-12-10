@@ -284,6 +284,20 @@ void main() {
     await tester.drag(find.text('Track c'), const Offset(-400, 0));
     await tester.pumpAndSettle();
 
+    // Swipe asks first, aligned with the clear-queue confirmation.
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removedIndices, isEmpty);
+
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
     expect(controller.removedIndices, [2]);
   });
 
