@@ -148,7 +148,7 @@ class PlayerController extends StateNotifier<PlayerState>
         if (owner == null) return null;
         final settings = _ref.read(appSettingsProvider).value;
         final quality = settings?.preferredAudioQuality.name ?? 'medium';
-        final data = await _apiService.resolve(owner.sourceId,
+        final stream = await _apiService.resolveStream(owner.sourceId,
             source: owner.source.name, quality: quality);
         // The await may outlive the slot: only the session that started the
         // refresh may rewrite the queue, and only while that slot still
@@ -156,11 +156,9 @@ class PlayerController extends StateNotifier<PlayerState>
         if (_isStale(sessionId)) return null;
         final current = _queue.trackAt(idx);
         if (current == null || current.sourceId != ownerId) return null;
-        final newUrl = data['stream_url'] as String?;
-        if (newUrl == null || newUrl.isEmpty) return null;
-        final rawHeaders = data['headers'];
-        final Map<String, String>? headers = rawHeaders?.map<String, String>(
-            (k, v) => MapEntry(k.toString(), v.toString()));
+        final newUrl = stream.streamUrl;
+        if (newUrl.isEmpty) return null;
+        final headers = stream.headers;
         if (headers != null) {
           _streamResolver.setHeaders(ownerId, headers);
         }
@@ -168,7 +166,7 @@ class PlayerController extends StateNotifier<PlayerState>
           idx,
           current.copyWith(
             streamUrl: newUrl,
-            streamUrlExpiresAt: DateTime.tryParse(data['expires_at'] ?? ''),
+            streamUrlExpiresAt: stream.expiresAt,
           ),
         );
         _syncQueueState();
@@ -795,7 +793,8 @@ class PlayerController extends StateNotifier<PlayerState>
   void _preRefreshStream(Track track, String quality) {
     final sessionId = _queueSessionId;
     _apiService
-        .resolve(track.sourceId, source: track.source.name, quality: quality)
+        .resolveStream(track.sourceId,
+            source: track.source.name, quality: quality)
         .then((fresh) {
       if (_disposed || !_isCurrentSession(sessionId)) return;
       final idx = _queue.indexOfSourceId(track.sourceId);
@@ -805,8 +804,8 @@ class PlayerController extends StateNotifier<PlayerState>
           _queue.replaceAt(
             idx,
             queued.copyWith(
-              streamUrl: fresh['stream_url'],
-              streamUrlExpiresAt: DateTime.tryParse(fresh['expires_at'] ?? ''),
+              streamUrl: fresh.streamUrl,
+              streamUrlExpiresAt: fresh.expiresAt,
             ),
           );
           _syncQueueState();
