@@ -5,10 +5,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
+import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../data/repositories/track_repository_impl.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -25,6 +26,7 @@ class QueueView extends ConsumerWidget {
         ref.watch(playerControllerProvider.select((s) => s.currentQueue));
     final currentIndex =
         ref.watch(playerControllerProvider.select((s) => s.currentIndex));
+    final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
@@ -84,7 +86,7 @@ class QueueView extends ConsumerWidget {
               ),
               if (current != null) ...[
                 const SizedBox(height: AppSpacing.lg),
-                _nowPlayingSectionLabel(l10n, t),
+                _nowPlayingSectionLabel(context, l10n),
                 const SizedBox(height: AppSpacing.sm),
                 _NowPlayingRow(
                   track: current,
@@ -96,15 +98,11 @@ class QueueView extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _sectionLabel(l10n.queueUpNext, t),
+                      child: _sectionLabel(context, l10n.queueUpNext),
                     ),
                     Text(
                       l10n.commonSongCount(upNext.length),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: t.textSecondary,
-                      ),
+                      style: theme.textTheme.labelMedium,
                     ),
                   ],
                 ),
@@ -158,11 +156,7 @@ class QueueView extends ConsumerWidget {
               ),
               child: Text(
                 l10n.queueDragHint,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: t.textSecondary,
-                ),
+                style: theme.textTheme.labelSmall,
               ),
             ),
           ),
@@ -247,20 +241,19 @@ class QueueView extends ConsumerWidget {
     );
   }
 
-  Widget _sectionLabel(String text, AppColorTokens t) {
+  Widget _sectionLabel(BuildContext context, String text) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 1.1,
-        color: t.textSecondary,
-      ),
+      style:
+          Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.1),
     );
   }
 
   /// Icon + label so "now playing" is never conveyed by colour alone.
-  Widget _nowPlayingSectionLabel(AppLocalizations l10n, AppColorTokens t) {
+  Widget _nowPlayingSectionLabel(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -268,19 +261,13 @@ class QueueView extends ConsumerWidget {
           child: Icon(
             Icons.equalizer,
             size: 14,
-            color: t.textSecondary,
+            color: Theme.of(context).textTheme.labelSmall?.color,
           ),
         ),
         const SizedBox(width: AppSpacing.xxs),
-        _sectionLabel(l10n.queueNowPlaying, t),
+        _sectionLabel(context, l10n.queueNowPlaying),
       ],
     );
-  }
-
-  static String _formatDuration(Duration d) {
-    final minutes = d.inMinutes;
-    final seconds = d.inSeconds.remainder(60);
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   static String _formatTotal(
@@ -322,10 +309,7 @@ class _QueueHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 l10n.queueTitle,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.headlineSmall,
               ),
             ),
             TextButton(
@@ -337,10 +321,7 @@ class _QueueHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
                 ),
-                textStyle: theme.textTheme.labelLarge?.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
+                textStyle: theme.textTheme.labelMedium,
               ),
               child: Text(l10n.queueClear),
             ),
@@ -351,11 +332,7 @@ class _QueueHeader extends StatelessWidget {
             count,
             QueueView._formatTotal(l10n, total),
           ),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: t.textSecondary,
-          ),
+          style: theme.textTheme.labelMedium,
         ),
       ],
     );
@@ -373,9 +350,7 @@ class _NowPlayingRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-
     final row = GlassSurface.chrome(
       key: const Key('queue-now-playing'),
       // Rows stay frosted: the queue scrolls, so it adds no blur layer.
@@ -397,25 +372,12 @@ class _NowPlayingRow extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              QueueView._formatDuration(
+              formatClockDuration(
                 Duration(milliseconds: track.durationMs),
               ),
-              style: TextStyle(
-                fontSize: 12,
-                color: t.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.labelMedium,
             ),
             _TrackOptions(track: track, queueIndex: queueIndex),
-            // Decorative handle kept for the queue a11y contract (TASK-019).
-            Semantics(
-              label: l10n.queueDragToReorder,
-              container: true,
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(Icons.drag_handle, color: t.textMuted),
-              ),
-            ),
           ],
         ),
       ),
@@ -464,15 +426,14 @@ class _UpNextRow extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              QueueView._formatDuration(
+              formatClockDuration(
                 Duration(milliseconds: track.durationMs),
               ),
-              style: TextStyle(
-                fontSize: 12,
-                color: t.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.labelMedium,
             ),
             _TrackOptions(track: track, queueIndex: queueIndex),
+            // Genuine drag handle: this row lives in the reorderable list and
+            // the listener starts the reorder gesture from the icon itself.
             ReorderableDragStartListener(
               index: localIndex,
               child: Semantics(
@@ -508,71 +469,38 @@ class _TrackOptions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final isPlaying =
         ref.read(playerControllerProvider).currentIndex == queueIndex;
 
-    return MergeSemantics(
-      child: Semantics(
-        label: l10n.commonTrackOptions,
-        button: true,
-        child: PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: t.textSecondary),
-          color: t.raised,
-          onSelected: (value) {
-            if (value == 'like') {
-              if (isPlaying) {
-                ref.read(playerControllerProvider.notifier).toggleLike();
-              } else {
-                final trackRepo = ref.read(trackRepositoryProvider);
-                final updatedTrack = track.copyWith(isLiked: !track.isLiked);
-                trackRepo.updateTrack(updatedTrack);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      updatedTrack.isLiked
-                          ? l10n.playlistAddedTo(l10n.libraryLikedSongs)
-                          : l10n.queueRemovedFromPlaylist(
-                              l10n.libraryLikedSongs,
-                            ),
-                    ),
-                  ),
-                );
-              }
-            } else if (value == 'add_playlist') {
-              showAddToPlaylistSheet(context, track: track);
-            } else if (value == 'remove') {
-              ref
-                  .read(playerControllerProvider.notifier)
-                  .removeFromQueue(queueIndex);
-            }
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'like',
-              child: Text(
-                track.isLiked ? l10n.playerUnlike : l10n.playerLike,
-                style: TextStyle(color: t.textPrimary),
+    return AppTrackOptionsMenu(
+      track: track,
+      tooltip: l10n.commonTrackOptions,
+      likeLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
+      onLike: () {
+        if (isPlaying) {
+          ref.read(playerControllerProvider.notifier).toggleLike();
+        } else {
+          final trackRepo = ref.read(trackRepositoryProvider);
+          final updatedTrack = track.copyWith(isLiked: !track.isLiked);
+          trackRepo.updateTrack(updatedTrack);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                updatedTrack.isLiked
+                    ? l10n.playlistAddedTo(l10n.libraryLikedSongs)
+                    : l10n.queueRemovedFromPlaylist(
+                        l10n.libraryLikedSongs,
+                      ),
               ),
             ),
-            PopupMenuItem(
-              value: 'add_playlist',
-              child: Text(
-                l10n.playlistAddSheetTitle,
-                style: TextStyle(color: t.textPrimary),
-              ),
-            ),
-            PopupMenuItem(
-              value: 'remove',
-              child: Text(
-                l10n.queueRemoveTrack,
-                style: TextStyle(color: t.textPrimary),
-              ),
-            ),
-          ],
-        ),
-      ),
+          );
+        }
+      },
+      onRemove: () => ref
+          .read(playerControllerProvider.notifier)
+          .removeFromQueue(queueIndex),
+      removeLabel: l10n.queueRemoveTrack,
     );
   }
 }

@@ -14,6 +14,7 @@ import 'package:my_music_player/features/player/presentation/widgets/queue_view.
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
+import 'package:my_music_player/shared/widgets/app_track_options_menu.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -291,6 +292,67 @@ void main() {
     list.onReorderItem!(0, 1);
 
     expect(controller.reorders, [(2, 3)]);
+  });
+
+  testWidgets('track options use the shared menu and remove the backing index',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final controller = await _pumpQueue(
+        tester,
+        tracks: [_track('a'), _track('b')],
+        currentIndex: 0,
+      );
+
+      expect(find.byType(AppTrackOptionsMenu), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Track options'), findsNWidgets(2));
+
+      // The second menu belongs to the first up-next row (queue index 1).
+      await tester.tap(find.bySemanticsLabel('Track options').at(1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Like'), findsOneWidget);
+      expect(find.text('Add to playlist'), findsOneWidget);
+      expect(find.text('Remove from queue'), findsOneWidget);
+
+      await tester.tap(find.text('Remove from queue'));
+      await tester.pumpAndSettle();
+
+      expect(controller.removedIndices, [1]);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('only the reorderable up next row exposes a real drag handle',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpQueue(
+        tester,
+        tracks: [_track('a'), _track('b')],
+        currentIndex: 0,
+      );
+
+      expect(find.bySemanticsLabel('Drag to reorder'), findsOneWidget);
+      final handle = find.bySemanticsLabel('Drag to reorder');
+      expect(
+        find.ancestor(
+          of: handle,
+          matching: find.byType(ReorderableDragStartListener),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('queue-now-playing')),
+          matching: find.byIcon(Icons.drag_handle),
+        ),
+        findsNothing,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('queue handles text scale 2.0 without overflow', (tester) async {
