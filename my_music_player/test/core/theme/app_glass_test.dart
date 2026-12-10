@@ -43,7 +43,7 @@ void main() {
       expect(tokens.provisional, isFalse);
     });
 
-    test('light values match DESIGN_SYSTEM §0.2 provisional table', () {
+    test('light values match DESIGN_SYSTEM §0.2 table (device-audited #6)', () {
       const tokens = AppGlass.light;
 
       expect(tokens.backgroundBase, const Color(0xFFF4F6F8));
@@ -76,7 +76,7 @@ void main() {
       expect(tokens.statusError, const Color(0xFFB3263A));
       expect(tokens.statusInfo, const Color(0xFF1F5FA8));
 
-      expect(tokens.provisional, isTrue);
+      expect(tokens.provisional, isFalse);
     });
 
     test('light glass stays translucent and borders are tinted, not white', () {

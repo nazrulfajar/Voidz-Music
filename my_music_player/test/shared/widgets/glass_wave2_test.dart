@@ -510,12 +510,12 @@ void main() {
       expect(AppGlass.dark.chipSubtleBorder, const Color(0x14FFFFFF));
     });
 
-    test('light selected and subtle chips expose provisional values', () {
+    test('light selected and subtle chips expose audited values (#6)', () {
       expect(AppGlass.light.chipSelectedFill, const Color(0xD9FFFFFF));
       expect(AppGlass.light.chipSelectedBorder, const Color(0x4D0A1018));
       expect(AppGlass.light.chipSubtleFill, const Color(0xCCFFFFFF));
       expect(AppGlass.light.chipSubtleBorder, const Color(0x330A1018));
-      expect(AppGlass.light.provisional, isTrue);
+      expect(AppGlass.light.provisional, isFalse);
     });
   });
 }

@@ -52,8 +52,9 @@ class GlassRecipe {
 /// Glass material tokens from `docs/DESIGN_SYSTEM.md` §0.2.
 ///
 /// Dark values are verified against the `08 · Glass direction — Logo_White`
-/// board. Light values are provisional until the device contrast audit
-/// (ADR-015); [provisional] marks that state.
+/// board. Light values completed the device contrast audit (#6, Vivo
+/// before/after + emulator matrix); [provisional] is kept for shape parity
+/// and is false for both palettes.
 @immutable
 class AppGlassTokens {
   const AppGlassTokens({
@@ -168,10 +169,10 @@ class AppGlass {
   );
 
   // -------------------------------------------------------------------------
-  // Light - provisional values from §0.2; blur sigmas inherit the dark
-  // recipe until the light board is audited on device. The borders are tinted
-  // with the cold shadow ink so they stay visible on the #FFFFFF..#E6EBF1
-  // gradient; the fills stay translucent enough to show the aurora.
+  // Light - values from §0.2 as audited on device (#6); blur sigmas inherit
+  // the dark recipe. The borders are tinted with the cold shadow ink so they
+  // stay visible on the #FFFFFF..#E6EBF1 gradient; the fills stay
+  // translucent enough to show the aurora.
   // -------------------------------------------------------------------------
 
   static const AppGlassTokens light = AppGlassTokens(
@@ -183,12 +184,12 @@ class AppGlass {
     ],
     bloomWhite: Color(0x4DFFFFFF),
     bloomCold: Color(0xA6B7D6E8),
-    // Device audit (#6, Vivo): secondary text already held AA over every
-    // composite (worst 5.88:1 on the opaque surface), but the hairlines
-    // washed out on the near-white gradient (card 1.48:1, chrome 1.29:1,
-    // subtle chip 1.24:1). Borders were raised to 30%/25%/30%/20% ink;
-    // fills, blooms and gradient stay translucent as audited. §0.2 light
-    // remains provisional until the after-fix device capture closes it.
+    // Device audit (#6, Vivo before/after + emulator matrix): secondary
+    // text held AA over every composite (worst 5.88:1 opaque surface;
+    // rendered 6.43:1 rows, 5.90:1 blurred mini-player), Recap/badges
+    // passed in situ, and hairlines were raised from 1.48/1.29/1.24:1 to
+    // 30%/25%/30%/20% ink (rendered card border 2.00:1). Fills, blooms and
+    // gradient stay translucent as audited; provisional is now false.
     card: GlassRecipe(
       fill: Color(0x99FFFFFF),
       border: Color(0x4D0A1018),
@@ -211,7 +212,7 @@ class AppGlass {
     statusWarning: Color(0xFF8A5A00),
     statusError: Color(0xFFB3263A),
     statusInfo: Color(0xFF1F5FA8),
-    provisional: true,
+    provisional: false,
   );
 
   /// Resolves the token set for the current [Theme] brightness.
