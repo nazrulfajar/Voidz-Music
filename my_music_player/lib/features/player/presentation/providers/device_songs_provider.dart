@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../core/errors/repository_guard.dart';
-import '../../di/player_providers.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
+import '../../di/player_providers.dart' show localAudioDataSourceProvider;
 
 /// Read-only permission state used by entry points that must not prompt.
 ///
