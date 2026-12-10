@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
@@ -48,14 +49,14 @@ class _ControlledSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
     final results = await _hold(query);
-    return results.whereType<Map<String, dynamic>>().toList();
+    return results.cast<SearchBrowseResult>();
   }
 
   void completeLast(List<Object> results) {
