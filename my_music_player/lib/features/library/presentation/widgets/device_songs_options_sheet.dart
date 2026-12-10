@@ -6,9 +6,9 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/app_track_options_sheet.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import 'device_songs_helpers.dart';
 
 /// Track actions for a device song — play, add to queue, play next — shown
@@ -24,7 +24,7 @@ void showDeviceSongsOptions(
   List<Track> queue,
 ) {
   final l10n = AppLocalizations.of(context);
-  final controller = ref.read(playerControllerProvider.notifier);
+  final controller = ref.read(playbackCommandsProvider);
   showAppTrackOptionsSheet(
     context,
     actions: [

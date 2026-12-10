@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/providers/device_songs_provider.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -18,7 +19,6 @@ import '../widgets/device_songs_helpers.dart';
 import '../widgets/device_songs_content_sliver.dart';
 import '../widgets/device_songs_options_sheet.dart';
 import '../providers/device_songs_sections_provider.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 
 class DeviceSongsScreen extends ConsumerStatefulWidget {
   const DeviceSongsScreen({super.key});
@@ -48,7 +48,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     final deviceAsync = ref.watch(deviceSongsProvider);
     final scanState = ref.watch(deviceScanControllerProvider);
     final currentSourceId = ref.watch(
-      playerControllerProvider.select((state) => state.currentTrack?.sourceId),
+      playbackStateProvider.select((state) => state.currentTrack?.sourceId),
     );
     final tracks = deviceAsync.valueOrNull ?? const <Track>[];
     final sections = ref.watch(
@@ -155,7 +155,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         selectedArtist: _selectedArtist,
                         query: _query,
                         onPlayQueue: (queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(queue.first, queue: queue),
                       ),
                     if (!hasDrill)
@@ -170,7 +170,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         deviceAsync: deviceAsync,
                         query: _query,
                         onPlayQueue: (queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(queue.first, queue: queue),
                       ),
                     const SliverToBoxAdapter(
@@ -196,7 +196,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         onShowOptions: (track, queue) =>
                             showDeviceSongsOptions(context, ref, track, queue),
                         onPlayTrack: (track, queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(track, queue: queue),
                       ),
                       loading: () => const SliverToBoxAdapter(
