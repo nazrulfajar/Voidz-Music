@@ -14,7 +14,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
@@ -567,10 +567,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ),
             ),
             MenuItemButton(
-              onPressed: () => showAddToPlaylistSheet(
-                context,
-                track: track,
-              ),
+              onPressed: () => ref
+                  .read(addToPlaylistLauncherProvider)
+                  ?.call(context, track: track),
               child: Text(
                 l10n.playlistAddSheetTitle,
                 style: TextStyle(color: tokens.textPrimary),

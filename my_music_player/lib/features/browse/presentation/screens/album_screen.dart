@@ -7,7 +7,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -232,10 +232,9 @@ class AlbumScreen extends ConsumerWidget {
                             semanticLabel: l10n.browseAddToPlaylist,
                             onPressed: () {
                               if (album.tracks.isNotEmpty) {
-                                showAddToPlaylistSheet(
-                                  context,
-                                  tracks: album.tracks,
-                                );
+                                ref
+                                    .read(addToPlaylistLauncherProvider)
+                                    ?.call(context, tracks: album.tracks);
                               }
                             },
                           ),
@@ -303,8 +302,9 @@ class AlbumScreen extends ConsumerWidget {
                         trailing: AppTrackOptionsMenu(
                           key:
                               ValueKey('album-track-options-${track.sourceId}'),
-                          onAddToPlaylist: () =>
-                              showAddToPlaylistSheet(context, track: track),
+                          onAddToPlaylist: () => ref
+                              .read(addToPlaylistLauncherProvider)
+                              ?.call(context, track: track),
                           tooltip: l10n.browseTrackOptions,
                         ),
                         onTap: () {
