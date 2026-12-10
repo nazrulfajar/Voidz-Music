@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../../shared/widgets/app_icon_button.dart';
+import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../providers/browse_provider.dart';
@@ -35,11 +38,12 @@ class BrowseScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppColors.of(context);
+    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final recentlyPlayed = ref.watch(browseRecentlyPlayedProvider);
 
     return Scaffold(
-      backgroundColor: t.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -56,16 +60,9 @@ class BrowseScreen extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      AppIconButton(
-                        icon: Icons.arrow_back_rounded,
+                      AppBackButton(
                         semanticLabel: l10n.commonBack,
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/search');
-                          }
-                        },
+                        fallbackLocation: '/',
                       ),
                       const SizedBox(width: AppSpacing.space3),
                       Expanded(
@@ -73,9 +70,7 @@ class BrowseScreen extends ConsumerWidget {
                           l10n.browseTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
+                          style: theme.textTheme.headlineLarge?.copyWith(
                             color: t.textPrimary,
                           ),
                         ),
@@ -89,6 +84,7 @@ class BrowseScreen extends ConsumerWidget {
                     subtitle: l10n.browseYoutubeSubtitle,
                     semanticLabel: l10n.browseYoutubeSemantics,
                     onTap: () => context.go('/search'),
+                    glassQuality: GlassQuality.frosted,
                   ),
                   const SizedBox(height: AppSpacing.space2),
                   BrowseSourceCard(
@@ -97,12 +93,12 @@ class BrowseScreen extends ConsumerWidget {
                     subtitle: l10n.browseDeviceSongsSubtitle,
                     semanticLabel: l10n.browseDeviceSongsSemantics,
                     onTap: () => context.push('/device-songs'),
+                    glassQuality: GlassQuality.frosted,
                   ),
                   const SizedBox(height: AppSpacing.space6),
                   Text(
                     l10n.browseRecentlyPlayed,
-                    style: TextStyle(
-                      fontSize: 16,
+                    style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: t.textPrimary,
                     ),
@@ -131,15 +127,13 @@ class BrowseScreen extends ConsumerWidget {
                       );
                     },
                     loading: () => const Padding(
-                      padding: EdgeInsets.all(AppSpacing.space6),
-                      child: Center(child: CircularProgressIndicator()),
+                      padding: EdgeInsets.only(top: AppSpacing.space2),
+                      child: ShimmerSection(itemCount: 3),
                     ),
-                    error: (_, __) => AppEmptyState(
-                      icon: Icons.error_outline,
-                      title: l10n.browseRecentlyPlayedError,
-                      subtitle: l10n.browseRecentlyPlayedErrorSubtitle,
-                      actionLabel: l10n.commonTryAgain,
-                      onAction: () =>
+                    error: (err, _) => AppErrorState(
+                      error: l10n.browseRecentlyPlayedError,
+                      cause: err,
+                      onRetry: () =>
                           ref.invalidate(browseRecentlyPlayedProvider),
                     ),
                   ),
@@ -167,72 +161,76 @@ class _RecentTrackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppColors.of(context);
+    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
 
     return Semantics(
       button: true,
       label: l10n.browsePlayTrackSemantics(track.title, track.artist),
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSizes.trackRowHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space1,
-                vertical: AppSpacing.space2,
+      child: GlassSurface.card(
+        quality: GlassQuality.frosted,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.trackRowHeight,
               ),
-              child: Row(
-                children: [
-                  AppArtwork(
-                    localPath: track.localThumbnailPath,
-                    imageUrl: track.thumbnailUrl,
-                    size: 48,
-                    radius: AppRadius.md,
-                  ),
-                  const SizedBox(width: AppSpacing.space3),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: t.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: t.textSecondary,
-                          ),
-                        ),
-                      ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.space1,
+                  vertical: AppSpacing.space2,
+                ),
+                child: Row(
+                  children: [
+                    AppArtwork(
+                      localPath: track.localThumbnailPath,
+                      imageUrl: track.thumbnailUrl,
+                      size: 48,
+                      radius: AppRadius.md,
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.space2),
-                  Text(
-                    durationLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: t.textSecondary,
+                    const SizedBox(width: AppSpacing.space3),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: t.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.space2),
+                    Text(
+                      durationLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

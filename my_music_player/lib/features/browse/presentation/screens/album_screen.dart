@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/palette_provider.dart';
 import '../../../../shared/widgets/add_to_playlist_sheet.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
+import '../../../../shared/widgets/app_track_options_menu.dart';
+import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
@@ -24,22 +28,21 @@ class AlbumScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albumAsync = ref.watch(albumDetailsProvider(albumId));
     final theme = Theme.of(context);
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: t.background,
+      backgroundColor: Colors.transparent,
       body: albumAsync.when(
         data: (album) => _buildBody(context, ref, album, theme),
-        loading: () => Center(
-          child: CircularProgressIndicator(color: t.accent),
+        loading: () => const SafeArea(
+          child: ShimmerSection(itemCount: 8),
         ),
-        error: (err, stack) => AppEmptyState(
-          icon: Icons.error_outline,
-          title: l10n.browseAlbumLoadError,
-          subtitle: '$err',
-          actionLabel: l10n.commonTryAgain,
-          onAction: () => ref.invalidate(albumDetailsProvider(albumId)),
+        error: (err, stack) => SafeArea(
+          child: AppErrorState(
+            error: l10n.browseAlbumLoadError,
+            cause: err,
+            onRetry: () => ref.invalidate(albumDetailsProvider(albumId)),
+          ),
         ),
       ),
     );
@@ -53,15 +56,10 @@ class AlbumScreen extends ConsumerWidget {
   ) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final palette = ref.watch(
-      paletteProvider(
-        (
-          url: album.thumbnailUrl ?? '',
-          width: MediaQuery.sizeOf(context).width.round(),
-        ),
-      ),
-    );
-    final dominantColor = palette.value?.dominantColor?.color ?? t.background;
+    final playerState = ref.watch(playerControllerProvider);
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.45)
+        .clamp(220.0, 350.0)
+        .toDouble();
     final metaLabel = [
       l10n.commonAlbum,
       if (album.year != null && album.year!.isNotEmpty) album.year!,
@@ -71,9 +69,23 @@ class AlbumScreen extends ConsumerWidget {
     return CustomScrollView(
       slivers: [
         SliverAppBar(
-          expandedHeight: 350.0,
+          expandedHeight: heroHeight,
           pinned: true,
-          backgroundColor: dominantColor,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leadingWidth: 64,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.md),
+            child: Center(
+              child: AppBackButton(
+                semanticLabel: l10n.commonBack,
+                variant: AppBackVariant.glass,
+                fallbackLocation: '/',
+              ),
+            ),
+          ),
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(
               fit: StackFit.expand,
@@ -92,15 +104,17 @@ class AlbumScreen extends ConsumerWidget {
                       color: t.textSecondary,
                     ),
                   ),
+                // Local scrim over the artwork: text keeps the token
+                // contrast instead of depending on the cover colour.
                 Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        dominantColor.withValues(alpha: 0.4),
-                        t.background.withValues(alpha: 0.8),
-                        t.background,
+                        t.background.withValues(alpha: 0.25),
+                        t.background.withValues(alpha: 0.80),
+                        t.background.withValues(alpha: 0.97),
                       ],
                     ),
                   ),
@@ -124,9 +138,7 @@ class AlbumScreen extends ConsumerWidget {
                       Text(
                         album.artist ?? l10n.browseUnknownArtist,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: dominantColor != t.background
-                              ? dominantColor
-                              : t.accent,
+                          color: t.textSecondary,
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
@@ -233,71 +245,76 @@ class AlbumScreen extends ConsumerWidget {
             ),
           ),
         ),
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final track = album.tracks[index];
-              final playerState = ref.watch(playerControllerProvider);
-              final isPlaying =
-                  playerState.currentTrack?.sourceId == track.sourceId;
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final track = album.tracks[index];
+                final isPlaying =
+                    playerState.currentTrack?.sourceId == track.sourceId;
 
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                ),
-                leading: isPlaying
-                    ? Icon(
-                        Icons.equalizer,
-                        color: t.accent,
-                        semanticLabel: l10n.browseNowPlaying,
-                      )
-                    : Text(
-                        '${index + 1}',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(color: t.textInactive),
-                      ),
-                title: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: isPlaying ? t.accent : t.textPrimary,
-                    fontWeight: isPlaying ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-                subtitle: Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.textSecondary),
-                ),
-                trailing: PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert, color: t.textSecondary),
-                  color: t.raised,
-                  tooltip: l10n.browseTrackOptions,
-                  onSelected: (value) {
-                    if (value == 'add_playlist') {
-                      showAddToPlaylistSheet(context, track: track);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'add_playlist',
-                      child: Text(
-                        l10n.browseAddToPlaylist,
-                        style: TextStyle(color: t.textPrimary),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+                  child: GlassSurface.card(
+                    quality: GlassQuality.frosted,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        leading: isPlaying
+                            ? Icon(
+                                Icons.equalizer,
+                                color: t.accent,
+                                semanticLabel: l10n.browseNowPlaying,
+                              )
+                            : Text(
+                                '${index + 1}',
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(color: t.textInactive),
+                              ),
+                        title: Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isPlaying ? t.accent : t.textPrimary,
+                            fontWeight:
+                                isPlaying ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        ),
+                        subtitle: Text(
+                          track.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.textSecondary),
+                        ),
+                        trailing: AppTrackOptionsMenu(
+                          key:
+                              ValueKey('album-track-options-${track.sourceId}'),
+                          track: track,
+                          tooltip: l10n.browseTrackOptions,
+                        ),
+                        onTap: () {
+                          ref
+                              .read(playerControllerProvider.notifier)
+                              .playTrack(track, queue: album.tracks);
+                        },
                       ),
                     ),
-                  ],
-                ),
-                onTap: () {
-                  ref
-                      .read(playerControllerProvider.notifier)
-                      .playTrack(track, queue: album.tracks);
-                },
-              );
-            },
-            childCount: album.tracks.length,
+                  ),
+                );
+              },
+              childCount: album.tracks.length,
+            ),
           ),
         ),
         const ChromeBottomSliver(),
