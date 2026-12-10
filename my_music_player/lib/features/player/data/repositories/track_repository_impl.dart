@@ -6,7 +6,7 @@ import '../../../../shared/domain/entities/track.dart';
 import '../../domain/repositories/track_repository.dart';
 import '../../../../shared/data/models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
-import '../mappers/track_mapper.dart';
+import '../../../../shared/data/mappers/track_mapper.dart';
 
 // Compatibility re-export for importers that wave A may not touch
 // (blocked by files owned by another session); remove in wave B.

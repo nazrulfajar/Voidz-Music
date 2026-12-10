@@ -8,7 +8,7 @@ import '../../../../shared/data/models/track_model.dart';
 import '../../../library/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
-import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
+import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
 
 class RecapRepository {
   final Isar isar;

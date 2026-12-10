@@ -12,7 +12,7 @@ import '../../../../core/constants/enums.dart';
 import '../models/playlist_model.dart';
 import '../models/playlist_track_model.dart';
 import '../models/play_history_model.dart';
-import 'package:my_music_player/features/player/data/mappers/track_mapper.dart';
+import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
 
 // Compatibility re-export for importers that wave A may not touch
 // (blocked by files owned by another session); remove in wave B.
