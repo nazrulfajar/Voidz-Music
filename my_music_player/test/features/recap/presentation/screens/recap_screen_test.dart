@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:my_music_player/core/constants/enums.dart' show TrackSource;
+import 'package:my_music_player/core/theme/app_theme.dart';
+import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
@@ -128,4 +133,136 @@ void main() {
     expect(find.text('#1 PALING SERING 2026'), findsOneWidget);
     expect(find.text('9× diputar'), findsWidgets);
   });
+
+  group('Recap back navigation', () {
+    Future<GoRouter> pumpRoutedRecap(
+      WidgetTester tester, {
+      required String initialLocation,
+      double textScale = 1.0,
+    }) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final router = GoRouter(
+        initialLocation: initialLocation,
+        routes: [
+          GoRoute(
+            path: '/library',
+            builder: (context, state) => const _Stub('library'),
+          ),
+          GoRoute(
+            path: '/recap',
+            builder: (context, state) => const RecapScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            selectedRecapPeriodProvider.overrideWith(
+              (ref) => RecapPeriod.year,
+            ),
+            selectedRecapYearProvider.overrideWith((ref) => 2026),
+            selectedRecapMonthProvider.overrideWith((ref) => 10),
+            recapProvider.overrideWith(
+              (ref, query) async => Recap.empty(query.year),
+            ),
+            recapYearsProvider.overrideWith((ref) async => [2026, 2025]),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                ),
+                child: child!,
+              );
+            },
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('cold-started Recap has a back button to Library',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpRoutedRecap(
+          tester,
+          initialLocation: '/recap',
+          textScale: 2.0,
+        );
+
+        expect(find.text('Recap'), findsOneWidget);
+        expect(find.byType(AppBackButton), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+        final size = tester.getSize(find.byType(AppBackButton));
+        expect(
+          size.width,
+          greaterThanOrEqualTo(48),
+          reason: 'Back button width is below 48dp',
+        );
+        expect(
+          size.height,
+          greaterThanOrEqualTo(48),
+          reason: 'Back button height is below 48dp',
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byType(AppBackButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text('library'), findsOneWidget);
+        expect(find.byType(AppBackButton), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('pushed Recap back button pops to Library', (tester) async {
+      final router = await pumpRoutedRecap(
+        tester,
+        initialLocation: '/library',
+      );
+      expect(find.text('library'), findsOneWidget);
+
+      router.push('/recap');
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBackButton), findsOneWidget);
+
+      await tester.tap(find.byType(AppBackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('library'), findsOneWidget);
+      expect(find.byType(AppBackButton), findsNothing);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        '/library',
+      );
+    });
+  });
+}
+
+class _Stub extends StatelessWidget {
+  const _Stub(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Center(child: Text(label));
 }
