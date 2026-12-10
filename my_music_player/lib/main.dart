@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'dart:io';
 import 'dart:convert';
@@ -13,11 +12,13 @@ import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'core/utils/app_logger.dart';
 import 'shared/widgets/app_chrome.dart';
+import 'shared/widgets/app_empty_state.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'core/constants/enums.dart';
-import 'core/utils/cache_dir_helper.dart';
+import 'features/cache/data/datasources/cache_maintenance.dart';
+import 'features/settings/data/database_schema_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
-import 'features/player/data/models/track_model.dart';
+import 'shared/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
 import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
@@ -73,19 +74,8 @@ Future<void> main() async {
     appLogger.d('LocalProxyServer start failed (non-fatal): $e');
   }
 
-  // Request notification permission for Android 13+ — non-blocking.
-  // iOS tidak memakai notifikasi lokal untuk playback; audio background
-  // ditangani UIBackgroundModes.
-  if (Platform.isAndroid) {
-    try {
-      await Permission.notification
-          .request()
-          .timeout(const Duration(seconds: 3));
-    } catch (e) {
-      appLogger.d('Permission request timeout/non-fatal: $e');
-    }
-  }
-
+  // Notification permission (Android 13+) is requested on the first
+  // playback in PlayerController, not at startup.
   // Initialize JustAudioBackground for background playback — premium MediaStyle (artcover + 3 controls)
   try {
     await JustAudioBackground.init(
@@ -127,9 +117,16 @@ Future<void> main() async {
       ],
       directory: dir.path,
     ).timeout(const Duration(seconds: 10));
-    // Premium: migrate cache dir in background (non-blocking)
-    migrateCacheIfNeeded(isar)
-        .catchError((e) => appLogger.d('migrateCache error: $e'));
+    // Premium: migrate cache dir and sweep orphan files in background
+    // (non-blocking).
+    () async {
+      try {
+        await migrateCacheIfNeeded(isar);
+        await sweepOrphanCacheFiles(isar);
+      } catch (e) {
+        appLogger.d('migrateCache error: $e');
+      }
+    }();
     // Sanitize crossfadeSeconds sentinel from old DB (Isar returns -9223372036854775808 for uninitialized int)
     try {
       final s = await isar.appSettingsModels.get(1);
@@ -183,13 +180,18 @@ Future<void> main() async {
       appLogger.d('Isar retry open succeeded: ${retryDir.path}');
     } catch (e2) {
       appLogger.d('Retry Isar also failed: $e2');
-      runApp(MaterialApp(
-          home: Scaffold(
-              body: Center(
-                  child: Text(
-                      'Database init failed. Please reinstall app.\n$e2')))));
+      runApp(const DatabaseInitErrorApp());
       return;
     }
+  }
+
+  // Versioned schema migration: the single entry point for future upgrades.
+  try {
+    await migrateDatabaseSchema(isar);
+  } catch (e) {
+    appLogger.d('Database schema migration failed: $e');
+    runApp(const DatabaseInitErrorApp());
+    return;
   }
 
   runApp(
@@ -202,6 +204,46 @@ Future<void> main() async {
       child: const MainApp(),
     ),
   );
+}
+
+/// Themed, localized fallback shown when the local database cannot open.
+///
+/// The raw error is logged by the caller and never rendered: users get one
+/// actionable message instead of a stack trace.
+class DatabaseInitErrorApp extends StatelessWidget {
+  const DatabaseInitErrorApp({super.key, this.locale});
+
+  /// Optional locale override used by widget tests.
+  final Locale? locale;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) {
+          final l10n = AppLocalizations.of(context);
+          return Scaffold(
+            body: SafeArea(
+              child: AppStatePanel(
+                variant: AppStateVariant.error,
+                title: l10n.databaseInitFailedTitle,
+                message: l10n.databaseInitFailedMessage,
+                code: 'ERR-DB-01',
+                footnote: l10n.databaseInitFailedFootnote,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class MainApp extends ConsumerStatefulWidget {

@@ -5,21 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
+import '../providers/player_progress_provider.dart';
 import '../widgets/queue_view.dart';
 import '../widgets/sleep_timer_sheet.dart';
 
@@ -72,17 +76,14 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+  /// One auto-pop per route visit; the empty panel stays as the manual path.
+  bool _autoPopped = false;
+
   /// Header controls are frosted even when the screen allows blur; the play
   /// halo and dock are the two blurred layers of the production cap.
   GlassQuality get _headerQuality => widget.glassQuality == GlassQuality.blurred
       ? GlassQuality.frosted
       : widget.glassQuality;
-
-  String _formatDuration(Duration d) {
-    final minutes = d.inMinutes;
-    final seconds = d.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
 
   Duration _motion(BuildContext context, int milliseconds) {
     return MediaQuery.disableAnimationsOf(context)
@@ -231,11 +232,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final t = AppColors.of(context);
 
     if (currentTrack == null) {
+      _scheduleAutoPop(playerState);
+      final l10n = AppLocalizations.of(context);
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: GlassBackground(
-          child: Center(
-            child: CircularProgressIndicator(color: t.textPrimary),
+          child: SafeArea(
+            child: AppStatePanel(
+              variant: AppStateVariant.empty,
+              icon: Icons.music_off_rounded,
+              title: l10n.playerEmptyTitle,
+              message: l10n.playerEmptyMessage,
+              actionLabel: l10n.playerClose,
+              actionIcon: Icons.keyboard_arrow_down_rounded,
+              onAction: () {
+                final navigator = Navigator.of(context);
+                if (navigator.canPop()) {
+                  navigator.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
           ),
         ),
       );
@@ -334,10 +352,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ],
                         _buildTitleRow(context, track, tokens),
                         const SizedBox(height: AppSpacing.space2),
-                        _buildSeek(context, playerState, tokens),
-                        const SizedBox(height: AppSpacing.space1),
-                        _buildTimes(playerState, tokens),
-                        if (playerState.errorMessage != null) ...[
+                        _SeekBar(tokens: tokens),
+                        if (playerState.error != null) ...[
                           const SizedBox(height: AppSpacing.space4),
                           _buildErrorCard(playerState, track),
                         ],
@@ -438,10 +454,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 children: [
                                   _buildTitleRow(context, track, tokens),
                                   const SizedBox(height: AppSpacing.md),
-                                  _buildSeek(context, playerState, tokens),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  _buildTimes(playerState, tokens),
-                                  if (playerState.errorMessage != null) ...[
+                                  _SeekBar(tokens: tokens),
+                                  if (playerState.error != null) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     _buildErrorCard(playerState, track),
                                   ],
@@ -738,20 +752,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: () => _navigateToArtist(
-                    context,
-                    ref,
-                    track.artist,
-                  ),
-                  child: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 21 / 15,
-                      color: tokens.textSecondary,
+                Semantics(
+                  button: true,
+                  label: l10n.playerArtistSemantics(track.artist),
+                  onTap: () => _navigateToArtist(context, ref, track.artist),
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      onTap: () =>
+                          _navigateToArtist(context, ref, track.artist),
+                      child: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(color: tokens.textSecondary),
+                      ),
                     ),
                   ),
                 ),
@@ -773,67 +790,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
-  Widget _buildSeek(
-    BuildContext context,
-    PlayerState playerState,
-    AppColorTokens tokens,
-  ) {
-    return SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        activeTrackColor: tokens.accent,
-        inactiveTrackColor: tokens.track,
-        thumbColor: tokens.accent,
-        trackHeight: 5,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-      ),
-      child: SizedBox(
-        height: _PlayerLayout.secondaryControlSize,
-        child: Slider(
-          padding: EdgeInsets.zero,
-          value: playerState.position.inMilliseconds.toDouble().clamp(
-                0.0,
-                playerState.duration.inMilliseconds > 0
-                    ? playerState.duration.inMilliseconds.toDouble()
-                    : 1.0,
-              ),
-          max: playerState.duration.inMilliseconds > 0
-              ? playerState.duration.inMilliseconds.toDouble()
-              : 1.0,
-          onChanged: (value) {
-            ref
-                .read(playerControllerProvider.notifier)
-                .seek(Duration(milliseconds: value.toInt()));
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimes(PlayerState playerState, AppColorTokens tokens) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          _formatDuration(playerState.position),
-          style: TextStyle(
-            fontSize: 11,
-            color: tokens.textSecondary,
-          ),
-        ),
-        Text(
-          _formatDuration(playerState.duration),
-          style: TextStyle(
-            fontSize: 11,
-            color: tokens.textSecondary,
-          ),
-        ),
-      ],
-    );
+  /// Leaves the empty player once, after the first frame.
+  ///
+  /// A restored queue can briefly report no track, so the pop only runs when
+  /// the queue is genuinely empty and nothing started playing meanwhile.
+  void _scheduleAutoPop(PlayerState playerState) {
+    if (_autoPopped) return;
+    if (playerState.currentQueue.isNotEmpty) return;
+    _autoPopped = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final latest = ref.read(playerControllerProvider);
+      if (latest.currentTrack != null || latest.currentQueue.isNotEmpty) {
+        return;
+      }
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
+    });
   }
 
   Widget _buildErrorCard(PlayerState playerState, Track track) {
     return _PlaybackErrorCard(
+      failure: playerState.error,
       onRetry: () {
         ref.read(playerControllerProvider.notifier).playTrack(
               track,
@@ -1054,9 +1032,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 }
 
 class _PlaybackErrorCard extends StatelessWidget {
-  const _PlaybackErrorCard({required this.onRetry});
+  const _PlaybackErrorCard({required this.onRetry, this.failure});
 
   final VoidCallback onRetry;
+  final Failure? failure;
 
   @override
   Widget build(BuildContext context) {
@@ -1096,7 +1075,9 @@ class _PlaybackErrorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  l10n.playerStreamUnavailable,
+                  failure is NetworkFailure
+                      ? l10n.playerNetworkUnavailable
+                      : l10n.playerStreamUnavailable,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -1259,6 +1240,12 @@ class _DoubleTapArtworkState extends State<DoubleTapArtwork>
 
   void _handleDoubleTap() {
     widget.onDoubleTap();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Reduced motion: the like still happens, the 600ms heart overlay
+      // does not animate.
+      _controller.value = 0;
+      return;
+    }
     _controller.forward(from: 0.0);
   }
 
@@ -1304,6 +1291,103 @@ class _DoubleTapArtworkState extends State<DoubleTapArtwork>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Seek slider and time labels.
+///
+/// Lives in its own consumer so position ticks rebuild only this strip, and
+/// keeps the thumb under the finger while dragging: the engine is only seeked
+/// once, on release.
+class _SeekBar extends ConsumerStatefulWidget {
+  const _SeekBar({required this.tokens});
+
+  final AppColorTokens tokens;
+
+  @override
+  ConsumerState<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends ConsumerState<_SeekBar> {
+  double? _dragValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = widget.tokens;
+    final playback = ref.watch(playerProgressProvider);
+    final livePosition = playback.position;
+    final duration = playback.duration;
+    final maxMs =
+        duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
+    final position = _dragValue != null
+        ? Duration(milliseconds: _dragValue!.toInt())
+        : livePosition;
+
+    return Column(
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: tokens.accent,
+            inactiveTrackColor: tokens.track,
+            thumbColor: tokens.accent,
+            trackHeight: 5,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+          ),
+          child: SizedBox(
+            height: _PlayerLayout.secondaryControlSize,
+            child: MergeSemantics(
+              child: Semantics(
+                label: l10n.playerSeekPosition,
+                child: Slider(
+                  padding: EdgeInsets.zero,
+                  value: (_dragValue ?? livePosition.inMilliseconds.toDouble())
+                      .clamp(0.0, maxMs),
+                  max: maxMs,
+                  semanticFormatterCallback: (value) {
+                    final current = formatClockDuration(
+                      Duration(milliseconds: value.toInt()),
+                    );
+                    final total = formatClockDuration(duration);
+                    return '$current / $total';
+                  },
+                  onChanged: (value) {
+                    setState(() => _dragValue = value);
+                  },
+                  onChangeEnd: (value) {
+                    ref
+                        .read(playerControllerProvider.notifier)
+                        .seek(Duration(milliseconds: value.toInt()));
+                    setState(() => _dragValue = null);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space1),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              formatClockDuration(position),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: tokens.textSecondary),
+            ),
+            Text(
+              formatClockDuration(duration),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: tokens.textSecondary),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

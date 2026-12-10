@@ -1,15 +1,10 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../domain/entities/track.dart';
-
-final localAudioDataSourceProvider = Provider<LocalAudioDataSource>((ref) {
-  return LocalAudioDataSource();
-});
+import '../../../../shared/domain/entities/track.dart';
 
 class LocalAudioDataSource {
   static const _channel =

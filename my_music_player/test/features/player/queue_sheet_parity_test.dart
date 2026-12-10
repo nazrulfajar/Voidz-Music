@@ -8,11 +8,12 @@ import 'package:my_music_player/features/library/data/repositories/playlist_repo
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
+import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -43,7 +44,13 @@ class _TestPlayerController extends PlayerController {
 
   final List<int> removedIndices = [];
   final List<(int, int)> reorders = [];
+  final List<int> skippedIndices = [];
   int dismissCalls = 0;
+
+  @override
+  Future<void> skipToQueueItem(int index) async {
+    skippedIndices.add(index);
+  }
 
   @override
   Future<void> removeFromQueue(int index) async {
@@ -221,7 +228,7 @@ void main() {
     expect(find.text('Drag to reorder · Swipe to remove'), findsOneWidget);
   });
 
-  testWidgets('now playing uses raised 48 artwork and up next uses 44',
+  testWidgets('now playing and up next use the shared 48dp artwork',
       (tester) async {
     await _pumpQueue(
       tester,
@@ -236,9 +243,24 @@ void main() {
     final upNext = tester.getSize(
       find.byKey(const Key('queue-up-next-artwork-1')),
     );
-    expect(upNext, const Size(44, 44));
+    expect(upNext, const Size(48, 48));
+    expect(find.byType(AppTrackTile), findsNWidgets(2));
 
     expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('tapping up next skips to the backing queue index', (
+    tester,
+  ) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b')],
+    );
+
+    await tester.tap(find.text('Track b'));
+    await tester.pump();
+
+    expect(controller.skippedIndices, [1]);
   });
 
   testWidgets('swipe on up next removes the backing queue index',

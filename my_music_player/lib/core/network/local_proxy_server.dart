@@ -1,16 +1,55 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 import 'range_header.dart';
 
+/// Capability token for one proxied stream URL.
+///
+/// The loopback proxy route is guarded only by this token, so it is 128 bits
+/// drawn entirely from the supplied (cryptographically secure) random source.
+String generateProxyToken(Random random) {
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  return base64UrlEncode(bytes).replaceAll('=', '');
+}
+
+/// Host and path of [url] only.
+///
+/// Signed stream queries carry credentials and must never reach the log.
+String _safeUrlForLog(String url) {
+  try {
+    final uri = Uri.parse(url);
+    if (uri.host.isEmpty) return '<non-network-url>';
+    return '${uri.host}${uri.path}';
+  } catch (_) {
+    return '<invalid-url>';
+  }
+}
+
+/// Error text with any URL query string stripped, so signed parameters in an
+/// exception message cannot leak into the log.
+String _safeErrorForLog(Object error) {
+  final message = error.toString().split('?').first;
+  return error is DioException ? '$message (${error.type.name})' : message;
+}
+
+/// Fresh stream location returned by [LocalProxyServer.onResolveExpired].
+class ProxyResolvedSource {
+  const ProxyResolvedSource(this.url, {this.headers});
+
+  final String url;
+  final Map<String, String>? headers;
+}
+
 class _ProxyTarget {
-  _ProxyTarget(this.url, this.headers);
+  _ProxyTarget(this.url, this.headers, this.ownerId);
 
   String url;
-  final Map<String, String> headers;
+  Map<String, String> headers;
+  final String? ownerId;
 }
 
 class LocalProxyServer {
@@ -35,8 +74,12 @@ class LocalProxyServer {
   static const _fallbackUserAgent =
       'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip';
 
-  // Callback to resolve fresh URL on 403/410
-  Future<String?> Function(String expiredUrl)? onResolveExpired;
+  // Callback to resolve a fresh URL and headers on 403/410.
+  //
+  // It receives the stable owner id (the track source id) instead of the
+  // mutable stream URL, so the caller never has to guess by URL equality.
+  Future<ProxyResolvedSource?> Function(String ownerId, String expiredUrl)?
+      onResolveExpired;
 
   static LocalProxyServer get instance {
     _instance ??= LocalProxyServer._();
@@ -71,26 +114,29 @@ class LocalProxyServer {
         _currentPlayingToken = token;
         final dio = _dio;
 
-        final headers = <String, dynamic>{
-          ...target.headers,
-          'Accept-Encoding': 'identity',
-          'Connection': 'keep-alive',
-        };
-        if (!headers.keys.any((key) => key.toLowerCase() == 'user-agent')) {
-          headers['User-Agent'] = _fallbackUserAgent;
-        }
-
         // googlevideo returns 403 for open-ended or oversized ranges.
         // Always send a bounded range, even when ExoPlayer omits one.
         final range = buildBoundedRange(request.headers.value('range'));
-        headers['Range'] = range;
 
-        _log.i('LocalProxyServer fetching: ${target.url}');
+        Map<String, dynamic> headersFor(_ProxyTarget target) {
+          final headers = <String, dynamic>{
+            ...target.headers,
+            'Accept-Encoding': 'identity',
+            'Connection': 'keep-alive',
+            'Range': range,
+          };
+          if (!headers.keys.any((key) => key.toLowerCase() == 'user-agent')) {
+            headers['User-Agent'] = _fallbackUserAgent;
+          }
+          return headers;
+        }
+
+        _log.i('LocalProxyServer fetching: ${_safeUrlForLog(target.url)}');
 
         Response<ResponseBody> response = await dio.get<ResponseBody>(
           target.url,
           options: Options(
-            headers: headers,
+            headers: headersFor(target),
             responseType: ResponseType.stream,
             validateStatus: (status) => true,
           ),
@@ -108,13 +154,20 @@ class LocalProxyServer {
             try {
               await response.data?.stream.drain<void>();
             } catch (_) {}
-            final freshUrl = await onResolveExpired!(target.url);
-            if (freshUrl != null && freshUrl != target.url) {
-              target.url = freshUrl;
+            final fresh =
+                await onResolveExpired!(target.ownerId ?? token, target.url);
+            if (fresh != null) {
+              // Re-resolve replaces the URL *and* its headers: the old
+              // signed headers do not belong to the new URL.
+              target.url = fresh.url;
+              final freshHeaders = fresh.headers;
+              if (freshHeaders != null) {
+                target.headers = Map<String, String>.from(freshHeaders);
+              }
               response = await dio.get<ResponseBody>(
                 target.url,
                 options: Options(
-                  headers: headers,
+                  headers: headersFor(target),
                   responseType: ResponseType.stream,
                   validateStatus: (status) => true,
                 ),
@@ -122,7 +175,8 @@ class LocalProxyServer {
               _log.i('LocalProxyServer retry status: ${response.statusCode}');
             }
           } catch (e) {
-            _log.e('LocalProxyServer re-resolve failed: $e');
+            _log.e(
+                'LocalProxyServer re-resolve failed: ${_safeErrorForLog(e)}');
           }
         }
 
@@ -147,9 +201,9 @@ class LocalProxyServer {
         } else {
           await request.response.close();
         }
-        _log.d('LocalProxyServer finished streaming for $token');
+        _log.d('LocalProxyServer finished streaming');
       } catch (e) {
-        _log.e('LocalProxyServer error: $e');
+        _log.e('LocalProxyServer error: ${_safeErrorForLog(e)}');
         try {
           request.response.statusCode = HttpStatus.internalServerError;
           await request.response.close();
@@ -174,14 +228,13 @@ class LocalProxyServer {
     _server = null;
   }
 
-  String addUrl(String url, {Map<String, String>? headers}) {
-    // Secure random token
-    final rand = Random.secure();
-    final token =
-        '${DateTime.now().millisecondsSinceEpoch}_${rand.nextInt(1 << 32)}_${url.hashCode}';
+  String addUrl(String url, {Map<String, String>? headers, String? ownerId}) {
+    // 128-bit capability token from a cryptographically secure source.
+    final token = generateProxyToken(Random.secure());
     _urlMap[token] = _ProxyTarget(
       url,
       headers == null ? const {} : Map<String, String>.from(headers),
+      ownerId,
     );
 
     // LRU eviction keep 20, never evict currently playing
@@ -199,13 +252,5 @@ class LocalProxyServer {
     }
 
     return 'http://127.0.0.1:$_port/?token=$token';
-  }
-
-  /// Update URL for existing token (used after re-resolve)
-  void updateUrl(String token, String newUrl) {
-    final target = _urlMap[token];
-    if (target != null) {
-      target.url = newUrl;
-    }
   }
 }

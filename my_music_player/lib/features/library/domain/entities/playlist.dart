@@ -1,4 +1,4 @@
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 
 class Playlist {
   final int? id;

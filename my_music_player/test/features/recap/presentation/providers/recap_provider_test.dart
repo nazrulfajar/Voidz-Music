@@ -1,7 +1,9 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/features/recap/data/repositories/recap_repository.dart';
+import 'package:my_music_player/features/recap/di/recap_providers.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';
 
@@ -13,7 +15,7 @@ void main() {
   setUp(() {
     repo = _MockRecapRepository();
     when(() => repo.getRecap(2026, month: any(named: 'month')))
-        .thenAnswer((_) async => Recap.empty(2026));
+        .thenAnswer((_) async => Right(Recap.empty(2026)));
   });
 
   test('passes the selected month to the repository', () async {

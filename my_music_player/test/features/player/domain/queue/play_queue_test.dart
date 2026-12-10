@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/queue/play_entry.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue_snapshot.dart';

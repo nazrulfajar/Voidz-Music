@@ -4,10 +4,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../l10n/app_localizations.dart';
-import '../../features/player/domain/entities/track.dart';
+import '../domain/entities/track.dart';
+import 'app_empty_state.dart';
+import 'shimmer_loading.dart';
 import '../../features/library/presentation/providers/playlist_provider.dart';
-import '../../features/library/data/repositories/playlist_repository_impl.dart';
-import 'create_playlist_dialog.dart';
+import '../../features/library/di/library_providers.dart';
+import '../../features/library/presentation/widgets/create_playlist_dialog.dart';
 
 void showAddToPlaylistSheet(BuildContext context,
     {Track? track, List<Track>? tracks}) {
@@ -40,14 +42,14 @@ class _AddToPlaylistSheet extends ConsumerWidget {
       decoration: BoxDecoration(
         color: t.panel,
         borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+            const BorderRadius.vertical(top: Radius.circular(AppRadius.xxxl)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: AppSpacing.sm),
           Container(
-            width: 40,
+            width: 32,
             height: 4,
             decoration: BoxDecoration(
               color: t.textPrimary,
@@ -123,39 +125,47 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                           style: TextStyle(color: t.textSecondary)),
                       onTap: () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        final res = await ref
+                        final result = await ref
                             .read(playlistRepositoryProvider)
                             .addTracksToPlaylist(playlist.id!, tracks);
                         ref.invalidate(allPlaylistsProvider);
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                          final String msg;
-                          if (res.added == 0) {
-                            msg = l10n.playlistAlreadyIn(playlist.name);
-                          } else if (tracks.length == 1) {
-                            msg = l10n.playlistAddedTo(playlist.name);
-                          } else {
-                            final suffix = res.existed > 0
-                                ? ' ${l10n.playlistAlreadyExisted(res.existed)}'
-                                : '';
-                            msg = '${l10n.playlistAddedMany(
-                              res.added,
-                              playlist.name,
-                            )}$suffix';
-                          }
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        final res = result.fold((failure) {
                           messenger.showSnackBar(SnackBar(
-                              content: Text(msg,
-                                  style: TextStyle(color: t.textPrimary)),
+                              content: Text(failure.message),
                               backgroundColor: t.raised));
+                          return null;
+                        }, (value) => value);
+                        if (res == null) return;
+                        final String msg;
+                        if (res.added == 0) {
+                          msg = l10n.playlistAlreadyIn(playlist.name);
+                        } else if (tracks.length == 1) {
+                          msg = l10n.playlistAddedTo(playlist.name);
+                        } else {
+                          final suffix = res.existed > 0
+                              ? ' ${l10n.playlistAlreadyExisted(res.existed)}'
+                              : '';
+                          msg = '${l10n.playlistAddedMany(
+                            res.added,
+                            playlist.name,
+                          )}$suffix';
                         }
+                        messenger.showSnackBar(SnackBar(
+                            content: Text(msg,
+                                style: TextStyle(color: t.textPrimary)),
+                            backgroundColor: t.raised));
                       },
                     );
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, st) => Center(
-                child: Text(l10n.commonErrorWithMessage('$e')),
+              loading: () => const ShimmerSection(itemCount: 4),
+              error: (e, st) => AppErrorState(
+                error: l10n.playlistsLoadError,
+                cause: e,
+                onRetry: () => ref.invalidate(allPlaylistsProvider),
               ),
             ),
           ),

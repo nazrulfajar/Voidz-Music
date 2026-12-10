@@ -10,7 +10,7 @@ class AppAnimations {
   static const Curve defaultCurve = Curves.easeOut;
   static const Curve smoothCurve = Curves.easeInOut;
   static const Curve springCurve = Curves.easeOutBack;
-  
+
   // Hero Tags
   static String heroArtwork(String id) => 'artwork_$id';
 }

@@ -6,7 +6,7 @@ import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/features/browse/presentation/providers/browse_provider.dart';
 import 'package:my_music_player/features/browse/presentation/screens/browse_screen.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 
 import '../../helpers/pump_app.dart';

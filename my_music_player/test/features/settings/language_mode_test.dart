@@ -8,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:isar/isar.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/features/settings/data/repositories/settings_repository.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
 import 'package:my_music_player/main.dart' as app;
@@ -65,12 +67,12 @@ void main() {
             ),
           ),
           cacheStatsProvider.overrideWith(
-            (ref) async => CacheStats(
+            (ref) async => const CacheStats(
               totalCachedTracks: 2,
               totalCacheSizeBytes: 100 * 1024 * 1024,
               maxCacheSizeBytes: 1024 * 1024 * 1024,
               usagePercentage: 0.1,
-              pinnedTrackIds: const [],
+              pinnedTrackIds: [],
             ),
           ),
           settingsControllerProvider.overrideWithValue(controller),
@@ -217,12 +219,12 @@ void main() {
             yield* updates.stream;
           }),
           cacheStatsProvider.overrideWith(
-            (ref) async => CacheStats(
+            (ref) async => const CacheStats(
               totalCachedTracks: 2,
               totalCacheSizeBytes: 100 * 1024 * 1024,
               maxCacheSizeBytes: 1024 * 1024 * 1024,
               usagePercentage: 0.1,
-              pinnedTrackIds: const [],
+              pinnedTrackIds: [],
             ),
           ),
           settingsControllerProvider.overrideWithValue(controller),
@@ -265,7 +267,7 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), isar);
+      controller = SettingsController(_MockRef(), SettingsRepository(isar));
     });
 
     test('persists the selected language', () async {

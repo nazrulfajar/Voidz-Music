@@ -7,16 +7,18 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_section_header.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/playlist_repository_impl.dart';
+import '../../di/library_providers.dart';
 import '../providers/recently_played_provider.dart';
 
 enum _RecentAction { clearHistory }
@@ -105,7 +107,7 @@ class RecentlyPlayedScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final action = await showModalBottomSheet<_RecentAction>(
       context: context,
-      backgroundColor: tokens.row,
+      backgroundColor: tokens.panel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.xxxl),
@@ -182,8 +184,15 @@ class RecentlyPlayedScreen extends ConsumerWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
-    await ref.read(playlistRepositoryProvider).clearPlayHistory();
-    ref.invalidate(recentlyPlayedProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final result =
+        await ref.read(playlistRepositoryProvider).clearPlayHistory();
+    result.fold(
+      (failure) => messenger.showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) => ref.invalidate(recentlyPlayedProvider),
+    );
   }
 }
 
@@ -199,12 +208,12 @@ class _Header extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
-        AppIconButton(
+        AppBackButton(
           icon: Icons.arrow_back_ios_new_rounded,
-          semanticLabel: l10n.commonBack,
-          onPressed: onBack,
           iconSize: 18,
-          filled: false,
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.plain,
+          onPressed: onBack,
         ),
         Expanded(
           child: Text(
@@ -476,7 +485,9 @@ class _RecentTrackRow extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.space2),
                   Text(
-                    _formatDuration(track.durationMs),
+                    formatClockDuration(
+                      Duration(milliseconds: track.durationMs),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textSecondary,
@@ -508,10 +519,4 @@ class _EmptyHistory extends StatelessWidget {
       onAction: onSearch,
     );
   }
-}
-
-String _formatDuration(int milliseconds) {
-  final duration = Duration(milliseconds: milliseconds);
-  return '${duration.inMinutes}:'
-      '${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
 }

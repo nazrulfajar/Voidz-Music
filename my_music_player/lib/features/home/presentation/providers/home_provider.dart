@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../features/player/domain/entities/track.dart';
-import '../../../../features/player/data/repositories/track_repository_impl.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../../player/di/player_providers.dart';
 
 final recentlyPlayedProvider = FutureProvider<List<Track>>((ref) async {
   final repo = ref.watch(trackRepositoryProvider);

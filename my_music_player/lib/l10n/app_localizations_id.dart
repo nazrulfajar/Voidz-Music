@@ -183,6 +183,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Gagal memuat pengaturan';
+
+  @override
   String get commonPlay => 'Putar';
 
   @override
@@ -297,6 +300,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get searchError => 'Periksa koneksi lalu coba lagi.';
+
+  @override
+  String get searchResultUnavailable => 'Hasil ini tidak bisa ditampilkan';
 
   @override
   String get searchNoResultsTitle => 'Tidak ada hasil';
@@ -547,6 +553,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get playlistsLoadError => 'Gagal memuat playlist';
 
   @override
+  String get playlistsEmptyTitle => 'Belum ada playlist';
+
+  @override
+  String get playlistsEmptySubtitle =>
+      'Buat playlist untuk mulai mengumpulkan musikmu.';
+
+  @override
   String get playlistsNew => 'Playlist baru';
 
   @override
@@ -726,6 +739,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get playlistDetailNotFound => 'Playlist tidak ditemukan';
+
+  @override
+  String get playlistDetailLoadError => 'Gagal memuat playlist';
+
+  @override
+  String get libraryActionError => 'Gagal memperbarui library. Coba lagi.';
 
   @override
   String get playlistDetailTagline => 'Koleksimu, soundtrack-mu';
@@ -1136,6 +1155,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get playerRepeatOne => 'Ulangi satu';
 
   @override
+  String playerArtistSemantics(String artist) {
+    return 'Buka artis $artist';
+  }
+
+  @override
+  String get playerSeekPosition => 'Posisi lagu';
+
+  @override
+  String get playerEmptyTitle => 'Tidak ada yang diputar';
+
+  @override
+  String get playerEmptyMessage => 'Pilih lagu untuk mulai memutar.';
+
+  @override
   String playerArtworkSemantics(String title) {
     return 'Sampul $title';
   }
@@ -1156,6 +1189,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get playerStreamUnavailable => 'Tidak bisa memuat stream.';
+
+  @override
+  String get playerNetworkUnavailable => 'Periksa koneksi lalu coba lagi.';
 
   @override
   String get playerRetry => 'Coba lagi';
@@ -1328,4 +1364,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get errorRouteGoHome => 'Ke Beranda';
+
+  @override
+  String playlistNameExists(String name) {
+    return 'Playlist dengan nama \"$name\" sudah ada.';
+  }
+
+  @override
+  String get databaseInitFailedTitle => 'Database tidak tersedia';
+
+  @override
+  String get databaseInitFailedMessage =>
+      'Library tidak bisa dibuka. Restart aplikasi. Jika terus gagal, kosongkan sebagian penyimpanan atau perbarui aplikasi.';
+
+  @override
+  String get databaseInitFailedFootnote =>
+      'Detail teknis tersimpan di log aplikasi.';
 }

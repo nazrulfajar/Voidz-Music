@@ -9,16 +9,18 @@ import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_artwork.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
+import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/playlist_repository_impl.dart';
+import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
 import '../providers/playlist_provider.dart';
@@ -87,18 +89,14 @@ class PlaylistDetailScreen extends ConsumerWidget {
         }
         return _PlaylistDetailBody(playlist: fetched);
       },
-      loading: () {
-        final t = AppColors.of(context);
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Center(
-            child: CircularProgressIndicator(color: t.accent),
-          ),
-        );
-      },
+      loading: () => const Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(child: ShimmerSection(itemCount: 6)),
+      ),
       error: (e, st) => _messageScaffold(
         context,
-        title: AppLocalizations.of(context).commonErrorWithMessage('$e'),
+        title: AppLocalizations.of(context).playlistDetailLoadError,
+        onRetry: () => ref.invalidate(playlistByIdProvider(id)),
       ),
     );
   }
@@ -106,6 +104,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
   Widget _messageScaffold(
     BuildContext context, {
     required String title,
+    VoidCallback? onRetry,
   }) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
@@ -116,10 +115,10 @@ class PlaylistDetailScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          tooltip: l10n.commonBack,
-          icon: Icon(Icons.arrow_back, color: t.textPrimary),
-          onPressed: () => context.pop(),
+        leading: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.glass,
+          fallbackLocation: '/library',
         ),
         title: Text(
           l10n.commonPlaylist,
@@ -130,12 +129,14 @@ class PlaylistDetailScreen extends ConsumerWidget {
           ),
         ),
       ),
-      body: Center(
-        child: Text(
-          title,
-          style: TextStyle(color: t.textSecondary),
-        ),
-      ),
+      body: onRetry == null
+          ? Center(
+              child: Text(
+                title,
+                style: TextStyle(color: t.textSecondary),
+              ),
+            )
+          : AppErrorState(error: title, onRetry: onRetry),
     );
   }
 }
@@ -232,14 +233,23 @@ class _PlaylistDetailBody extends ConsumerWidget {
                     buildDefaultDragHandles: true,
                     itemCount: tracks.length,
                     onReorderItem: (oldIndex, newIndex) async {
-                      final track = tracks.removeAt(oldIndex);
-                      tracks.insert(newIndex, track);
-
                       final id = playlist.id;
                       if (id == null) return;
-                      await ref
+                      final messenger = ScaffoldMessenger.of(context);
+                      final result = await ref
                           .read(playlistRepositoryProvider)
                           .reorderTracks(id, oldIndex, newIndex);
+                      // Persist first: the rows only move once the database
+                      // accepted the new order.
+                      result.fold(
+                        (failure) => messenger.showSnackBar(
+                          SnackBar(content: Text(l10n.libraryActionError)),
+                        ),
+                        (_) {
+                          final track = tracks.removeAt(oldIndex);
+                          tracks.insert(newIndex, track);
+                        },
+                      );
                     },
                     itemBuilder: (context, index) {
                       final track = tracks[index];
@@ -251,7 +261,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                           onTap: () => ref
                               .read(playerControllerProvider.notifier)
                               .playTrack(track, queue: tracks),
-                          onRemove: () => _removeTrack(ref, track),
+                          onRemove: () => _removeTrack(context, ref, track),
                         ),
                         key: ValueKey(
                           'playlist-reorder-${track.sourceId}-$index',
@@ -266,10 +276,8 @@ class _PlaylistDetailBody extends ConsumerWidget {
                   ),
                   children: [
                     header,
-                    const SizedBox(height: AppSpacing.space10),
-                    Center(
-                      child: CircularProgressIndicator(color: t.accent),
-                    ),
+                    const SizedBox(height: AppSpacing.space4),
+                    const ShimmerSection(itemCount: 4),
                   ],
                 ),
                 error: (e, st) => ListView(
@@ -278,12 +286,12 @@ class _PlaylistDetailBody extends ConsumerWidget {
                   ),
                   children: [
                     header,
-                    const SizedBox(height: AppSpacing.space8),
-                    Center(
-                      child: Text(
-                        l10n.commonErrorWithMessage('$e'),
-                        style: TextStyle(color: t.textSecondary),
-                      ),
+                    const SizedBox(height: AppSpacing.space4),
+                    AppErrorState(
+                      error: l10n.playlistDetailLoadError,
+                      cause: e,
+                      onRetry: () =>
+                          ref.invalidate(playlistTracksProvider(playlist)),
                     ),
                   ],
                 ),
@@ -333,10 +341,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
         children: [
           Row(
             children: [
-              _CircleAction(
-                icon: Icons.arrow_back,
-                tooltip: l10n.commonBack,
-                onPressed: () => context.pop(),
+              AppBackButton(
+                semanticLabel: l10n.commonBack,
+                variant: AppBackVariant.glass,
+                fallbackLocation: '/library',
               ),
               const SizedBox(width: AppSpacing.space3),
               Expanded(
@@ -607,14 +615,27 @@ class _PlaylistDetailBody extends ConsumerWidget {
     }
   }
 
-  Future<void> _removeTrack(WidgetRef ref, Track track) async {
+  Future<void> _removeTrack(
+    BuildContext context,
+    WidgetRef ref,
+    Track track,
+  ) async {
     final id = playlist.id;
     if (id == null) return;
-    await ref
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final result = await ref
         .read(playlistRepositoryProvider)
         .removeTrackFromPlaylist(id, track.sourceId);
-    ref.invalidate(playlistTracksProvider(playlist));
-    ref.invalidate(allPlaylistsProvider);
+    result.fold(
+      (failure) => messenger.showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) {
+        ref.invalidate(playlistTracksProvider(playlist));
+        ref.invalidate(allPlaylistsProvider);
+      },
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -661,9 +682,22 @@ class _PlaylistDetailBody extends ConsumerWidget {
     final id = playlist.id;
     if (id == null) return;
 
-    await ref.read(playlistRepositoryProvider).deletePlaylist(id);
-    ref.invalidate(allPlaylistsProvider);
-    if (context.mounted) context.pop();
+    final result =
+        await ref.read(playlistRepositoryProvider).deletePlaylist(id);
+    if (!context.mounted) return;
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.libraryActionError)),
+      ),
+      (_) {
+        ref.invalidate(allPlaylistsProvider);
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/library');
+        }
+      },
+    );
   }
 }
 
@@ -772,50 +806,13 @@ class _TrackOptionsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: PopupMenuButton<String>(
-        key: ValueKey('track-options-${track.sourceId}'),
-        tooltip: l10n.commonTrackOptions,
-        padding: EdgeInsets.zero,
-        icon: Icon(
-          Icons.more_horiz,
-          size: 20,
-          color: t.textSecondary,
-        ),
-        color: t.raised,
-        position: PopupMenuPosition.under,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        onSelected: (value) {
-          if (value == 'add') {
-            showAddToPlaylistSheet(context, track: track);
-          } else if (value == 'remove') {
-            onRemove();
-          }
-        },
-        itemBuilder: (context) => [
-          PopupMenuItem<String>(
-            value: 'add',
-            child: Text(
-              l10n.browseAddToPlaylist,
-              style: TextStyle(color: t.textPrimary),
-            ),
-          ),
-          if (!isSystem)
-            PopupMenuItem<String>(
-              value: 'remove',
-              child: Text(
-                l10n.playlistDetailRemoveTrack,
-                style: TextStyle(color: t.textPrimary),
-              ),
-            ),
-        ],
-      ),
+    return AppTrackOptionsMenu(
+      key: ValueKey('track-options-${track.sourceId}'),
+      track: track,
+      onRemove: isSystem ? null : onRemove,
+      tooltip: l10n.commonTrackOptions,
+      icon: Icons.more_horiz,
     );
   }
 }

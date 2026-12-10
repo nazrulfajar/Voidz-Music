@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/errors/repository_guard.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
-import '../../data/repositories/recap_repository.dart';
+import '../../di/recap_providers.dart';
 
 /// Cache key for a recap. `month == null` means the yearly recap.
 typedef RecapQuery = ({int year, int? month});
@@ -10,14 +12,14 @@ typedef RecapQuery = ({int year, int? month});
 final recapProvider = FutureProvider.autoDispose.family<Recap, RecapQuery>(
   (ref, query) async {
     final repo = ref.read(recapRepositoryProvider);
-    return repo.getRecap(query.year, month: query.month);
+    return (await repo.getRecap(query.year, month: query.month)).orThrow();
   },
 );
 
 /// Available years that have play history, newest first.
 final recapYearsProvider = FutureProvider.autoDispose<List<int>>((ref) async {
   final repo = ref.read(recapRepositoryProvider);
-  return repo.getAvailableYears();
+  return (await repo.getAvailableYears()).orThrow();
 });
 
 /// Selected recap granularity (month or year).

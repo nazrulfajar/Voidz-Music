@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 
 part 'recap.freezed.dart';
 part 'recap.g.dart';
@@ -42,7 +42,8 @@ class ArtistCount with _$ArtistCount {
     String? thumbLocal,
   }) = _ArtistCount;
 
-  factory ArtistCount.fromJson(Map<String, dynamic> json) => _$ArtistCountFromJson(json);
+  factory ArtistCount.fromJson(Map<String, dynamic> json) =>
+      _$ArtistCountFromJson(json);
 }
 
 @freezed
@@ -55,5 +56,6 @@ class AlbumCount with _$AlbumCount {
     String? thumbLocal,
   }) = _AlbumCount;
 
-  factory AlbumCount.fromJson(Map<String, dynamic> json) => _$AlbumCountFromJson(json);
+  factory AlbumCount.fromJson(Map<String, dynamic> json) =>
+      _$AlbumCountFromJson(json);
 }

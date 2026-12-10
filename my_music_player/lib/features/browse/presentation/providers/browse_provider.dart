@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_service.dart';
-import '../../../player/data/repositories/track_repository_impl.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../player/di/player_providers.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../domain/entities/browse_models.dart';
 
 /// Recent tracks for the browse hub. Uses the same local history as Home —
@@ -15,20 +15,20 @@ final browseRecentlyPlayedProvider = FutureProvider<List<Track>>((ref) async {
   );
 });
 
-final artistDetailsProvider = FutureProvider.family<ArtistDetails, String>((ref, id) async {
+final artistDetailsProvider =
+    FutureProvider.autoDispose.family<ArtistDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getArtistDetails(id);
-  return ArtistDetails.fromJson(data);
+  return ArtistDetails.fromDto(await apiService.getArtistDetails(id));
 });
 
-final albumDetailsProvider = FutureProvider.family<AlbumDetails, String>((ref, id) async {
+final albumDetailsProvider =
+    FutureProvider.autoDispose.family<AlbumDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getAlbumDetails(id);
-  return AlbumDetails.fromJson(data);
+  return AlbumDetails.fromDto(await apiService.getAlbumDetails(id));
 });
 
-final playlistDetailsProvider = FutureProvider.family<PlaylistDetails, String>((ref, id) async {
+final playlistDetailsProvider =
+    FutureProvider.autoDispose.family<PlaylistDetails, String>((ref, id) async {
   final apiService = ref.read(apiServiceProvider);
-  final data = await apiService.getPlaylistDetails(id);
-  return PlaylistDetails.fromJson(data);
+  return PlaylistDetails.fromDto(await apiService.getPlaylistDetails(id));
 });

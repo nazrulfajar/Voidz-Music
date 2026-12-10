@@ -39,22 +39,17 @@ class AppSectionHeader extends StatelessWidget {
             ),
           ),
           if (actionLabel != null)
-            InkWell(
-              onTap: onAction,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.textSecondary,
+                minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.space1,
-                  vertical: AppSpacing.space1,
                 ),
-                child: Text(
-                  actionLabel!,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: tokens.textSecondary),
-                ),
+                textStyle: Theme.of(context).textTheme.labelSmall,
               ),
+              child: Text(actionLabel!),
             ),
         ],
       ),

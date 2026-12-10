@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/widgets/app_list_tile.dart';
+import '../../../../shared/widgets/glass_surface.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../providers/mood_mix_provider.dart';
@@ -136,14 +137,34 @@ class DailyMixScreen extends ConsumerWidget {
               for (final track in mix.tracks)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-                  child: _MixTrackTile(
-                    track: track,
-                    duration: _formatDuration(track.durationMs),
-                    isCurrent:
-                        playerState.currentTrack?.sourceId == track.sourceId,
-                    onTap: () => ref
-                        .read(playerControllerProvider.notifier)
-                        .playTrack(track, queue: mix.tracks),
+                  child: GlassSurface.card(
+                    key: ValueKey('daily-mix-track-${track.sourceId}'),
+                    quality: GlassQuality.frosted,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: AppTrackTile(
+                      title: track.title,
+                      subtitle: track.artist,
+                      thumbnailUrl: track.thumbnailUrl,
+                      localThumbnailPath: track.localThumbnailPath,
+                      isPlaying:
+                          playerState.currentTrack?.sourceId == track.sourceId,
+                      isCached: track.isCached,
+                      semanticLabel: l10n.browsePlayTrackSemantics(
+                        track.title,
+                        track.artist,
+                      ),
+                      trailing: Text(
+                        _formatDuration(track.durationMs),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: tokens.textSecondary,
+                          fontSize: 11,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                      onTap: () => ref
+                          .read(playerControllerProvider.notifier)
+                          .playTrack(track, queue: mix.tracks),
+                    ),
                   ),
                 ),
             ],
@@ -156,95 +177,6 @@ class DailyMixScreen extends ConsumerWidget {
           error: l10n.dailyMixLoadError,
           cause: error,
           onRetry: () => ref.invalidate(moodMixProvider(mood)),
-        ),
-      ),
-    );
-  }
-}
-
-class _MixTrackTile extends StatelessWidget {
-  const _MixTrackTile({
-    required this.track,
-    required this.duration,
-    required this.isCurrent,
-    required this.onTap,
-  });
-
-  final Track track;
-  final String duration;
-  final bool isCurrent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppColors.of(context);
-    final theme = Theme.of(context);
-    final radius = BorderRadius.circular(AppRadius.lg);
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 54),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: radius,
-        border: Border.all(color: tokens.border),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: radius,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space3,
-              vertical: AppSpacing.space2,
-            ),
-            child: Row(
-              children: [
-                AppArtwork(
-                  localPath: track.localThumbnailPath,
-                  imageUrl: track.thumbnailUrl,
-                  size: 34,
-                  radius: AppRadius.md,
-                ),
-                const SizedBox(width: AppSpacing.space3),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: isCurrent ? tokens.accent : tokens.textPrimary,
-                        ),
-                      ),
-                      Text(
-                        track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: tokens.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.space2),
-                Text(
-                  duration,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.textSecondary,
-                    fontSize: 11,
-                    letterSpacing: 0,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

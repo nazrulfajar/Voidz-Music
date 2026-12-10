@@ -4,12 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/palette_provider.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_track_options_menu.dart';
+import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
@@ -23,22 +28,21 @@ class ArtistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final artistAsync = ref.watch(artistDetailsProvider(artistId));
     final theme = Theme.of(context);
-    final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: t.background,
+      backgroundColor: Colors.transparent,
       body: artistAsync.when(
         data: (artist) => _buildBody(context, ref, artist, theme),
-        loading: () => Center(
-          child: CircularProgressIndicator(color: t.accent),
+        loading: () => const SafeArea(
+          child: ShimmerSection(itemCount: 8),
         ),
-        error: (err, stack) => AppEmptyState(
-          icon: Icons.error_outline,
-          title: l10n.browseArtistLoadError,
-          subtitle: '$err',
-          actionLabel: l10n.commonTryAgain,
-          onAction: () => ref.invalidate(artistDetailsProvider(artistId)),
+        error: (err, stack) => SafeArea(
+          child: AppErrorState(
+            error: l10n.browseArtistLoadError,
+            cause: err,
+            onRetry: () => ref.invalidate(artistDetailsProvider(artistId)),
+          ),
         ),
       ),
     );
@@ -53,15 +57,30 @@ class ArtistScreen extends ConsumerWidget {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final cardRowHeight = 140 + MediaQuery.textScalerOf(context).scale(56);
-    final palette = ref.watch(paletteProvider(artist.thumbnailUrl ?? ''));
-    final dominantColor = palette.value?.dominantColor?.color ?? t.background;
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.45)
+        .clamp(220.0, 300.0)
+        .toDouble();
 
     return CustomScrollView(
       slivers: [
         SliverAppBar(
-          expandedHeight: 300.0,
+          expandedHeight: heroHeight,
           pinned: true,
-          backgroundColor: dominantColor,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leadingWidth: 64,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.md),
+            child: Center(
+              child: AppBackButton(
+                semanticLabel: l10n.commonBack,
+                variant: AppBackVariant.glass,
+                fallbackLocation: '/',
+              ),
+            ),
+          ),
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(
               fit: StackFit.expand,
@@ -70,6 +89,10 @@ class ArtistScreen extends ConsumerWidget {
                   CachedNetworkImage(
                     imageUrl: artist.thumbnailUrl!,
                     fit: BoxFit.cover,
+                    memCacheWidth: artworkPixelWidth(
+                      MediaQuery.sizeOf(context).width,
+                      MediaQuery.devicePixelRatioOf(context),
+                    ),
                   )
                 else
                   ColoredBox(
@@ -85,10 +108,13 @@ class ArtistScreen extends ConsumerWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
+                      // Worst-case (white/black artwork) contrast: at
+                      // >= 0.90 alpha textSecondary stays >= 4.5:1 and
+                      // textPrimary >= 14:1 in both themes (§2.5).
                       colors: [
-                        dominantColor.withValues(alpha: 0.4),
-                        t.background.withValues(alpha: 0.8),
-                        t.background,
+                        t.background.withValues(alpha: 0.30),
+                        t.background.withValues(alpha: 0.92),
+                        t.background.withValues(alpha: 0.98),
                       ],
                     ),
                   ),
@@ -113,9 +139,7 @@ class ArtistScreen extends ConsumerWidget {
                         Text(
                           '${artist.subscribers}',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: dominantColor != t.background
-                                ? dominantColor
-                                : t.accent,
+                            color: t.textSecondary,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -161,10 +185,9 @@ class ArtistScreen extends ConsumerWidget {
                         ),
                         label: Text(
                           l10n.commonPlayAll,
-                          style: TextStyle(
+                          style: theme.textTheme.labelMedium?.copyWith(
                             color: t.onAccent,
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
@@ -194,10 +217,9 @@ class ArtistScreen extends ConsumerWidget {
                         ),
                         label: Text(
                           l10n.commonShuffle,
-                          style: TextStyle(
+                          style: theme.textTheme.labelMedium?.copyWith(
                             color: t.textPrimary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
@@ -226,65 +248,85 @@ class ArtistScreen extends ConsumerWidget {
                 final playerState = ref.watch(playerControllerProvider);
                 final isPlaying =
                     playerState.currentTrack?.sourceId == track.sourceId;
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    child: track.thumbnailUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: track.thumbnailUrl!,
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) => Container(
-                              width: 48,
-                              height: 48,
-                              color: t.surface,
-                              child: const Icon(Icons.music_note),
-                            ),
-                          )
-                        : Container(
-                            width: 48,
-                            height: 48,
-                            color: t.surface,
-                            child: const Icon(Icons.music_note),
-                          ),
-                  ),
-                  title: Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isPlaying ? t.accent : t.textPrimary,
-                      fontWeight:
-                          isPlaying ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                  subtitle: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: t.textSecondary),
-                  ),
-                  trailing: isPlaying
-                      ? Icon(
-                          Icons.equalizer,
-                          color: t.accent,
-                          semanticLabel: l10n.browseNowPlaying,
-                        )
-                      : ExcludeSemantics(
-                          child: Icon(
-                            Icons.more_vert,
-                            color: t.textSecondary,
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+                  child: GlassSurface.card(
+                    quality: GlassQuality.frosted,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          child: track.thumbnailUrl != null
+                              ? CachedNetworkImage(
+                                  imageUrl: track.thumbnailUrl!,
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: artworkPixelWidth(
+                                    48,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
+                                  errorWidget: (_, __, ___) => Container(
+                                    width: 48,
+                                    height: 48,
+                                    color: t.surface,
+                                    child: const Icon(Icons.music_note),
+                                  ),
+                                )
+                              : Container(
+                                  width: 48,
+                                  height: 48,
+                                  color: t.surface,
+                                  child: const Icon(Icons.music_note),
+                                ),
+                        ),
+                        title: Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isPlaying ? t.accent : t.textPrimary,
+                            fontWeight:
+                                isPlaying ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
-                  onTap: () {
-                    ref
-                        .read(playerControllerProvider.notifier)
-                        .playTrack(track, queue: artist.topSongs);
-                  },
+                        subtitle: Text(
+                          track.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.textSecondary),
+                        ),
+                        trailing: isPlaying
+                            ? Icon(
+                                Icons.equalizer,
+                                color: t.accent,
+                                semanticLabel: l10n.browseNowPlaying,
+                              )
+                            : AppTrackOptionsMenu(
+                                key: ValueKey(
+                                  'artist-track-options-${track.sourceId}',
+                                ),
+                                track: track,
+                                tooltip: l10n.browseTrackOptions,
+                              ),
+                        onTap: () {
+                          ref
+                              .read(playerControllerProvider.notifier)
+                              .playTrack(track, queue: artist.topSongs);
+                        },
+                      ),
+                    ),
+                  ),
                 );
               },
               childCount:
@@ -425,7 +467,13 @@ class ArtistScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 image: album.thumbnailUrl != null
                     ? DecorationImage(
-                        image: CachedNetworkImageProvider(album.thumbnailUrl!),
+                        image: CachedNetworkImageProvider(
+                          album.thumbnailUrl!,
+                          maxWidth: artworkPixelWidth(
+                            140,
+                            MediaQuery.devicePixelRatioOf(context),
+                          ),
+                        ),
                         fit: BoxFit.cover,
                       )
                     : null,
@@ -482,6 +530,10 @@ class ArtistScreen extends ConsumerWidget {
                     ? DecorationImage(
                         image: CachedNetworkImageProvider(
                           playlist.thumbnailUrl!,
+                          maxWidth: artworkPixelWidth(
+                            140,
+                            MediaQuery.devicePixelRatioOf(context),
+                          ),
                         ),
                         fit: BoxFit.cover,
                       )

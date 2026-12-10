@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../providers/player_controller.dart';
+import '../providers/player_progress_provider.dart';
 
 /// Mini-player from `docs/DESIGN_SYSTEM.md` §6.1: 66dp, r20, glass chrome,
 /// 1px border, 46dp artwork and 2dp progress. No colour.
@@ -58,121 +59,117 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Semantics(
-            container: true,
-            button: true,
-            label: l10n.miniPlayerOpen,
-            hint: l10n.miniPlayerDismissHint,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: l10n.miniPlayerOpen,
+          hint: l10n.miniPlayerDismissHint,
+          onTap: openPlayer,
+          customSemanticsActions: {
+            CustomSemanticsAction(label: l10n.miniPlayerDismiss): dismiss,
+          },
+          child: GestureDetector(
+            excludeFromSemantics: true,
             onTap: openPlayer,
-            customSemanticsActions: {
-              CustomSemanticsAction(label: l10n.miniPlayerDismiss): dismiss,
+            onVerticalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) < -100) openPlayer();
             },
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              onTap: openPlayer,
-              onVerticalDragEnd: (details) {
-                if ((details.primaryVelocity ?? 0) < -100) openPlayer();
-              },
-              onHorizontalDragStart: (_) => _horizontalDrag = 0,
-              onHorizontalDragUpdate: (details) {
-                _horizontalDrag += details.delta.dx;
-              },
-              onHorizontalDragEnd: (details) {
-                if ((details.primaryVelocity ?? 0).abs() > 250 ||
-                    _horizontalDrag.abs() > 80) {
-                  dismiss();
-                }
-                _horizontalDrag = 0;
-              },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 66),
-                child: GlassSurface.chrome(
-                  quality: widget.quality,
-                  borderRadius: BorderRadius.circular(AppRadius.xxl),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.space2,
-                          vertical: AppSpacing.space2,
-                        ),
-                        child: Row(
-                          children: [
-                            ExcludeSemantics(
-                              child: AppArtwork(
-                                localPath: track.localThumbnailPath,
-                                imageUrl: track.thumbnailUrl,
-                                size: 46,
-                                radius: AppRadius.md,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.space3),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    track.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall?.copyWith(
-                                      color: tokens.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${track.artist} · ${track.source.name}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: tokens.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            AppIconButton(
-                              icon: Icons.skip_previous_rounded,
-                              semanticLabel: l10n.playerPrevious,
-                              iconSize: 18,
-                              filled: false,
-                              onPressed: previous,
-                            ),
-                            AppIconButton(
-                              icon: isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              semanticLabel: isPlaying
-                                  ? l10n.playerPause
-                                  : l10n.commonPlay,
-                              iconSize: 18,
-                              filled: false,
-                              onPressed: toggle,
-                            ),
-                            AppIconButton(
-                              icon: Icons.skip_next_rounded,
-                              semanticLabel: l10n.playerNext,
-                              iconSize: 18,
-                              filled: false,
-                              onPressed: next,
-                            ),
-                          ],
-                        ),
+            onHorizontalDragStart: (_) => _horizontalDrag = 0,
+            onHorizontalDragUpdate: (details) {
+              _horizontalDrag += details.delta.dx;
+            },
+            onHorizontalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0).abs() > 250 ||
+                  _horizontalDrag.abs() > 80) {
+                dismiss();
+              }
+              _horizontalDrag = 0;
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 66),
+              child: GlassSurface.chrome(
+                quality: widget.quality,
+                borderRadius: BorderRadius.circular(AppRadius.xxl),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.space2,
+                        vertical: AppSpacing.space2,
                       ),
-                      const Positioned(
-                        left: AppSpacing.screenInset,
-                        right: AppSpacing.screenInset,
-                        bottom: AppSpacing.xxs,
-                        child: _MiniPlayerProgress(),
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: AppArtwork(
+                              localPath: track.localThumbnailPath,
+                              imageUrl: track.thumbnailUrl,
+                              size: 46,
+                              radius: AppRadius.md,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.space3),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    color: tokens.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${track.artist} · ${track.source.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: tokens.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          AppIconButton(
+                            icon: Icons.skip_previous_rounded,
+                            semanticLabel: l10n.playerPrevious,
+                            iconSize: 18,
+                            filled: false,
+                            onPressed: previous,
+                          ),
+                          AppIconButton(
+                            icon: isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            semanticLabel:
+                                isPlaying ? l10n.playerPause : l10n.commonPlay,
+                            iconSize: 18,
+                            filled: false,
+                            onPressed: toggle,
+                          ),
+                          AppIconButton(
+                            icon: Icons.skip_next_rounded,
+                            semanticLabel: l10n.playerNext,
+                            iconSize: 18,
+                            filled: false,
+                            onPressed: next,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const Positioned(
+                      left: AppSpacing.screenInset,
+                      right: AppSpacing.screenInset,
+                      bottom: AppSpacing.xxs,
+                      child: _MiniPlayerProgress(),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -198,11 +195,9 @@ class _MiniPlayerProgress extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final (position, duration) = ref.watch(
-      playerControllerProvider.select(
-        (state) => (state.position, state.duration),
-      ),
-    );
+    final playback = ref.watch(playerProgressProvider);
+    final position = playback.position;
+    final duration = playback.duration;
     final progress = duration.inMilliseconds > 0
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;

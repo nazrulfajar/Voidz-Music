@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_annotation_target
 import 'package:freezed_annotation/freezed_annotation.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../core/network/browse_dtos.dart';
+import '../../../../shared/domain/entities/track.dart';
 
 part 'browse_models.freezed.dart';
 part 'browse_models.g.dart';
@@ -15,7 +16,16 @@ class ArtistItem with _$ArtistItem {
     String? subscribers,
   }) = _ArtistItem;
 
-  factory ArtistItem.fromJson(Map<String, dynamic> json) => _$ArtistItemFromJson(json);
+  factory ArtistItem.fromJson(Map<String, dynamic> json) =>
+      _$ArtistItemFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory ArtistItem.fromSummary(ArtistSummaryDto dto) => ArtistItem(
+        browseId: dto.browseId,
+        name: dto.name,
+        thumbnailUrl: dto.thumbnailUrl,
+        subscribers: dto.subscribers,
+      );
 }
 
 @freezed
@@ -29,7 +39,17 @@ class AlbumItem with _$AlbumItem {
     String? thumbnailUrl,
   }) = _AlbumItem;
 
-  factory AlbumItem.fromJson(Map<String, dynamic> json) => _$AlbumItemFromJson(json);
+  factory AlbumItem.fromJson(Map<String, dynamic> json) =>
+      _$AlbumItemFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory AlbumItem.fromSummary(AlbumSummaryDto dto) => AlbumItem(
+        browseId: dto.browseId,
+        title: dto.title,
+        artist: dto.artist,
+        year: dto.year,
+        thumbnailUrl: dto.thumbnailUrl,
+      );
 }
 
 @freezed
@@ -48,7 +68,21 @@ class ArtistDetails with _$ArtistDetails {
     @Default([]) List<PlaylistItem> playlists,
   }) = _ArtistDetails;
 
-  factory ArtistDetails.fromJson(Map<String, dynamic> json) => _$ArtistDetailsFromJson(json);
+  factory ArtistDetails.fromJson(Map<String, dynamic> json) =>
+      _$ArtistDetailsFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory ArtistDetails.fromDto(ArtistDetailsDto dto) => ArtistDetails(
+        browseId: dto.browseId,
+        name: dto.name,
+        description: dto.description,
+        subscribers: dto.subscribers,
+        thumbnailUrl: dto.thumbnailUrl,
+        topSongs: dto.topSongs,
+        albums: dto.albums.map(AlbumItem.fromSummary).toList(),
+        singles: dto.singles.map(AlbumItem.fromSummary).toList(),
+        playlists: dto.playlists.map(PlaylistItem.fromSummary).toList(),
+      );
 }
 
 @freezed
@@ -65,7 +99,20 @@ class AlbumDetails with _$AlbumDetails {
     @Default([]) List<Track> tracks,
   }) = _AlbumDetails;
 
-  factory AlbumDetails.fromJson(Map<String, dynamic> json) => _$AlbumDetailsFromJson(json);
+  factory AlbumDetails.fromJson(Map<String, dynamic> json) =>
+      _$AlbumDetailsFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory AlbumDetails.fromDto(AlbumDetailsDto dto) => AlbumDetails(
+        browseId: dto.browseId,
+        title: dto.title,
+        artist: dto.artist,
+        year: dto.year,
+        trackCount: dto.trackCount,
+        duration: dto.duration,
+        thumbnailUrl: dto.thumbnailUrl,
+        tracks: dto.tracks,
+      );
 }
 
 @freezed
@@ -79,7 +126,16 @@ class PlaylistItem with _$PlaylistItem {
     String? thumbnailUrl,
   }) = _PlaylistItem;
 
-  factory PlaylistItem.fromJson(Map<String, dynamic> json) => _$PlaylistItemFromJson(json);
+  factory PlaylistItem.fromJson(Map<String, dynamic> json) =>
+      _$PlaylistItemFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory PlaylistItem.fromSummary(PlaylistSummaryDto dto) => PlaylistItem(
+        browseId: dto.browseId,
+        title: dto.title,
+        author: dto.author,
+        thumbnailUrl: dto.thumbnailUrl,
+      );
 }
 
 @freezed
@@ -94,5 +150,16 @@ class PlaylistDetails with _$PlaylistDetails {
     @Default([]) List<Track> tracks,
   }) = _PlaylistDetails;
 
-  factory PlaylistDetails.fromJson(Map<String, dynamic> json) => _$PlaylistDetailsFromJson(json);
+  factory PlaylistDetails.fromJson(Map<String, dynamic> json) =>
+      _$PlaylistDetailsFromJson(json);
+
+  /// Builds from the typed API payload; presentation never sees a raw map.
+  factory PlaylistDetails.fromDto(PlaylistDetailsDto dto) => PlaylistDetails(
+        browseId: dto.browseId,
+        title: dto.title,
+        author: dto.author,
+        trackCount: dto.trackCount,
+        thumbnailUrl: dto.thumbnailUrl,
+        tracks: dto.tracks,
+      );
 }

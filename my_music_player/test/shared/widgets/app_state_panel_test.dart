@@ -8,6 +8,7 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
+import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/home/domain/entities/daily_mix.dart';
 import 'package:my_music_player/features/home/presentation/providers/home_provider.dart';
@@ -20,7 +21,7 @@ import 'package:my_music_player/features/library/presentation/screens/library_sc
 import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/presentation/providers/lyrics_provider.dart';
 import 'package:my_music_player/features/lyrics/presentation/widgets/lyrics_view.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
@@ -43,13 +44,13 @@ const _track = Track(
   source: TrackSource.youtube,
 );
 
-PlayerState _playerState({String? errorMessage}) {
+PlayerState _playerState({Failure? error}) {
   return PlayerState(
     currentTrack: _track,
     currentQueue: const [_track],
     currentIndex: 0,
     duration: const Duration(seconds: 200),
-    errorMessage: errorMessage,
+    error: error,
   );
 }
 
@@ -354,12 +355,12 @@ void main() {
               libraryTrackTotalProvider.overrideWith((ref) async => 0),
               deviceSongsProvider.overrideWith((ref) async => const <Track>[]),
               cacheStatsProvider.overrideWith(
-                (ref) async => CacheStats(
+                (ref) async => const CacheStats(
                   totalCachedTracks: 0,
                   totalCacheSizeBytes: 0,
                   maxCacheSizeBytes: 1024 * 1024,
                   usagePercentage: 0,
-                  pinnedTrackIds: const <String>[],
+                  pinnedTrackIds: <String>[],
                 ),
               ),
             ],
@@ -388,7 +389,7 @@ void main() {
             ),
             searchQueryProvider.overrideWith((ref) => ''),
             searchFilterProvider.overrideWith((ref) => 'top'),
-            searchResultsProvider.overrideWith((ref) async => <dynamic>[]),
+            searchResultsProvider.overrideWith((ref) async => <Object>[]),
           ],
           child: const SearchScreen(),
         ),
@@ -556,7 +557,8 @@ void main() {
             playerControllerProvider.overrideWith((ref) {
               controller = _RecordingPlayerController(
                 ref,
-                _playerState(errorMessage: 'raw resolver failure'),
+                _playerState(
+                    error: const ResolverFailure('raw resolver failure')),
               );
               return controller;
             }),
@@ -597,7 +599,7 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(
                 ref,
-                _playerState(errorMessage: 'raw failure'),
+                _playerState(error: const NetworkFailure('raw failure')),
               ),
             ),
           ],

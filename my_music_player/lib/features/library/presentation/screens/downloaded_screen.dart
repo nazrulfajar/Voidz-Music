@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../cache/domain/usecases/cache_manager.dart';
 import '../../../player/presentation/providers/player_controller.dart';
@@ -55,7 +54,7 @@ class DownloadedScreen extends ConsumerWidget {
 
                 final double progress = cacheManager.maxCacheSizeBytes > 0
                     ? (bytes / cacheManager.maxCacheSizeBytes).clamp(0.0, 1.0)
-                    : 0.0;
+                    : 0;
                 final storageLabel = '${_formatBytes(bytes)} / '
                     '${_formatBytes(cacheManager.maxCacheSizeBytes)}';
 
@@ -152,6 +151,9 @@ class DownloadedScreen extends ConsumerWidget {
                                 final track = tracks[index];
                                 final isPlaying = track.sourceId ==
                                     playerState.currentTrack?.sourceId;
+                                final sizeMb =
+                                    ((track.fileSizeBytes ?? 0) / (1024 * 1024))
+                                        .toStringAsFixed(1);
                                 return Padding(
                                   padding: const EdgeInsets.only(
                                     bottom: AppSpacing.sm,
@@ -164,95 +166,39 @@ class DownloadedScreen extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.md,
                                     ),
-                                    child: Material(
-                                      type: MaterialType.transparency,
-                                      child: ListTile(
-                                        contentPadding:
-                                            const EdgeInsets.all(AppSpacing.xs),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                              AppRadius.md),
+                                    child: AppTrackTile(
+                                      title: track.title,
+                                      subtitle: '${track.artist} • $sizeMb MB',
+                                      localThumbnailPath:
+                                          track.localThumbnailPath,
+                                      thumbnailUrl: track.thumbnailUrl,
+                                      isPlaying: isPlaying,
+                                      isCached: true,
+                                      semanticLabel: l10n.downloadedSemantics,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.space2,
+                                      ),
+                                      onTap: () {
+                                        ref
+                                            .read(
+                                              playerControllerProvider.notifier,
+                                            )
+                                            .playTrack(track, queue: tracks);
+                                      },
+                                      trailing: IconButton(
+                                        tooltip: l10n.downloadedRemove,
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          color: t.textSecondary,
                                         ),
-                                        tileColor: Colors.transparent,
-                                        hoverColor: t.well,
-                                        onTap: () {
-                                          ref
-                                              .read(
-                                                playerControllerProvider
-                                                    .notifier,
-                                              )
-                                              .playTrack(track, queue: tracks);
+                                        onPressed: () async {
+                                          await cacheManager
+                                              .removeTrackFromCache(track);
+                                          ref.invalidate(
+                                            downloadedTracksProvider,
+                                          );
                                         },
-                                        leading: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                              AppRadius.sm),
-                                          child:
-                                              track.localThumbnailPath != null
-                                                  ? Image.file(
-                                                      File(track
-                                                          .localThumbnailPath!),
-                                                      width: 56,
-                                                      height: 56,
-                                                      fit: BoxFit.cover,
-                                                      errorBuilder: (context,
-                                                              error,
-                                                              stackTrace) =>
-                                                          _buildFallbackThumbnail(
-                                                              t),
-                                                    )
-                                                  : _buildFallbackThumbnail(t),
-                                        ),
-                                        title: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                track.title,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: theme.textTheme.bodyLarge
-                                                    ?.copyWith(
-                                                  fontWeight: FontWeight.w500,
-                                                  color: isPlaying
-                                                      ? t.accent
-                                                      : t.textPrimary,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(
-                                                width: AppSpacing.xs),
-                                            Semantics(
-                                              label: l10n.downloadedSemantics,
-                                              child: Icon(
-                                                Icons.offline_pin,
-                                                color: t.textPrimary,
-                                                size: 16,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        subtitle: Text(
-                                          '${track.artist} • '
-                                          '${((track.fileSizeBytes ?? 0) / (1024 * 1024)).toStringAsFixed(1)} MB',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                  color: t.textSecondary),
-                                        ),
-                                        trailing: IconButton(
-                                          tooltip: l10n.downloadedRemove,
-                                          icon: Icon(
-                                            Icons.delete_outline,
-                                            color: t.textSecondary,
-                                          ),
-                                          onPressed: () async {
-                                            await cacheManager
-                                                .removeTrackFromCache(track);
-                                            ref.invalidate(
-                                              downloadedTracksProvider,
-                                            );
-                                          },
-                                        ),
                                       ),
                                     ),
                                   ),
@@ -286,14 +232,5 @@ class DownloadedScreen extends ConsumerWidget {
       return '$trimmed GB';
     }
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-
-  Widget _buildFallbackThumbnail(AppColorTokens t) {
-    return Container(
-      width: 56,
-      height: 56,
-      color: t.raised,
-      child: Icon(Icons.music_note, color: t.textMuted),
-    );
   }
 }

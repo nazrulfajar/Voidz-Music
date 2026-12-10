@@ -1,17 +1,18 @@
-import 'dart:io';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../l10n/app_localizations.dart';
+import 'app_artwork.dart';
 
-/// Single source of truth untuk 48-thumb track row — dipakai di search,
-/// artist topSongs, album, playlist, queue, library list.
-/// Menggantikan 6 duplikat ListTile di search_screen, artist_screen,
-/// album_screen, playlist_screen, dll.
+/// Single source of truth for track rows across the app.
+///
+/// The row uses [AppArtwork], keeps the design-system minimum height, and grows
+/// when text scaling needs more space. Callers own the surrounding surface so
+/// glass/material recipes stay explicit at the screen boundary.
 class AppTrackTile extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -21,7 +22,14 @@ class AppTrackTile extends StatelessWidget {
   final bool isCached;
   final Widget? trailing;
   final VoidCallback? onTap;
-  final Widget? leadingCustom; // untuk nomor urut album
+  final Widget? leadingCustom;
+  final double artworkSize;
+  final double minHeight;
+  final EdgeInsetsGeometry contentPadding;
+  final BorderRadius borderRadius;
+  final Key? artworkKey;
+  final String? semanticLabel;
+  final bool showNowPlaying;
 
   const AppTrackTile({
     super.key,
@@ -34,6 +42,15 @@ class AppTrackTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.leadingCustom,
+    this.artworkSize = 48,
+    this.minHeight = AppSizes.trackRowHeight,
+    this.contentPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.space3,
+    ),
+    this.borderRadius = const BorderRadius.all(Radius.circular(AppRadius.md)),
+    this.artworkKey,
+    this.semanticLabel,
+    this.showNowPlaying = true,
   });
 
   @override
@@ -41,114 +58,98 @@ class AppTrackTile extends StatelessWidget {
     final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    // Ponytail: tanpa File.existsSync di build (lag). Langsung coba FileImage;
-    // errorBuilder fallback ke icon.
-    Widget thumbWidget;
-    if (leadingCustom != null) {
-      thumbWidget = leadingCustom!;
-    } else {
-      final hasLocal =
-          localThumbnailPath != null && localThumbnailPath!.isNotEmpty;
-      final hasRemote = thumbnailUrl != null && thumbnailUrl!.isNotEmpty;
-      if (hasLocal) {
-        thumbWidget = ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: Image.file(
-            File(localThumbnailPath!),
-            width: 48,
-            height: 48,
-            fit: BoxFit.cover,
-            cacheWidth: 100,
-            errorBuilder: (_, __, ___) => _thumbFallback(t),
-          ),
+    final leading = leadingCustom ??
+        AppArtwork(
+          key: artworkKey,
+          localPath: localThumbnailPath,
+          imageUrl: thumbnailUrl,
+          size: artworkSize,
+          radius: AppRadius.md,
         );
-      } else if (hasRemote) {
-        thumbWidget = ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: CachedNetworkImage(
-            imageUrl: thumbnailUrl!,
-            width: 48,
-            height: 48,
-            memCacheWidth: 100,
-            fit: BoxFit.cover,
-            placeholder: (_, __) => _thumbFallback(t),
-            errorWidget: (_, __, ___) => _thumbFallback(t),
-          ),
-        );
-      } else {
-        thumbWidget = _thumbFallback(t);
-      }
-    }
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      tileColor: isPlaying ? t.well : null,
-      hoverColor: t.well,
-      leading: thumbWidget,
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: isPlaying ? FontWeight.bold : FontWeight.w500,
-                color: isPlaying ? t.accent : t.textPrimary,
-              ),
+    final hasStatusTrailing = trailing != null || (isPlaying && showNowPlaying);
+    final statusTrailing = hasStatusTrailing
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isPlaying && showNowPlaying) ...[
+                const NowPlayingBadge(),
+                const SizedBox(width: AppSpacing.space2),
+              ],
+              if (trailing != null) trailing!,
+            ],
+          )
+        : null;
+    final excludeTextSemantics = semanticLabel != null;
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            contentPadding: contentPadding,
+            minVerticalPadding: 0,
+            minLeadingWidth: artworkSize,
+            shape: RoundedRectangleBorder(borderRadius: borderRadius),
+            tileColor: isPlaying ? t.raised : null,
+            hoverColor: t.well,
+            leading: SizedBox(
+              width: artworkSize,
+              height: artworkSize,
+              child: leading,
             ),
-          ),
-          if (isCached) ...[
-            const SizedBox(width: AppSpacing.xxs),
-            Semantics(
-              label: l10n.commonDownloaded,
-              child: ExcludeSemantics(
-                child: Icon(
-                  Icons.offline_pin,
+            title: Row(
+              children: [
+                Expanded(
+                  child: ExcludeSemantics(
+                    excluding: excludeTextSemantics,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight:
+                            isPlaying ? FontWeight.w600 : FontWeight.w500,
+                        color: isPlaying ? t.accent : t.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                if (isCached) ...[
+                  const SizedBox(width: AppSpacing.xxs),
+                  Semantics(
+                    container: true,
+                    label: l10n.commonDownloaded,
+                    child: ExcludeSemantics(
+                      child: Icon(
+                        Icons.offline_pin,
+                        color: t.textSecondary,
+                        size: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            subtitle: ExcludeSemantics(
+              excluding: excludeTextSemantics,
+              child: Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: t.textSecondary,
-                  size: 14,
                 ),
               ),
             ),
-          ],
-        ],
-      ),
-      subtitle: Row(
-        children: [
-          Expanded(
-            child: Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  theme.textTheme.bodyMedium?.copyWith(color: t.textSecondary),
-            ),
+            trailing: statusTrailing,
+            onTap: onTap,
           ),
-          if (isPlaying) ...[
-            const SizedBox(width: AppSpacing.xs),
-            const NowPlayingBadge(),
-          ],
-        ],
+        ),
       ),
-      trailing: trailing,
-      onTap: onTap,
-    );
-  }
-
-  Widget _thumbFallback(AppColorTokens t) {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: t.raised,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Icon(Icons.music_note, color: t.textMuted),
     );
   }
 }
@@ -166,6 +167,7 @@ class NowPlayingBadge extends StatelessWidget {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     return Semantics(
+      container: true,
       label: l10n.commonNowPlaying,
       excludeSemantics: true,
       child: Row(

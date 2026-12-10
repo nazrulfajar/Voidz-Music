@@ -1,18 +1,40 @@
 import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/constants/enums.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../domain/repositories/track_repository.dart';
-import '../models/track_model.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../datasources/local_audio_datasource.dart';
+import '../../../../shared/data/mappers/track_mapper.dart';
 
-// Provider placeholder, requires Isar instance
-final trackRepositoryProvider = Provider<TrackRepository>((ref) {
-  throw UnimplementedError(
-      'trackRepositoryProvider must be overridden with Isar instance');
-});
+// Compatibility re-export for importers that wave A may not touch
+// (blocked by files owned by another session); remove in wave B.
+export '../../di/player_providers.dart' show trackRepositoryProvider;
+
+/// Merges local cache metadata from [existing] into [incoming].
+///
+/// A network track (a resolve or a search result) knows nothing about a local
+/// download, so saving it must not erase the cached copy. Callers that
+/// explicitly want to clear the cache use [TrackRepository.updateTrack]
+/// instead.
+Track mergeTrackForSave(Track incoming, Track? existing) {
+  if (existing == null || !existing.isCached || incoming.isCached) {
+    return incoming;
+  }
+  if (incoming.localAudioPath != null) return incoming;
+  return incoming.copyWith(
+    isCached: existing.isCached,
+    localAudioPath: existing.localAudioPath,
+    localThumbnailPath:
+        incoming.localThumbnailPath ?? existing.localThumbnailPath,
+    cachedQuality: existing.cachedQuality,
+    fileSizeBytes: existing.fileSizeBytes,
+    cacheEtag: existing.cacheEtag,
+    cachedAt: existing.cachedAt,
+    isPinned: incoming.isPinned || existing.isPinned,
+  );
+}
 
 class TrackRepositoryImpl implements TrackRepository {
   final Isar _isar;
@@ -22,14 +44,17 @@ class TrackRepositoryImpl implements TrackRepository {
   @override
   Future<Either<Failure, void>> saveTrack(Track track) async {
     try {
-      final trackModel = track.toModel();
-
       await _isar.writeTxn(() async {
-        // Find existing to preserve ID if replacing
+        // Find existing to preserve ID and local fields if replacing
         final existing = await _isar.trackModels
             .where()
             .sourceIdSourceEqualTo(track.sourceId, track.source)
             .findFirst();
+
+        final merged = existing == null
+            ? track
+            : mergeTrackForSave(track, existing.toTrack());
+        final trackModel = merged.toModel();
 
         if (existing != null) {
           trackModel.id = existing.id;
@@ -37,14 +62,13 @@ class TrackRepositoryImpl implements TrackRepository {
           trackModel.playCount = existing.playCount;
           trackModel.lastPlayedAt = existing.lastPlayedAt;
           trackModel.isLiked = existing.isLiked;
-          // Do NOT preserve isCached — caller may explicitly clear it when file is missing or quality changed
         }
 
         await _isar.trackModels.put(trackModel);
       });
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to save track: \$e'));
+      return Left(CacheFailure('Failed to save track: $e'));
     }
   }
 
@@ -86,11 +110,11 @@ class TrackRepositoryImpl implements TrackRepository {
           .findFirst();
 
       if (model != null) {
-        return Right(Track.fromModel(model));
+        return Right(model.toTrack());
       }
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to get track: \$e'));
+      return Left(CacheFailure('Failed to get track: $e'));
     }
   }
 
@@ -103,11 +127,11 @@ class TrackRepositoryImpl implements TrackRepository {
           .findFirst();
 
       if (model != null) {
-        return Right(Track.fromModel(model));
+        return Right(model.toTrack());
       }
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to get track by source id: \$e'));
+      return Left(CacheFailure('Failed to get track by source id: $e'));
     }
   }
 
@@ -117,15 +141,17 @@ class TrackRepositoryImpl implements TrackRepository {
       final models =
           await _isar.trackModels.where().isCachedEqualTo(true).findAll();
       // Exclude local device songs — they use same isCached flag but stored externally
-      final filtered = models.where((m) => m.source != TrackSource.local).toList();
-      return Right(filtered.map((m) => Track.fromModel(m)).toList());
+      final filtered =
+          models.where((m) => m.source != TrackSource.local).toList();
+      return Right(filtered.map((m) => m.toTrack()).toList());
     } catch (e) {
-      return const Left(CacheFailure('Failed to get cached tracks: \$e'));
+      return Left(CacheFailure('Failed to get cached tracks: $e'));
     }
   }
 
   /// Explicit downloaded-only (same as getAllCachedTracks but name makes intent clear)
-  Future<Either<Failure, List<Track>>> getDownloadedTracks() => getAllCachedTracks();
+  Future<Either<Failure, List<Track>>> getDownloadedTracks() =>
+      getAllCachedTracks();
 
   @override
   Future<Either<Failure, void>> updateTrackPlayCount(
@@ -148,7 +174,7 @@ class TrackRepositoryImpl implements TrackRepository {
       });
       return const Right(null);
     } catch (e) {
-      return const Left(CacheFailure('Failed to update play count: \$e'));
+      return Left(CacheFailure('Failed to update play count: $e'));
     }
   }
 
@@ -163,10 +189,9 @@ class TrackRepositoryImpl implements TrackRepository {
           .limit(limit)
           .findAll();
 
-      return Right(models.map((m) => Track.fromModel(m)).toList());
+      return Right(models.map((m) => m.toTrack()).toList());
     } catch (e) {
-      return const Left(
-          CacheFailure('Failed to get recently played tracks: \$e'));
+      return Left(CacheFailure('Failed to get recently played tracks: $e'));
     }
   }
 
@@ -182,40 +207,50 @@ class TrackRepositoryImpl implements TrackRepository {
           .limit(limit)
           .findAll();
 
-      return Right(models.map((m) => Track.fromModel(m)).toList());
+      return Right(models.map((m) => m.toTrack()).toList());
     } catch (e) {
-      return const Left(CacheFailure('Failed to get quick picks tracks: \$e'));
+      return Left(CacheFailure('Failed to get quick picks tracks: $e'));
     }
   }
 
   /// Premium: single OR query per chunk (50 ids) — jauh lebih cepat dari N sequential getTrackBySourceId
   @override
-  Future<List<Track>> getTracksBySourceIds(List<String> sourceIds) async {
-    if (sourceIds.isEmpty) return [];
-    final result = <Track>[];
-    // Chunk 80 ids per OR query to keep query size reasonable
-    for (int i = 0; i < sourceIds.length; i += 80) {
-      final chunk = sourceIds.sublist(i, (i + 80).clamp(0, sourceIds.length));
-      if (chunk.isEmpty) continue;
-      var q = _isar.trackModels.filter().sourceIdEqualTo(chunk[0]);
-      for (int j = 1; j < chunk.length; j++) {
-        q = q.or().sourceIdEqualTo(chunk[j]);
+  Future<Either<Failure, List<Track>>> getTracksBySourceIds(
+      List<String> sourceIds) async {
+    if (sourceIds.isEmpty) return const Right([]);
+    try {
+      final result = <Track>[];
+      // Chunk 80 ids per OR query to keep query size reasonable
+      for (int i = 0; i < sourceIds.length; i += 80) {
+        final chunk = sourceIds.sublist(i, (i + 80).clamp(0, sourceIds.length));
+        if (chunk.isEmpty) continue;
+        var q = _isar.trackModels.filter().sourceIdEqualTo(chunk[0]);
+        for (int j = 1; j < chunk.length; j++) {
+          q = q.or().sourceIdEqualTo(chunk[j]);
+        }
+        final models = await q.findAll();
+        result.addAll(models.map((m) => m.toTrack()));
       }
-      final models = await q.findAll();
-      result.addAll(models.map((m) => Track.fromModel(m)));
+      return Right(result);
+    } catch (e) {
+      return Left(CacheFailure('Failed to get tracks by source ids: $e'));
     }
-    return result;
   }
 
   @override
-  Future<List<Track>> getDeviceTracks() async {
-    final models = await _isar.trackModels
-        .filter()
-        .sourceEqualTo(TrackSource.local)
-        .findAll();
-    // Sort by title ASC for stable UI
-    models.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    return models.map((m) => Track.fromModel(m)).toList();
+  Future<Either<Failure, List<Track>>> getDeviceTracks() async {
+    try {
+      final models = await _isar.trackModels
+          .filter()
+          .sourceEqualTo(TrackSource.local)
+          .findAll();
+      // Sort by title ASC for stable UI
+      models.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      return Right(models.map((m) => m.toTrack()).toList());
+    } catch (e) {
+      return Left(CacheFailure('Failed to get device tracks: $e'));
+    }
   }
 
   @override
@@ -241,7 +276,8 @@ class TrackRepositoryImpl implements TrackRepository {
             model.lastPlayedAt = existing.lastPlayedAt;
             model.isLiked = existing.isLiked;
             // Preserve existing thumb jika scan belum punya (asumsikan cache masih valid, tidak perlu stat)
-            if (model.localThumbnailPath == null && existing.localThumbnailPath != null) {
+            if (model.localThumbnailPath == null &&
+                existing.localThumbnailPath != null) {
               model.localThumbnailPath = existing.localThumbnailPath;
             }
             model.updatedAt = DateTime.now();

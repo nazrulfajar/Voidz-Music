@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../player/domain/entities/track.dart';
-import '../../../player/data/repositories/track_repository_impl.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../../player/di/player_providers.dart';
 
 final downloadedTracksProvider = FutureProvider<List<Track>>((ref) async {
   final repo = ref.read(trackRepositoryProvider);
   final result = await repo.getAllCachedTracks();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    // The AsyncValue error keeps the typed Failure so the UI can map it.
+    (failure) => throw failure,
     (tracks) {
       // Sort by recently cached descending
       tracks.sort((a, b) {

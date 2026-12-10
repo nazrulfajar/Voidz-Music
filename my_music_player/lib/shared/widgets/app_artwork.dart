@@ -59,36 +59,23 @@ class AppArtwork extends StatelessWidget {
         errorBuilder: (_, __, ___) => fallback(),
       );
     } else if (imageUrl != null && imageUrl!.isNotEmpty) {
-      final cacheWidth =
-          (size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-                1,
-                maxCachedArtworkWidth,
-              );
-      final resizedUrl = youtubeArtworkUrl(imageUrl!, cacheWidth);
-
-      Widget networkImage(String url, {bool overlay = false}) {
-        return CachedNetworkImage(
-          imageUrl: url,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          memCacheWidth: overlay ? cacheWidth : (size * 3).round(),
-          placeholder: (_, __) =>
-              overlay ? const SizedBox.shrink() : fallback(),
-          errorWidget: (_, __, ___) =>
-              overlay ? const SizedBox.shrink() : fallback(),
-        );
-      }
-
-      image = resizedUrl == imageUrl
-          ? networkImage(imageUrl!)
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                networkImage(imageUrl!),
-                networkImage(resizedUrl, overlay: true),
-              ],
-            );
+      final cacheWidth = artworkPixelWidth(
+        size,
+        MediaQuery.devicePixelRatioOf(context),
+      );
+      // One image per URL: the original URL stays the cache key so offline
+      // artwork still resolves, and decode/disk are capped to the box size.
+      image = CachedNetworkImage(
+        imageUrl: imageUrl!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        memCacheWidth: cacheWidth,
+        maxWidthDiskCache: cacheWidth,
+        maxHeightDiskCache: cacheWidth,
+        placeholder: (_, __) => fallback(),
+        errorWidget: (_, __, ___) => fallback(),
+      );
     } else {
       image = fallback();
     }

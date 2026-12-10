@@ -184,6 +184,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsLoadError => 'Could not load settings';
+
+  @override
   String get commonPlay => 'Play';
 
   @override
@@ -301,6 +304,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchError => 'Check your connection and try again.';
+
+  @override
+  String get searchResultUnavailable => 'This result can\'t be shown';
 
   @override
   String get searchNoResultsTitle => 'No results found';
@@ -549,6 +555,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistsLoadError => 'Failed to load playlists';
 
   @override
+  String get playlistsEmptyTitle => 'No playlists yet';
+
+  @override
+  String get playlistsEmptySubtitle =>
+      'Create a playlist to start collecting your music.';
+
+  @override
   String get playlistsNew => 'New playlist';
 
   @override
@@ -728,6 +741,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistDetailNotFound => 'Playlist not found';
+
+  @override
+  String get playlistDetailLoadError => 'Could not load playlist';
+
+  @override
+  String get libraryActionError => 'Couldn\'t update your library. Try again.';
 
   @override
   String get playlistDetailTagline => 'Your collection, your soundtrack';
@@ -1137,6 +1156,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerRepeatOne => 'Repeat one';
 
   @override
+  String playerArtistSemantics(String artist) {
+    return 'Open artist $artist';
+  }
+
+  @override
+  String get playerSeekPosition => 'Song position';
+
+  @override
+  String get playerEmptyTitle => 'Nothing playing';
+
+  @override
+  String get playerEmptyMessage => 'Pick a song to start playback.';
+
+  @override
   String playerArtworkSemantics(String title) {
     return 'Artwork for $title';
   }
@@ -1157,6 +1190,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerStreamUnavailable => 'Couldn\'t resolve the stream.';
+
+  @override
+  String get playerNetworkUnavailable => 'Check your connection and try again.';
 
   @override
   String get playerRetry => 'Retry';
@@ -1329,4 +1365,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorRouteGoHome => 'Go Home';
+
+  @override
+  String playlistNameExists(String name) {
+    return 'A playlist named \"$name\" already exists.';
+  }
+
+  @override
+  String get databaseInitFailedTitle => 'Database unavailable';
+
+  @override
+  String get databaseInitFailedMessage =>
+      'Your library couldn\'t be opened. Restart the app. If it keeps failing, free up storage or update the app.';
+
+  @override
+  String get databaseInitFailedFootnote =>
+      'Technical details were saved to the app log.';
 }

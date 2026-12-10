@@ -1,25 +1,32 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
+import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_section_header.dart';
+import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../browse/domain/entities/browse_models.dart';
 import '../../../browse/presentation/widgets/browse_source_card.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
+import '../../data/repositories/search_history_repository.dart';
 import '../providers/search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -32,12 +39,16 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _searchFocusNode.addListener(_onSearchFocusChanged);
   }
+
+  void _onSearchFocusChanged() => setState(() {});
 
   void _onScroll() {
     if (_scrollController.position.pixels >=
@@ -63,6 +74,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode
+      ..removeListener(_onSearchFocusChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -72,15 +86,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {});
   }
 
-  String _formatDuration(int ms) {
-    if (ms <= 0) return '—';
-    final d = Duration(milliseconds: ms);
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    if (d.inHours > 0) {
-      final m = (d.inMinutes % 60).toString().padLeft(2, '0');
-      return '${d.inHours}:$m:$s';
-    }
-    return '${d.inMinutes}:$s';
+  /// Runs a search from a user action.
+  ///
+  /// The history entry is written here, not in the results provider: a
+  /// provider body also re-runs for paging and filter changes.
+  void _runSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    ref.read(searchQueryProvider.notifier).state = trimmed;
+    ref.read(searchHistoryRepositoryProvider).add(trimmed).then(
+          (result) => _logHistoryFailure(result),
+        );
   }
 
   @override
@@ -173,13 +189,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         const SizedBox(width: AppSpacing.space2),
                     itemBuilder: (context, index) {
                       final (label, value) = filters[index];
-                      return _buildFilterChip(
+                      return GlassFilterChip(
+                        key: ValueKey('search-filter-chip-$value'),
                         label: label,
-                        value: value,
                         selected: currentFilter == value,
-                        tokens: t,
-                        l10n: l10n,
-                        onTap: () => ref
+                        semanticsLabel: l10n.searchFilterSemantics(label),
+                        onSelected: () => ref
                             .read(searchFilterProvider.notifier)
                             .state = value,
                       );
@@ -264,88 +279,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                       : const SizedBox.shrink();
                                 }
                                 final item = items[index - 1];
-
-                                if (currentFilter == 'artists') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final artist = ArtistItem.fromJson(item);
-                                      return _buildArtistTile(
-                                        artist,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'albums') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final album = AlbumItem.fromJson(item);
-                                      return _buildAlbumTile(
-                                        album,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'playlists') {
-                                  if (item is Map<String, dynamic>) {
-                                    try {
-                                      final playlist =
-                                          PlaylistItem.fromJson(item);
-                                      return _buildPlaylistTile(
-                                        playlist,
-                                        context,
-                                        t,
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  return const SizedBox.shrink();
-                                } else if (currentFilter == 'top') {
-                                  if (item is Map<String, dynamic> &&
-                                      item.containsKey('result_type')) {
-                                    final type = item['result_type'];
-                                    if (type == 'artist') {
-                                      return _buildArtistTile(
-                                        ArtistItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else if (type == 'album') {
-                                      return _buildAlbumTile(
-                                        AlbumItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else if (type == 'playlist') {
-                                      return _buildPlaylistTile(
-                                        PlaylistItem.fromJson(item),
-                                        context,
-                                        t,
-                                      );
-                                    } else {
-                                      final track = Track.fromJson(item);
-                                      return _buildTrackTile(
-                                        track,
-                                        context,
-                                        t,
-                                        ref,
-                                      );
-                                    }
-                                  }
-                                  return const SizedBox.shrink();
-                                } else {
-                                  if (item is Track) {
-                                    return _buildTrackTile(
-                                      item,
-                                      context,
-                                      t,
-                                      ref,
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }
+                                final tile = _buildResultTile(
+                                  item,
+                                  currentFilter,
+                                  context,
+                                  t,
+                                  ref,
+                                );
+                                // A result that fails to parse stays visible
+                                // as an honest fallback row instead of
+                                // silently vanishing from the counted list.
+                                return tile ??
+                                    _buildUnparseableTile(context, t, l10n);
                               },
                             ),
                         },
@@ -354,6 +299,78 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// One result row, or null when the payload cannot be parsed.
+  Widget? _buildResultTile(
+    Object item,
+    String filter,
+    BuildContext context,
+    AppColorTokens t,
+    WidgetRef ref,
+  ) {
+    try {
+      switch (filter) {
+        case 'artists':
+          if (item is Map<String, dynamic>) {
+            return _buildArtistTile(ArtistItem.fromJson(item), context, t);
+          }
+        case 'albums':
+          if (item is Map<String, dynamic>) {
+            return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
+          }
+        case 'playlists':
+          if (item is Map<String, dynamic>) {
+            return _buildPlaylistTile(PlaylistItem.fromJson(item), context, t);
+          }
+        case 'top':
+          if (item is Map<String, dynamic> && item.containsKey('result_type')) {
+            final type = item['result_type'];
+            if (type == 'artist') {
+              return _buildArtistTile(ArtistItem.fromJson(item), context, t);
+            } else if (type == 'album') {
+              return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
+            } else if (type == 'playlist') {
+              return _buildPlaylistTile(
+                  PlaylistItem.fromJson(item), context, t);
+            }
+            return _buildTrackTile(Track.fromJson(item), context, t, ref);
+          }
+        default:
+          if (item is Track) {
+            return _buildTrackTile(item, context, t, ref);
+          }
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  /// Honest placeholder for a result the API returned but we cannot parse.
+  Widget _buildUnparseableTile(
+    BuildContext context,
+    AppColorTokens t,
+    AppLocalizations l10n,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space2),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, size: 18, color: t.textMuted),
+          const SizedBox(width: AppSpacing.space3),
+          Expanded(
+            child: Text(
+              l10n.searchResultUnavailable,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: t.textMuted),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -427,8 +444,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               AppSectionHeader(
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
-                onAction: () =>
-                    ref.read(searchHistoryControllerProvider).clearHistory(),
+                onAction: () => ref
+                    .read(searchHistoryRepositoryProvider)
+                    .clear()
+                    .then((result) => _logHistoryFailure(result)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -500,6 +519,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       constraints: const BoxConstraints(minHeight: 48),
       child: Stack(
         alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 47),
@@ -508,6 +528,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               quality: GlassQuality.blurred,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: TextField(
+                focusNode: _searchFocusNode,
                 controller: _searchController,
                 enabled: isOnline,
                 style: TextStyle(
@@ -559,12 +580,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (value) {
                   if (isOnline) {
-                    ref.read(searchQueryProvider.notifier).state = value;
+                    _runSearch(value);
                   }
                 },
               ),
             ),
           ),
+          // Second focus layer from §2.5: the field paints focusedBorder,
+          // this 1px textSecondary outline sits 2dp outside it.
+          if (_searchFocusNode.hasFocus)
+            Positioned(
+              left: -2,
+              top: -2,
+              right: -2,
+              bottom: -2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const Key('search-focus-outline'),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.lg + 2),
+                    border: Border.all(color: t.textSecondary),
+                  ),
+                ),
+              ),
+            ),
           if (_searchController.text.isNotEmpty)
             Positioned(
               right: 0,
@@ -591,62 +630,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip({
-    required String label,
-    required String value,
-    required bool selected,
-    required AppColorTokens tokens,
-    required AppLocalizations l10n,
-    required VoidCallback onTap,
-  }) {
-    final glass = AppGlass.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: l10n.searchFilterSemantics(label),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Center(
-              child: Container(
-                key: ValueKey('search-filter-chip-$value'),
-                constraints: const BoxConstraints(minHeight: 29),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color:
-                      selected ? glass.chipSelectedFill : glass.chipSubtleFill,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(
-                    color: selected
-                        ? glass.chipSelectedBorder
-                        : glass.chipSubtleBorder,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? tokens.textPrimary : tokens.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -721,8 +704,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       height: 48,
                     ),
                     onPressed: () => ref
-                        .read(searchHistoryControllerProvider)
-                        .deleteHistory(id),
+                        .read(searchHistoryRepositoryProvider)
+                        .delete(id)
+                        .then((result) => _logHistoryFailure(result)),
                   ),
                 ),
               ),
@@ -775,6 +759,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   width: 48,
                                   height: 48,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: artworkPixelWidth(
+                                    48,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
                                   errorWidget: (_, __, ___) => Icon(
                                     Icons.person_rounded,
                                     color: t.textSecondary,
@@ -1092,7 +1080,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           )
                         else
                           Text(
-                            _formatDuration(track.durationMs),
+                            formatTrackDuration(track.durationMs),
                             style: TextStyle(
                               fontSize: 12,
                               color: t.textSecondary,
@@ -1109,4 +1097,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
   }
+}
+
+/// History writes are fire-and-forget: a database failure is logged, never
+/// thrown into the widget tree.
+void _logHistoryFailure(Either<Failure, void> result) {
+  result.fold(
+    (failure) => appLogger.d('Search history write failed: ${failure.message}'),
+    (_) {},
+  );
 }

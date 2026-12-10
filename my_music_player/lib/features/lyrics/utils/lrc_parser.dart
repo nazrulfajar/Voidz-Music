@@ -41,7 +41,7 @@ class LrcParser {
       for (final match in matches) {
         final minutes = int.tryParse(match.group(1) ?? '0') ?? 0;
         final seconds = int.tryParse(match.group(2) ?? '0') ?? 0;
-        
+
         // Handle hundredths or milliseconds
         String msStr = match.group(3) ?? '0';
         int milliseconds = 0;

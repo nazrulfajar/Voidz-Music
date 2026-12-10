@@ -36,6 +36,7 @@ class CachePolicy {
       if (q == 'medium') return 1;
       return 0;
     }
+
     return cachedQuality != null && idx(cachedQuality) > idx(prefQuality);
   }
 
@@ -48,6 +49,7 @@ class CachePolicy {
       if (q == 'medium') return 1;
       return 0;
     }
+
     return cachedQuality != null && idx(prefQuality) > idx(cachedQuality);
   }
 }

@@ -83,6 +83,7 @@
   "settingsVersion": "Version",
   "settingsLicenses": "Licenses",
   "settingsError": "Error: {message}",
+  "settingsLoadError": "Could not load settings",
   "@settingsError": {
     "placeholders": {
       "message": {
@@ -156,6 +157,7 @@
   "searchOfflineTitle": "You're offline",
   "searchOfflineMessage": "Search is available when connected",
   "searchError": "Check your connection and try again.",
+  "searchResultUnavailable": "This result can't be shown",
   "searchNoResultsTitle": "No results found",
   "searchNoResultsMessage": "No results for \"{query}\"",
   "@searchNoResultsMessage": {
@@ -318,6 +320,8 @@
   "libraryLoadError": "Check your connection and try again.",
   "playlistsTitle": "Your playlists",
   "playlistsLoadError": "Failed to load playlists",
+  "playlistsEmptyTitle": "No playlists yet",
+  "playlistsEmptySubtitle": "Create a playlist to start collecting your music.",
   "playlistsNew": "New playlist",
   "playlistsDurationMinutes": "{minutes} min",
   "@playlistsDurationMinutes": {
@@ -447,6 +451,8 @@
   "deviceSongsAllowAccess": "Allow access",
   "deviceSongsPermissionFootnote": "You can change this in system settings.",
   "playlistDetailNotFound": "Playlist not found",
+  "playlistDetailLoadError": "Could not load playlist",
+  "libraryActionError": "Couldn't update your library. Try again.",
   "playlistDetailTagline": "Your collection, your soundtrack",
   "playlistDetailOptions": "Playlist options",
   "playlistDetailPlayAll": "Play all",
@@ -699,6 +705,17 @@
   "playerPause": "Pause",
   "playerRepeat": "Repeat",
   "playerRepeatOne": "Repeat one",
+  "playerArtistSemantics": "Open artist {artist}",
+  "@playerArtistSemantics": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSeekPosition": "Song position",
+  "playerEmptyTitle": "Nothing playing",
+  "playerEmptyMessage": "Pick a song to start playback.",
   "playerArtworkSemantics": "Artwork for {title}",
   "@playerArtworkSemantics": {
     "placeholders": {
@@ -719,6 +736,7 @@
   "playerDockTimer": "Timer",
   "playerPlaybackFailed": "Playback failed",
   "playerStreamUnavailable": "Couldn't resolve the stream.",
+  "playerNetworkUnavailable": "Check your connection and try again.",
   "playerRetry": "Retry",
   "playerOfflineArtist": "Offline mode: Cannot load artist",
   "playerArtistNotFound": "Artist page not found",
@@ -807,5 +825,16 @@
   "miniPlayerDismiss": "Dismiss player",
   "errorRouteNotFoundTitle": "Page not found",
   "errorRouteNotFoundMessage": "We couldn't find that page. It may have moved or no longer exists.",
-  "errorRouteGoHome": "Go Home"
+  "errorRouteGoHome": "Go Home",
+  "playlistNameExists": "A playlist named \"{name}\" already exists.",
+  "@playlistNameExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "databaseInitFailedTitle": "Database unavailable",
+  "databaseInitFailedMessage": "Your library couldn't be opened. Restart the app. If it keeps failing, free up storage or update the app.",
+  "databaseInitFailedFootnote": "Technical details were saved to the app log."
 }

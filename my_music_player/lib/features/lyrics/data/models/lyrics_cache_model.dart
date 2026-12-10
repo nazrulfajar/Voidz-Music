@@ -2,11 +2,7 @@ import 'package:isar/isar.dart';
 
 part 'lyrics_cache_model.g.dart';
 
-enum LyricsType {
-  synced,
-  plain,
-  notFound
-}
+enum LyricsType { synced, plain, notFound }
 
 @collection
 class LyricsCacheModel {

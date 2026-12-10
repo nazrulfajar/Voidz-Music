@@ -6,6 +6,7 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/router/app_router.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
@@ -18,7 +19,7 @@ import 'package:my_music_player/features/library/presentation/screens/recently_p
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -492,5 +493,27 @@ void main() {
       ),
     );
     expect(scaffold.backgroundColor, Colors.transparent);
+  });
+
+  testWidgets('empty playlist grid shows the shared empty state with a CTA',
+      (tester) async {
+    await pumpLibrary(
+      tester,
+      location: '/playlists',
+      overrides: libraryOverrides(playlists: [_liked()]),
+    );
+
+    expect(find.text('No playlists yet'), findsOneWidget);
+    expect(
+      find.text('Create a playlist to start collecting your music.'),
+      findsOneWidget,
+    );
+    expect(find.byType(GridView), findsNothing);
+
+    await tester.tap(find.text('New playlist').last);
+    await tester.pumpAndSettle();
+    expect(find.text('New Playlist'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
   });
 }

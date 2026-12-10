@@ -386,6 +386,12 @@ abstract class AppLocalizations {
   /// **'Error: {message}'**
   String settingsError(String message);
 
+  /// No description provided for @settingsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load settings'**
+  String get settingsLoadError;
+
   /// No description provided for @commonPlay.
   ///
   /// In en, this message translates to:
@@ -529,6 +535,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check your connection and try again.'**
   String get searchError;
+
+  /// No description provided for @searchResultUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This result can\'t be shown'**
+  String get searchResultUnavailable;
 
   /// No description provided for @searchNoResultsTitle.
   ///
@@ -926,6 +938,18 @@ abstract class AppLocalizations {
   /// **'Failed to load playlists'**
   String get playlistsLoadError;
 
+  /// No description provided for @playlistsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet'**
+  String get playlistsEmptyTitle;
+
+  /// No description provided for @playlistsEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a playlist to start collecting your music.'**
+  String get playlistsEmptySubtitle;
+
   /// No description provided for @playlistsNew.
   ///
   /// In en, this message translates to:
@@ -1219,6 +1243,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist not found'**
   String get playlistDetailNotFound;
+
+  /// No description provided for @playlistDetailLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load playlist'**
+  String get playlistDetailLoadError;
+
+  /// No description provided for @libraryActionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update your library. Try again.'**
+  String get libraryActionError;
 
   /// No description provided for @playlistDetailTagline.
   ///
@@ -1856,6 +1892,30 @@ abstract class AppLocalizations {
   /// **'Repeat one'**
   String get playerRepeatOne;
 
+  /// No description provided for @playerArtistSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Open artist {artist}'**
+  String playerArtistSemantics(String artist);
+
+  /// No description provided for @playerSeekPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Song position'**
+  String get playerSeekPosition;
+
+  /// No description provided for @playerEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing playing'**
+  String get playerEmptyTitle;
+
+  /// No description provided for @playerEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a song to start playback.'**
+  String get playerEmptyMessage;
+
   /// No description provided for @playerArtworkSemantics.
   ///
   /// In en, this message translates to:
@@ -1891,6 +1951,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t resolve the stream.'**
   String get playerStreamUnavailable;
+
+  /// No description provided for @playerNetworkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get playerNetworkUnavailable;
 
   /// No description provided for @playerRetry.
   ///
@@ -2155,6 +2221,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go Home'**
   String get errorRouteGoHome;
+
+  /// No description provided for @playlistNameExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A playlist named \"{name}\" already exists.'**
+  String playlistNameExists(String name);
+
+  /// No description provided for @databaseInitFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Database unavailable'**
+  String get databaseInitFailedTitle;
+
+  /// No description provided for @databaseInitFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library couldn\'t be opened. Restart the app. If it keeps failing, free up storage or update the app.'**
+  String get databaseInitFailedMessage;
+
+  /// No description provided for @databaseInitFailedFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details were saved to the app log.'**
+  String get databaseInitFailedFootnote;
 }
 
 class _AppLocalizationsDelegate

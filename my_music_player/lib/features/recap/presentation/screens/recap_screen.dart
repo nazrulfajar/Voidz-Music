@@ -7,12 +7,14 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_radius.dart';
+import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
@@ -227,15 +229,15 @@ class _PeriodControls extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ChoiceChip(
-                label: Text(l10n.recapPeriodMonth),
+              GlassFilterChip(
+                label: l10n.recapPeriodMonth,
                 selected: period == RecapPeriod.month,
-                onSelected: (_) => onPeriodChanged(RecapPeriod.month),
+                onSelected: () => onPeriodChanged(RecapPeriod.month),
               ),
-              ChoiceChip(
-                label: Text(l10n.recapPeriodYear),
+              GlassFilterChip(
+                label: l10n.recapPeriodYear,
                 selected: period == RecapPeriod.year,
-                onSelected: (_) => onPeriodChanged(RecapPeriod.year),
+                onSelected: () => onPeriodChanged(RecapPeriod.year),
               ),
               if (period == RecapPeriod.month)
                 _PeriodDropdown<int>(
@@ -478,6 +480,10 @@ class _MostPlayedCard extends StatelessWidget {
                                   width: 96,
                                   height: 96,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: artworkPixelWidth(
+                                    96,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
                                   errorWidget: (_, __, ___) =>
                                       _fallback96(tokens),
                                 )
@@ -660,6 +666,10 @@ class _SongTile extends StatelessWidget {
                               width: 56,
                               height: 56,
                               fit: BoxFit.cover,
+                              memCacheWidth: artworkPixelWidth(
+                                56,
+                                MediaQuery.devicePixelRatioOf(context),
+                              ),
                               errorWidget: (_, __, ___) =>
                                   _thumbFallback(tokens),
                             )
@@ -773,7 +783,13 @@ class _ArtistTile extends StatelessWidget {
                           )
                         : data.thumb != null
                             ? DecorationImage(
-                                image: CachedNetworkImageProvider(data.thumb!),
+                                image: CachedNetworkImageProvider(
+                                  data.thumb!,
+                                  maxWidth: artworkPixelWidth(
+                                    56,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
+                                ),
                                 fit: BoxFit.cover,
                               )
                             : null,
@@ -885,6 +901,10 @@ class _AlbumTile extends StatelessWidget {
                               width: 56,
                               height: 56,
                               fit: BoxFit.cover,
+                              memCacheWidth: artworkPixelWidth(
+                                56,
+                                MediaQuery.devicePixelRatioOf(context),
+                              ),
                               errorWidget: (_, __, ___) =>
                                   _thumbFallback(tokens),
                             )

@@ -5,10 +5,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/features/home/domain/entities/daily_mix.dart';
 import 'package:my_music_player/features/home/presentation/providers/mood_mix_provider.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
 
 class _MockApiService extends Mock implements ApiService {}
@@ -27,6 +28,20 @@ Track _track({
     durationMs: 200000,
     thumbnailUrl: thumbnailUrl,
     source: TrackSource.youtube,
+  );
+}
+
+TrackSearchResult _result({
+  String sourceId = 't1',
+  String title = 'Alpha',
+  String? thumbnailUrl,
+}) {
+  return TrackSearchResult(
+    sourceId: sourceId,
+    title: title,
+    artist: 'Artist',
+    durationMs: 200000,
+    thumbnailUrl: thumbnailUrl,
   );
 }
 
@@ -62,16 +77,16 @@ void main() {
 
   group('moodMixProvider', () {
     test('searches the mood label and keeps at most four artworks', () async {
-      final tracks = [
-        _track(sourceId: 't1', thumbnailUrl: 'https://img/1'),
-        _track(sourceId: 't2', thumbnailUrl: 'https://img/2'),
-        _track(sourceId: 't3', thumbnailUrl: 'https://img/3'),
-        _track(sourceId: 't4', thumbnailUrl: 'https://img/4'),
-        _track(sourceId: 't5', thumbnailUrl: 'https://img/5'),
-        _track(sourceId: 't6'),
+      final results = [
+        _result(sourceId: 't1', thumbnailUrl: 'https://img/1'),
+        _result(sourceId: 't2', thumbnailUrl: 'https://img/2'),
+        _result(sourceId: 't3', thumbnailUrl: 'https://img/3'),
+        _result(sourceId: 't4', thumbnailUrl: 'https://img/4'),
+        _result(sourceId: 't5', thumbnailUrl: 'https://img/5'),
+        _result(sourceId: 't6'),
       ];
       when(() => api.search(any(), limit: any(named: 'limit')))
-          .thenAnswer((_) async => tracks);
+          .thenAnswer((_) async => results);
 
       final mix = await container.read(
         moodMixProvider(DailyMixMood.energize).future,
@@ -132,6 +147,27 @@ void main() {
       expect(mix.isEmpty, isTrue);
       expect(mix.tracks, isEmpty);
       expect(mix.artworkUrls, isEmpty);
+    });
+
+    test('is disposed when nobody listens any more', () async {
+      when(() => api.search(any(), limit: any(named: 'limit')))
+          .thenAnswer((_) async => const []);
+      when(() => repository.getQuickPicksTracks(limit: any(named: 'limit')))
+          .thenAnswer((_) async => const Right([]));
+
+      final family = moodMixProvider(DailyMixMood.focus);
+      final first = container.listen(family, (_, __) {});
+      await Future<void>.delayed(Duration.zero);
+      expect(container.exists(family), isTrue);
+      verify(() => api.search(any(), limit: any(named: 'limit'))).called(1);
+      first.close();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        container.exists(family),
+        isFalse,
+        reason: 'a family entry nobody watches must be dropped',
+      );
     });
 
     test('returns an empty mix when the local fallback fails', () async {

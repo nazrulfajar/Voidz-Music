@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../constants/endpoints.dart';
+
 /// Error dari YouTube Music InnerTube.
 class YoutubeMusicException implements Exception {
   final String message;
 
-  const YoutubeMusicException(this.message);
+  /// HTTP status when the failure came from a response, else null.
+  final int? statusCode;
+
+  const YoutubeMusicException(this.message, {this.statusCode});
 
   @override
   String toString() => 'YoutubeMusicException: $message';
@@ -26,7 +31,10 @@ class YoutubeMusicService {
   final HttpClient _client;
   String? _visitorData;
 
-  static const _baseUrl = 'https://music.youtube.com/youtubei/v1';
+  /// Upper bound for one metadata request (connect, response, and body).
+  static const Duration requestTimeout = Duration(seconds: 15);
+
+  static const _baseUrl = youtubeMusicApiBaseUrl;
   static const _userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -162,14 +170,15 @@ class YoutubeMusicService {
     };
 
     final request = await _client
-        .postUrl(Uri.parse('$_baseUrl/$endpoint?prettyPrint=false&alt=json'));
+        .postUrl(Uri.parse('$_baseUrl/$endpoint?prettyPrint=false&alt=json'))
+        .timeout(requestTimeout);
     request.headers
       ..set(HttpHeaders.contentTypeHeader, 'application/json')
       ..set(HttpHeaders.userAgentHeader, _userAgent)
       ..set(HttpHeaders.acceptHeader, '*/*')
       ..set(HttpHeaders.acceptLanguageHeader, 'en-US,en;q=0.9')
-      ..set('origin', 'https://music.youtube.com')
-      ..set('referer', 'https://music.youtube.com/')
+      ..set('origin', youtubeMusicOrigin)
+      ..set('referer', '$youtubeMusicOrigin/')
       ..set('x-youtube-client-name', '67')
       ..set('x-youtube-client-version', clientVersion);
     final visitorData = _visitorData;
@@ -178,11 +187,13 @@ class YoutubeMusicService {
     }
     request.write(jsonEncode(payload));
 
-    final response = await request.close();
-    final text = await response.transform(utf8.decoder).join();
+    final response = await request.close().timeout(requestTimeout);
+    final text =
+        await response.transform(utf8.decoder).join().timeout(requestTimeout);
     if (response.statusCode != HttpStatus.ok) {
       throw YoutubeMusicException(
         'HTTP ${response.statusCode} pada $endpoint',
+        statusCode: response.statusCode,
       );
     }
 

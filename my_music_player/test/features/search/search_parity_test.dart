@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -9,8 +10,9 @@ import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/search/data/models/search_history_model.dart';
+import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -19,8 +21,8 @@ import 'package:my_music_player/features/settings/presentation/providers/setting
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
 
-class _MockSearchHistoryController extends Mock
-    implements SearchHistoryController {}
+class _MockSearchHistoryRepository extends Mock
+    implements SearchHistoryRepository {}
 
 const _track = Track(
   sourceId: 'yt-one-more-time',
@@ -38,7 +40,7 @@ SearchHistoryModel _history(int id, String query) {
 }
 
 late ProviderContainer _container;
-late _MockSearchHistoryController _historyController;
+late _MockSearchHistoryRepository _historyController;
 
 Future<void> _pumpSearch(
   WidgetTester tester, {
@@ -50,18 +52,20 @@ Future<void> _pumpSearch(
   double textScale = 1.0,
   Size surfaceSize = kTestSurfaceSize,
 }) async {
-  _historyController = _MockSearchHistoryController();
-  when(() => _historyController.deleteHistory(any())).thenAnswer((_) async {});
-  when(() => _historyController.clearHistory()).thenAnswer((_) async {});
+  _historyController = _MockSearchHistoryRepository();
+  when(() => _historyController.delete(any()))
+      .thenAnswer((_) async => const Right(null));
+  when(() => _historyController.clear())
+      .thenAnswer((_) async => const Right(null));
 
   _container = ProviderContainer(
     overrides: [
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
-      searchResultsProvider.overrideWith((ref) async => results),
+      searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
       searchHistoryProvider.overrideWith((ref) => Stream.value(history)),
-      searchHistoryControllerProvider.overrideWith(
+      searchHistoryRepositoryProvider.overrideWith(
         (ref) => _historyController,
       ),
       appSettingsProvider.overrideWith(
@@ -175,7 +179,7 @@ void main() {
         final visual = tester.getSize(
           find.byKey(ValueKey('search-filter-chip-${entry.value}')),
         );
-        expect(visual.height, 29, reason: '${entry.key} visual height');
+        expect(visual.height, 48, reason: '${entry.key} visual height');
       }
 
       await tester.tap(find.bySemanticsLabel('Filter Playlists'));
@@ -204,7 +208,7 @@ void main() {
 
       await tester.tap(remove);
       await tester.pump();
-      verify(() => _historyController.deleteHistory(1)).called(1);
+      verify(() => _historyController.delete(1)).called(1);
 
       await tester.tap(find.text('daft punk'));
       await tester.pumpAndSettle();
@@ -226,7 +230,7 @@ void main() {
     await tester.tap(find.text('Clear'));
     await tester.pump();
 
-    verify(() => _historyController.clearHistory()).called(1);
+    verify(() => _historyController.clear()).called(1);
   });
 
   testWidgets('search field is 47dp with a labeled 48dp clear action',

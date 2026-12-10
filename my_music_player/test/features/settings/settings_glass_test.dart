@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
+import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
@@ -40,12 +41,12 @@ Future<void> _pumpSettings(
         (ref) => Stream.value(AppSettingsModel()),
       ),
       cacheStatsProvider.overrideWith(
-        (ref) async => CacheStats(
+        (ref) async => const CacheStats(
           totalCachedTracks: 2,
           totalCacheSizeBytes: 100 * 1024 * 1024,
           maxCacheSizeBytes: 1024 * 1024 * 1024,
           usagePercentage: 0.1,
-          pinnedTrackIds: const [],
+          pinnedTrackIds: [],
         ),
       ),
       settingsControllerProvider.overrideWithValue(

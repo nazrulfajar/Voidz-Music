@@ -28,6 +28,10 @@ void main() {
       initialLocation: initialLocation,
       routes: [
         GoRoute(
+          path: '/',
+          builder: (context, state) => const _RouteStub('home-route'),
+        ),
+        GoRoute(
           path: '/search',
           builder: (context, state) => const _RouteStub('search-route'),
         ),
@@ -86,7 +90,7 @@ void main() {
     expect(find.text('device-songs-route'), findsOneWidget);
   });
 
-  testWidgets('back from the hub opens Search', (tester) async {
+  testWidgets('back from the hub falls back to Home', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
       await pumpBrowseRoute(tester);
@@ -94,7 +98,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('search-route'), findsOneWidget);
+      expect(find.text('home-route'), findsOneWidget);
     } finally {
       semantics.dispose();
     }

@@ -15,11 +15,12 @@ import 'package:my_music_player/features/home/presentation/screens/daily_mix_scr
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -471,7 +472,15 @@ void main() {
     expect(find.text('Energize'), findsOneWidget);
     expect(find.text('Alpha'), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
+    expect(find.byType(AppTrackTile), findsNWidgets(tracks.length));
 
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+    expect(controller.playedTrack, tracks.first);
+    expect(controller.playedQueue, tracks);
+
+    controller.playedTrack = null;
+    controller.playedQueue = null;
     await tester.tap(find.text('Play all'));
     await tester.pump();
 

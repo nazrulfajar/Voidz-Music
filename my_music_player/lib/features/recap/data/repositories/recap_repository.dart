@@ -1,16 +1,14 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
-import '../../../../core/providers/isar_provider.dart';
-import '../../../player/domain/entities/track.dart';
-import '../../../player/data/models/track_model.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../../../library/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
-
-final recapRepositoryProvider = Provider<RecapRepository>((ref) {
-  final isar = ref.read(isarProvider);
-  return RecapRepository(isar);
-});
+import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
 
 class RecapRepository {
   final Isar isar;
@@ -20,7 +18,13 @@ class RecapRepository {
   ///
   /// `month` is `1..12`. The yearly behaviour is unchanged: the range is
   /// `[January 1, next January 1)`.
-  Future<Recap> getRecap(int year, {int? month}) async {
+  Future<Either<Failure, Recap>> getRecap(int year, {int? month}) =>
+      guardRepositoryCall(
+        () => _getRecap(year, month: month),
+        onError: (error) => CacheFailure('Failed to build recap: $error'),
+      );
+
+  Future<Recap> _getRecap(int year, {int? month}) async {
     final range = RecapPeriodRange.of(
       period: month == null ? RecapPeriod.year : RecapPeriod.month,
       year: year,
@@ -39,7 +43,8 @@ class RecapRepository {
     for (final h in histories) {
       countMap[h.trackSourceId] = (countMap[h.trackSourceId] ?? 0) + 1;
     }
-    final sortedEntries = countMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sortedEntries = countMap.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     final totalPlays = histories.length;
     final totalTracks = countMap.length;
 
@@ -57,7 +62,7 @@ class RecapRepository {
       }
       final models = await q.findAll();
       for (final m in models) {
-        tracksById[m.sourceId] = Track.fromModel(m);
+        tracksById[m.sourceId] = m.toTrack();
       }
     }
     // For missing tracks (deleted cache?), create placeholder fallback
@@ -79,7 +84,8 @@ class RecapRepository {
     final allIds = countMap.keys.toList();
     // Fetch all tracks for artist/album grouping (chunked)
     final allTracksById = <String, Track>{}..addAll(tracksById);
-    final missingIds = allIds.where((id) => !allTracksById.containsKey(id)).toList();
+    final missingIds =
+        allIds.where((id) => !allTracksById.containsKey(id)).toList();
     for (int i = 0; i < missingIds.length; i += 80) {
       final chunk = missingIds.sublist(i, (i + 80).clamp(0, missingIds.length));
       if (chunk.isEmpty) continue;
@@ -89,7 +95,7 @@ class RecapRepository {
       }
       final models = await q.findAll();
       for (final m in models) {
-        allTracksById[m.sourceId] = Track.fromModel(m);
+        allTracksById[m.sourceId] = m.toTrack();
       }
     }
     final artistCounts = <String, int>{};
@@ -110,8 +116,16 @@ class RecapRepository {
         }
       }
     }
-    final sortedArtists = artistCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final topArtists = sortedArtists.take(5).map((e) => ArtistCount(name: e.key, count: e.value, thumb: artistThumb[e.key], thumbLocal: artistThumbLocal[e.key])).toList();
+    final sortedArtists = artistCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topArtists = sortedArtists
+        .take(5)
+        .map((e) => ArtistCount(
+            name: e.key,
+            count: e.value,
+            thumb: artistThumb[e.key],
+            thumbLocal: artistThumbLocal[e.key]))
+        .toList();
 
     // Top albums
     final albumCounts = <String, int>{}; // key album|||artist
@@ -121,8 +135,11 @@ class RecapRepository {
     for (final e in countMap.entries) {
       final t = allTracksById[e.key];
       if (t == null) continue;
-      final album = (t.album == null || t.album!.trim().isEmpty) ? 'Unknown Album' : t.album!.trim();
-      final artist = t.artist.trim().isEmpty ? 'Unknown Artist' : t.artist.trim();
+      final album = (t.album == null || t.album!.trim().isEmpty)
+          ? 'Unknown Album'
+          : t.album!.trim();
+      final artist =
+          t.artist.trim().isEmpty ? 'Unknown Artist' : t.artist.trim();
       final key = '$album|||$artist';
       albumCounts[key] = (albumCounts[key] ?? 0) + e.value;
       if (!albumThumb.containsKey(key) || albumThumb[key] == null) {
@@ -131,12 +148,19 @@ class RecapRepository {
         albumArtist[key] = artist;
       }
     }
-    final sortedAlbums = albumCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sortedAlbums = albumCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     final topAlbums = sortedAlbums.take(5).map((e) {
       final parts = e.key.split('|||');
       final album = parts.first;
-      final artist = albumArtist[e.key] ?? (parts.length > 1 ? parts[1] : 'Unknown Artist');
-      return AlbumCount(album: album, artist: artist, count: e.value, thumb: albumThumb[e.key], thumbLocal: albumThumbLocal[e.key]);
+      final artist = albumArtist[e.key] ??
+          (parts.length > 1 ? parts[1] : 'Unknown Artist');
+      return AlbumCount(
+          album: album,
+          artist: artist,
+          count: e.value,
+          thumb: albumThumb[e.key],
+          thumbLocal: albumThumbLocal[e.key]);
     }).toList();
 
     return Recap(
@@ -152,7 +176,12 @@ class RecapRepository {
     );
   }
 
-  Future<List<int>> getAvailableYears() async {
+  Future<Either<Failure, List<int>>> getAvailableYears() => guardRepositoryCall(
+        _getAvailableYears,
+        onError: (error) => CacheFailure('Failed to load recap years: $error'),
+      );
+
+  Future<List<int>> _getAvailableYears() async {
     final all = await isar.playHistoryModels.where().sortByPlayedAt().findAll();
     if (all.isEmpty) return [DateTime.now().year];
     final years = <int>{};

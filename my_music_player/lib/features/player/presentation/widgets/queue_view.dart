@@ -7,11 +7,11 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/add_to_playlist_sheet.dart';
-import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../data/repositories/track_repository_impl.dart';
-import '../../domain/entities/track.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
 
 class QueueView extends ConsumerWidget {
@@ -373,81 +373,50 @@ class _NowPlayingRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: GlassSurface.chrome(
-        key: const Key('queue-now-playing'),
-        // Rows stay frosted: the queue scrolls, so it adds no blur layer.
-        quality: GlassQuality.frosted,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        padding: const EdgeInsets.symmetric(
+    final row = GlassSurface.chrome(
+      key: const Key('queue-now-playing'),
+      // Rows stay frosted: the queue scrolls, so it adds no blur layer.
+      quality: GlassQuality.frosted,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: AppTrackTile(
+        title: track.title,
+        subtitle: track.artist,
+        localThumbnailPath: track.localThumbnailPath,
+        thumbnailUrl: track.thumbnailUrl,
+        isPlaying: true,
+        isCached: track.isCached,
+        showNowPlaying: false,
+        artworkKey: const Key('queue-now-playing-artwork'),
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: Row(
-            children: [
-              AppArtwork(
-                key: const Key('queue-now-playing-artwork'),
-                localPath: track.localThumbnailPath,
-                imageUrl: track.thumbnailUrl,
-                size: 48,
-                radius: AppRadius.md,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              QueueView._formatDuration(
+                Duration(milliseconds: track.durationMs),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: t.accent,
-                      ),
-                    ),
-                    Text(
-                      track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: t.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+              style: TextStyle(
+                fontSize: 12,
+                color: t.textSecondary,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                QueueView._formatDuration(
-                  Duration(milliseconds: track.durationMs),
-                ),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: t.textSecondary,
-                ),
+            ),
+            _TrackOptions(track: track, queueIndex: queueIndex),
+            // Decorative handle kept for the queue a11y contract (TASK-019).
+            Semantics(
+              label: l10n.queueDragToReorder,
+              container: true,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(Icons.drag_handle, color: t.textMuted),
               ),
-              _TrackOptions(track: track, queueIndex: queueIndex),
-              // Decorative handle kept for the queue a11y contract (TASK-019).
-              Semantics(
-                label: l10n.queueDragToReorder,
-                container: true,
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Icon(Icons.drag_handle, color: t.textMuted),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -473,7 +442,6 @@ class _UpNextRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
 
@@ -482,85 +450,48 @@ class _UpNextRow extends ConsumerWidget {
       // Up-next rows scroll; frosted material keeps them blur-free.
       quality: GlassQuality.frosted,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: () {
-              ref
-                  .read(playerControllerProvider.notifier)
-                  .skipToQueueItem(queueIndex);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
+      child: AppTrackTile(
+        title: track.title,
+        subtitle: track.artist,
+        localThumbnailPath: track.localThumbnailPath,
+        thumbnailUrl: track.thumbnailUrl,
+        isCached: track.isCached,
+        artworkKey: Key('queue-up-next-artwork-$queueIndex'),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              QueueView._formatDuration(
+                Duration(milliseconds: track.durationMs),
               ),
-              child: Row(
-                children: [
-                  AppArtwork(
-                    key: Key('queue-up-next-artwork-$queueIndex'),
-                    localPath: track.localThumbnailPath,
-                    imageUrl: track.thumbnailUrl,
-                    size: 44,
-                    radius: AppRadius.md,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: t.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: t.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    QueueView._formatDuration(
-                      Duration(milliseconds: track.durationMs),
-                    ),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: t.textSecondary,
-                    ),
-                  ),
-                  _TrackOptions(track: track, queueIndex: queueIndex),
-                  ReorderableDragStartListener(
-                    index: localIndex,
-                    child: Semantics(
-                      label: l10n.queueDragToReorder,
-                      container: true,
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(Icons.drag_handle, color: t.textMuted),
-                      ),
-                    ),
-                  ),
-                ],
+              style: TextStyle(
+                fontSize: 12,
+                color: t.textSecondary,
               ),
             ),
-          ),
+            _TrackOptions(track: track, queueIndex: queueIndex),
+            ReorderableDragStartListener(
+              index: localIndex,
+              child: Semantics(
+                label: l10n.queueDragToReorder,
+                container: true,
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.drag_handle, color: t.textMuted),
+                ),
+              ),
+            ),
+          ],
         ),
+        onTap: () {
+          ref
+              .read(playerControllerProvider.notifier)
+              .skipToQueueItem(queueIndex);
+        },
       ),
     );
   }

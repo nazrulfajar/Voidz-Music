@@ -3,11 +3,13 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_music_player/core/errors/failures.dart';
+import 'package:my_music_player/core/errors/repository_guard.dart';
 import 'package:isar/isar.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/library/data/models/play_history_model.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/models/track_model.dart';
+import 'package:my_music_player/shared/data/models/track_model.dart';
 
 Directory _packageRoot(String name) {
   final config = File('.dart_tool/package_config.json');
@@ -98,11 +100,12 @@ void main() {
     int days = 30,
     int limit = 100,
   }) async {
-    final tracks = await repository.getRecentlyPlayedTracks(
+    final tracks = (await repository.getRecentlyPlayedTracks(
       days: days,
       limit: limit,
       now: now,
-    );
+    ))
+        .orThrow();
     return tracks.map((track) => track.sourceId).toList();
   }
 
@@ -170,8 +173,11 @@ void main() {
     await seedHistory('b', now.subtract(const Duration(days: 20)));
     await seedHistory('c', now.subtract(const Duration(days: 40)));
 
-    expect(await repository.getRecentlyPlayedCount(now: now), 2);
-    expect(await repository.getRecentlyPlayedCount(days: 7, now: now), 1);
+    expect((await repository.getRecentlyPlayedCount(now: now)).orThrow(), 2);
+    expect(
+      (await repository.getRecentlyPlayedCount(days: 7, now: now)).orThrow(),
+      1,
+    );
   });
 
   test('caps the list at 100 rows by default', () async {
@@ -188,7 +194,8 @@ void main() {
       }
     });
 
-    final capped = await repository.getRecentlyPlayedTracks(now: now);
+    final capped =
+        (await repository.getRecentlyPlayedTracks(now: now)).orThrow();
 
     expect(capped.length, 100);
     expect(capped.first.sourceId, 't0');
@@ -219,5 +226,25 @@ void main() {
     expect(a.playCount, 12);
     expect(b!.lastPlayedAt, isNull);
     expect(b.playCount, 3);
+  });
+
+  test('a closed database becomes a typed Left, not a raw Isar error',
+      () async {
+    final failing = await Isar.open(
+      [PlayHistoryModelSchema, TrackModelSchema],
+      directory: directory.path,
+      name: 'failing_${instance++}',
+      maxSizeMiB: 64,
+    );
+    final failingRepository = PlaylistRepositoryImpl(failing);
+    await failing.close();
+
+    final result = await failingRepository.getRecentlyPlayedTracks();
+
+    expect(result.isLeft(), isTrue);
+    result.fold(
+      (failure) => expect(failure, isA<CacheFailure>()),
+      (_) => fail('expected a typed failure'),
+    );
   });
 }

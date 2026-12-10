@@ -8,18 +8,18 @@ class QueueStateModel {
   Id id = 1; // Singleton
 
   String? currentTrackId;
-  
+
   int currentPositionMs = 0;
-  
+
   bool shuffleEnabled = false;
 
   @enumerated
   RepeatMode repeatMode = RepeatMode.off;
-  
+
   String? queueSource;
 
   // Persist auto-queue sourceIds as CSV (for restore filtering in LoopMode.all)
   String? autoQueueIds;
-  
+
   late DateTime updatedAt;
 }

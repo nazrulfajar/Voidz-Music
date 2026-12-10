@@ -6,13 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
 import 'package:my_music_player/features/player/presentation/widgets/mini_player.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_artwork.dart';
+import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/app_icon_button.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -185,6 +186,121 @@ void main() {
     expect(find.text('Sleep Timer'), findsOneWidget);
     expect(find.text('Add to Playlist'), findsOneWidget);
     expect(find.text('Starboy'), findsOneWidget);
+  });
+
+  testWidgets('player without a track shows an empty state with a way out',
+      (tester) async {
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PlayerScreen()),
+              ),
+              child: const Text('open player'),
+            ),
+          ),
+        ),
+      ),
+      overrides: [
+        appSettingsProvider.overrideWith(
+          (ref) => const Stream<AppSettingsModel>.empty(),
+        ),
+        playerControllerProvider.overrideWith(
+          (ref) => _StubPlayerController(ref, PlayerState()),
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('open player'));
+    await tester.pumpAndSettle();
+
+    // With a genuinely empty queue the route leaves itself once...
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(find.text('open player'), findsOneWidget);
+  });
+
+  testWidgets('empty player keeps the manual panel when a queue exists',
+      (tester) async {
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PlayerScreen()),
+              ),
+              child: const Text('open player'),
+            ),
+          ),
+        ),
+      ),
+      overrides: [
+        appSettingsProvider.overrideWith(
+          (ref) => const Stream<AppSettingsModel>.empty(),
+        ),
+        playerControllerProvider.overrideWith(
+          (ref) => _StubPlayerController(
+            ref,
+            PlayerState(currentQueue: [_track('v0')]),
+          ),
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('open player'));
+    await tester.pumpAndSettle();
+
+    // A non-empty queue may still be restoring: never auto-pop, keep the
+    // panel and its explicit way out.
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(find.byType(AppStatePanel), findsOneWidget);
+    expect(find.text('Nothing playing'), findsOneWidget);
+    expect(find.text('Pick a song to start playback.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Close player'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Close player'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(find.text('open player'), findsOneWidget);
+  });
+
+  testWidgets('seek slider announces song position and time value',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpApp(tester, _playerApp(_playerState()));
+
+      final slider = find.byType(Slider);
+      expect(slider, findsOneWidget);
+      final data = tester.getSemantics(slider).getSemanticsData();
+      expect(data.label, 'Song position');
+      expect(data.value, '1:42 / 3:50');
+      expect(data.hasAction(SemanticsAction.increase), isTrue);
+      expect(data.hasAction(SemanticsAction.decrease), isTrue);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('artist name is announced as a button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpApp(tester, _playerApp(_playerState()));
+
+      final artist = find.bySemanticsLabel('Open artist The Weeknd');
+      expect(artist, findsOneWidget);
+      final data = tester.getSemantics(artist).getSemanticsData();
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('mini player controls have labels and >= 48dp targets',

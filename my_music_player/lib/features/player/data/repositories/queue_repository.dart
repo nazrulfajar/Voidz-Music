@@ -1,50 +1,69 @@
+import 'package:dartz/dartz.dart';
 import 'package:isar/isar.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/providers/isar_provider.dart';
-import '../models/queue_state_model.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../models/queue_item_model.dart';
+import '../models/queue_state_model.dart';
 
-final queueRepositoryProvider = Provider<QueueRepository>((ref) {
-  final isar = ref.watch(isarProvider);
-  return QueueRepository(isar);
-});
+// Compatibility re-export for importers that wave A may not touch
+// (blocked by files owned by another session); remove in wave B.
+export '../../di/player_providers.dart' show queueRepositoryProvider;
 
+/// Persists the play queue. Every operation reports failures as a typed
+/// [Failure] instead of throwing Isar errors.
 class QueueRepository {
   final Isar? _isar;
   QueueRepository(this._isar);
 
   /// Atomic replace — clear + putAll dalam satu writeTxn (crash-safe)
-  Future<void> replaceQueue({
+  Future<Either<Failure, void>> replaceQueue({
     required List<QueueItemModel> items,
     required QueueStateModel state,
-  }) async {
+  }) {
     final isar = _isar;
-    if (isar == null) return;
-    await isar.writeTxn(() async {
-      await isar.queueItemModels.clear();
-      if (items.isNotEmpty) await isar.queueItemModels.putAll(items);
-      await isar.queueStateModels.put(state);
-    });
+    if (isar == null) return Future.value(const Right(null));
+    return guardRepositoryCall(
+      () async {
+        await isar.writeTxn(() async {
+          await isar.queueItemModels.clear();
+          if (items.isNotEmpty) await isar.queueItemModels.putAll(items);
+          await isar.queueStateModels.put(state);
+        });
+      },
+      onError: (error) => CacheFailure('Failed to save queue: $error'),
+    );
   }
 
-  Future<QueueStateModel?> getState() async {
+  Future<Either<Failure, QueueStateModel?>> getState() {
     final isar = _isar;
-    if (isar == null) return null;
-    return isar.queueStateModels.get(1);
+    if (isar == null) return Future.value(const Right(null));
+    return guardRepositoryCall(
+      () => isar.queueStateModels.get(1),
+      onError: (error) => CacheFailure('Failed to read queue state: $error'),
+    );
   }
 
-  Future<List<QueueItemModel>> getItems() async {
+  Future<Either<Failure, List<QueueItemModel>>> getItems() {
     final isar = _isar;
-    if (isar == null) return [];
-    return isar.queueItemModels.where().findAll();
+    if (isar == null) return Future.value(const Right([]));
+    return guardRepositoryCall(
+      () => isar.queueItemModels.where().findAll(),
+      onError: (error) => CacheFailure('Failed to read queue items: $error'),
+    );
   }
 
-  Future<void> clear() async {
+  Future<Either<Failure, void>> clear() {
     final isar = _isar;
-    if (isar == null) return;
-    await isar.writeTxn(() async {
-      await isar.queueItemModels.clear();
-      await isar.queueStateModels.delete(1);
-    });
+    if (isar == null) return Future.value(const Right(null));
+    return guardRepositoryCall(
+      () async {
+        await isar.writeTxn(() async {
+          await isar.queueItemModels.clear();
+          await isar.queueStateModels.delete(1);
+        });
+      },
+      onError: (error) => CacheFailure('Failed to clear queue: $error'),
+    );
   }
 }

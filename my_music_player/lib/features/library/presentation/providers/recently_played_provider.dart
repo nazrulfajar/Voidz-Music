@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/domain/entities/track.dart';
-import '../../data/repositories/playlist_repository_impl.dart';
+import '../../../../core/errors/repository_guard.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../di/library_providers.dart';
 
 const recentlyPlayedWindowDays = 30;
 const recentlyPlayedLimit = 100;
@@ -30,15 +31,17 @@ final recentlyPlayedProvider =
   final repository = ref.watch(playlistRepositoryProvider);
   final now = ref.watch(recentlyPlayedNowProvider);
 
-  final tracks = await repository.getRecentlyPlayedTracks(
+  final tracks = (await repository.getRecentlyPlayedTracks(
     days: recentlyPlayedWindowDays,
     limit: recentlyPlayedLimit,
     now: now,
-  );
-  final uniqueTrackCount = await repository.getRecentlyPlayedCount(
+  ))
+      .orThrow();
+  final uniqueTrackCount = (await repository.getRecentlyPlayedCount(
     days: recentlyPlayedWindowDays,
     now: now,
-  );
+  ))
+      .orThrow();
 
   return RecentlyPlayedData(
     tracks: tracks,

@@ -1,23 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:isar/isar.dart';
-import '../../../../core/providers/isar_provider.dart';
+
 import '../../../../core/constants/enums.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/app_logger.dart';
+import '../../../cache/di/cache_providers.dart';
+import '../../../library/presentation/providers/downloaded_provider.dart';
+import '../../../player/di/player_providers.dart';
 import '../../data/models/app_settings_model.dart';
-import '../../../../features/cache/domain/usecases/cache_manager.dart';
-import '../../../../features/library/presentation/providers/downloaded_provider.dart';
-import '../../../player/data/repositories/track_repository_impl.dart';
+import '../../data/repositories/settings_repository.dart';
 
 final appSettingsProvider = StreamProvider<AppSettingsModel>((ref) {
-  final isar = ref.watch(isarProvider);
-
-  // Watch for changes on the settings model (id = 1)
-  return isar.appSettingsModels
-      .watchObject(1, fireImmediately: true)
-      .map((settings) {
-    return settings ?? AppSettingsModel(); // Return default if null
-  });
+  return ref.watch(settingsRepositoryProvider).watch();
 });
 
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
@@ -27,24 +21,23 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
 });
 
 final settingsControllerProvider = Provider<SettingsController>((ref) {
-  final isar = ref.watch(isarProvider);
-  return SettingsController(ref, isar);
+  return SettingsController(ref, ref.watch(settingsRepositoryProvider));
 });
 
 class SettingsController {
   final Ref _ref;
-  final Isar _isar;
+  final SettingsRepository _repository;
 
-  SettingsController(this._ref, this._isar);
+  SettingsController(this._ref, this._repository);
 
   Future<void> _updateSettings(
-      void Function(AppSettingsModel settings) updateFn) async {
-    await _isar.writeTxn(() async {
-      var settings = await _isar.appSettingsModels.get(1);
-      settings ??= AppSettingsModel();
-      updateFn(settings);
-      await _isar.appSettingsModels.put(settings);
-    });
+    void Function(AppSettingsModel settings) updateFn,
+  ) async {
+    final result = await _repository.update(updateFn);
+    result.fold(
+      (failure) => appLogger.d('Settings update failed: ${failure.message}'),
+      (_) {},
+    );
   }
 
   Future<void> toggleYoutubeSource(bool enabled) async {

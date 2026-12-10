@@ -1,8 +1,10 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_spacing.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
@@ -10,7 +12,7 @@ import 'package:my_music_player/features/library/data/repositories/playlist_repo
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_detail_provider.dart';
 import 'package:my_music_player/features/library/presentation/screens/playlist_detail_screen.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 
@@ -24,16 +26,18 @@ class _RecordingPlaylistRepository extends FakePlaylistRepository {
   final List<String> removedTrackIds = [];
 
   @override
-  Future<void> deletePlaylist(int id) async {
+  Future<Either<Failure, void>> deletePlaylist(int id) async {
     deletedPlaylistId = id;
+    return const Right(null);
   }
 
   @override
-  Future<void> removeTrackFromPlaylist(
+  Future<Either<Failure, void>> removeTrackFromPlaylist(
     int playlistId,
     String trackSourceId,
   ) async {
     removedTrackIds.add(trackSourceId);
+    return const Right(null);
   }
 }
 

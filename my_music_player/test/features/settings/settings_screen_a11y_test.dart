@@ -7,8 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
+import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
-import 'package:my_music_player/features/player/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';
@@ -16,6 +17,7 @@ import 'package:my_music_player/features/recap/presentation/screens/recap_screen
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/glass_background.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -52,12 +54,12 @@ void main() {
             (ref) => Stream.value(AppSettingsModel()),
           ),
           cacheStatsProvider.overrideWith(
-            (ref) async => CacheStats(
+            (ref) async => const CacheStats(
               totalCachedTracks: 2,
               totalCacheSizeBytes: 100 * 1024 * 1024,
               maxCacheSizeBytes: 1024 * 1024 * 1024,
               usagePercentage: 0.1,
-              pinnedTrackIds: const [],
+              pinnedTrackIds: [],
             ),
           ),
           settingsControllerProvider.overrideWithValue(
@@ -178,7 +180,7 @@ void main() {
           reason: '"$label" must be readable by a screen reader',
         );
       }
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back'), findsOneWidget);
       handle.dispose();
     });
 
@@ -221,7 +223,7 @@ void main() {
         );
       }
 
-      final backButton = tester.getSize(find.byType(IconButton).first);
+      final backButton = tester.getSize(find.byType(AppBackButton));
       expect(
         backButton.height,
         greaterThanOrEqualTo(48),
@@ -246,12 +248,12 @@ void main() {
               yield* updates.stream;
             }),
             cacheStatsProvider.overrideWith(
-              (ref) async => CacheStats(
+              (ref) async => const CacheStats(
                 totalCachedTracks: 2,
                 totalCacheSizeBytes: 100 * 1024 * 1024,
                 maxCacheSizeBytes: 1024 * 1024 * 1024,
                 usagePercentage: 0.1,
-                pinnedTrackIds: const [],
+                pinnedTrackIds: [],
               ),
             ),
             settingsControllerProvider.overrideWithValue(toggling),
