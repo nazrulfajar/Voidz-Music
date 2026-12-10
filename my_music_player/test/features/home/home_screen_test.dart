@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +22,9 @@ import 'package:my_music_player/features/player/domain/repositories/track_reposi
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
+import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -403,12 +407,17 @@ void main() {
     required List<Track> tracks,
     double textScale = 1.0,
     Locale? locale,
+    bool pending = false,
   }) async {
     late _RecordingPlayerController controller;
     await tester.pumpWidget(const SizedBox.shrink());
     final router = GoRouter(
       initialLocation: '/daily-mix/energize',
       routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const _RouteStub('home-route'),
+        ),
         GoRoute(
           path: '/daily-mix/:mood',
           builder: (context, state) => DailyMixScreen(
@@ -432,8 +441,9 @@ void main() {
       ProviderScope(
         overrides: [
           moodMixProvider.overrideWith(
-            (ref, mood) async =>
-                DailyMix(mood: mood, tracks: tracks, artworkUrls: const []),
+            (ref, mood) async => pending
+                ? await Completer<DailyMix>().future
+                : DailyMix(mood: mood, tracks: tracks, artworkUrls: const []),
           ),
           playerControllerProvider.overrideWith((ref) {
             controller = _RecordingPlayerController(ref);
@@ -460,7 +470,11 @@ void main() {
       ),
       textScale: textScale,
     );
-    await tester.pumpAndSettle();
+    if (pending) {
+      await tester.pump();
+    } else {
+      await tester.pumpAndSettle();
+    }
     return controller;
   }
 
@@ -506,6 +520,40 @@ void main() {
     await pumpDailyMix(tester, tracks: const [], textScale: 2.0);
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('daily mix detail renders transparent over the shell glass',
+      (tester) async {
+    await pumpDailyMix(tester, tracks: [_track()]);
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.backgroundColor, Colors.transparent);
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.backgroundColor, Colors.transparent);
+    expect(appBar.surfaceTintColor, Colors.transparent);
+
+    final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.fallbackLocation, '/');
+    expect(back.variant, AppBackVariant.plain);
+  });
+
+  testWidgets('daily mix back falls back to home on a deep link',
+      (tester) async {
+    await pumpDailyMix(tester, tracks: [_track()]);
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('home-route'), findsOneWidget);
+  });
+
+  testWidgets('daily mix loading uses the shared track shimmer',
+      (tester) async {
+    await pumpDailyMix(tester, tracks: const [], pending: true);
+
+    expect(find.byType(ShimmerTrackTile), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('daily mix meta follows the app locale', (tester) async {

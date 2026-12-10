@@ -116,7 +116,8 @@ void main() {
       final controller = await _pumpQueue(tester);
 
       expect(find.bySemanticsLabel('Track options'), findsNWidgets(2));
-      expect(find.bySemanticsLabel('Drag to reorder'), findsNWidgets(2));
+      // Only the up-next row is reorderable, so only it carries a handle.
+      expect(find.bySemanticsLabel('Drag to reorder'), findsOneWidget);
 
       final optionsSize = tester.getSize(
         find.bySemanticsLabel('Track options').first,
@@ -137,7 +138,7 @@ void main() {
       expect(find.text('Remove from queue'), findsOneWidget);
       final removeItem = find.ancestor(
         of: find.text('Remove from queue'),
-        matching: find.byType(PopupMenuItem<String>),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
       );
       final removeSize = tester.getSize(removeItem);
       expect(removeSize.height, greaterThanOrEqualTo(48));
@@ -164,9 +165,11 @@ void main() {
       (tester) async {
     await _pumpQueue(tester, themeMode: ThemeMode.light);
 
-    final popup = tester.widget<PopupMenuButton<String>>(
-      find.byType(PopupMenuButton<String>).first,
-    );
+    final popup = tester
+        .widgetList<PopupMenuButton<dynamic>>(
+          find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+        )
+        .first;
     expect(popup.color, AppColors.light.raised);
 
     final title = tester.widget<Text>(find.text('Track 1'));

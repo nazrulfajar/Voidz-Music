@@ -6,10 +6,12 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../cache/domain/usecases/cache_manager.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../providers/downloaded_provider.dart';
@@ -33,6 +35,11 @@ class DownloadedScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        leading: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.plain,
+          fallbackLocation: '/library',
+        ),
         title: Text(
           l10n.downloadedTitle,
           style: theme.textTheme.titleLarge?.copyWith(
@@ -209,8 +216,8 @@ class DownloadedScreen extends ConsumerWidget {
                   ],
                 );
               },
-              loading: () => Center(
-                child: CircularProgressIndicator(color: t.accent),
+              loading: () => const SafeArea(
+                child: ShimmerSection(itemCount: 6),
               ),
               error: (err, stack) => AppErrorState(
                 error: l10n.downloadedLoadError,
