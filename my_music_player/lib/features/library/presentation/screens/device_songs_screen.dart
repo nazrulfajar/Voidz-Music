@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
@@ -49,9 +50,11 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     final currentSourceId = ref.watch(
       playerControllerProvider.select((state) => state.currentTrack?.sourceId),
     );
+    final tracks = deviceAsync.valueOrNull ?? const <Track>[];
     final sections = ref.watch(
       deviceSongsSectionsProvider(
         DeviceSongsSectionsInput(
+          tracks: tracks,
           query: _query,
           filter: _filter,
           selectedArtist: _selectedArtist,
