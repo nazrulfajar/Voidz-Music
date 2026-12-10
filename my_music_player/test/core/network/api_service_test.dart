@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
 import 'package:my_music_player/core/network/youtube_resolver_service.dart';
 
@@ -124,6 +125,136 @@ void main() {
 
       await expectLater(
         api.resolve('vid1'),
+        throwsA(
+          isA<DioException>()
+              .having((e) => e.type, 'type', DioExceptionType.cancel),
+        ),
+      );
+    });
+  });
+
+  group('searchArtistsOrAlbums', () {
+    test('parses artists in order into typed results', () async {
+      music.searchResult = const [
+        {
+          'result_type': 'artist',
+          'browse_id': 'UC-first',
+          'name': 'First Artist',
+          'subscribers': '1M subscribers',
+        },
+        {
+          'result_type': 'artist',
+          'browse_id': 'UC-second',
+          'name': 'Second Artist',
+        },
+      ];
+
+      final results = await api.searchArtistsOrAlbums('q', 'artists');
+
+      expect(results, hasLength(2));
+      expect(results[0], isA<SearchArtistResult>());
+      expect(
+        (results[0] as SearchArtistResult).summary.browseId,
+        'UC-first',
+      );
+      expect(results[0].browseId, 'UC-first');
+      expect(
+        (results[1] as SearchArtistResult).summary.name,
+        'Second Artist',
+      );
+    });
+
+    test('top dispatch preserves mixed order and count', () async {
+      music.searchResult = const [
+        {
+          'result_type': 'album',
+          'browse_id': 'MPRE-album',
+          'title': 'Discovery',
+          'artist': 'Daft Punk',
+          'year': '2001',
+        },
+        {
+          'result_type': 'song',
+          'source_id': 'vid1',
+          'title': 'One More Time',
+          'artist': 'Daft Punk',
+          'duration_ms': 200000,
+        },
+        {
+          'result_type': 'playlist',
+          'browse_id': 'VL-list',
+          'title': 'Mix',
+          'author': 'YouTube Music',
+        },
+      ];
+
+      final results = await api.searchArtistsOrAlbums('q', 'top');
+
+      expect(results, hasLength(3));
+      expect(results[0], isA<SearchAlbumResult>());
+      expect(
+        (results[0] as SearchAlbumResult).summary.title,
+        'Discovery',
+      );
+      expect(results[1], isA<SearchSongResult>());
+      expect(
+        (results[1] as SearchSongResult).track.title,
+        'One More Time',
+      );
+      expect(results[2], isA<SearchPlaylistResult>());
+      expect((results[2] as SearchPlaylistResult).summary.title, 'Mix');
+    });
+
+    test('a malformed entry keeps its slot as an unparseable placeholder',
+        () async {
+      music.searchResult = const [
+        {
+          'result_type': 'artist',
+          'browse_id': 'UC-ok',
+          'name': 'OK Artist',
+        },
+        {'result_type': 'artist', 'name': 'Missing ID'},
+        {
+          'result_type': 'artist',
+          'browse_id': 'UC-ok-2',
+          'name': 'Also OK',
+        },
+      ];
+
+      final results = await api.searchArtistsOrAlbums('q', 'artists');
+
+      expect(results, hasLength(3));
+      expect(results[0], isA<SearchArtistResult>());
+      expect(results[1], isA<SearchUnparseableResult>());
+      expect(results[1].browseId, isNull);
+      expect(results[2], isA<SearchArtistResult>());
+    });
+
+    test('socket error becomes NetworkFailure with the filter context',
+        () async {
+      music.searchError = const SocketException('offline');
+
+      await expectLater(
+        api.searchArtistsOrAlbums('q', 'artists'),
+        throwsA(
+          isA<NetworkFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('Gagal mencari artists'),
+          ),
+        ),
+      );
+    });
+
+    test('cancellation is rethrown, not wrapped or turned into a placeholder',
+        () async {
+      music.searchError = DioException(
+        requestOptions: RequestOptions(path: '/search'),
+        type: DioExceptionType.cancel,
+      );
+
+      await expectLater(
+        api.searchArtistsOrAlbums('q', 'albums'),
         throwsA(
           isA<DioException>()
               .having((e) => e.type, 'type', DioExceptionType.cancel),
