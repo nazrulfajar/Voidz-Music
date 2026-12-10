@@ -24,6 +24,7 @@ import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
 import '../providers/playlist_provider.dart';
+import '../widgets/add_to_playlist_sheet.dart';
 
 /// Premium: deep-link safe.
 /// Accepts `playlistId` (path param) + optional `initialPlaylist` hint from
@@ -800,7 +801,7 @@ class _TrackOptionsButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return AppTrackOptionsMenu(
       key: ValueKey('track-options-${track.sourceId}'),
-      track: track,
+      onAddToPlaylist: () => showAddToPlaylistSheet(context, track: track),
       onRemove: isSystem ? null : onRemove,
       tooltip: l10n.commonTrackOptions,
       icon: Icons.more_horiz,

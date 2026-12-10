@@ -303,7 +303,8 @@ class AlbumScreen extends ConsumerWidget {
                         trailing: AppTrackOptionsMenu(
                           key:
                               ValueKey('album-track-options-${track.sourceId}'),
-                          track: track,
+                          onAddToPlaylist: () =>
+                              showAddToPlaylistSheet(context, track: track),
                           tooltip: l10n.browseTrackOptions,
                         ),
                         onTap: () {
