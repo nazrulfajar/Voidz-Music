@@ -15,6 +15,8 @@ import 'package:my_music_player/features/player/presentation/providers/player_co
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 
 import '../../helpers/pump_app.dart';
@@ -103,6 +105,25 @@ class _TestPlayerController extends PlayerController {
   }
 }
 
+/// Records seeks issued through the shared playback seam.
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Duration? lastSeek;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {}
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {
+    lastSeek = position;
+  }
+}
+
 Future<({_TestPlayerController controller, GoRouter router})> _pumpLyrics(
   WidgetTester tester, {
   Lyrics? lyrics,
@@ -111,6 +132,8 @@ Future<({_TestPlayerController controller, GoRouter router})> _pumpLyrics(
   bool disableAnimations = false,
   Size surfaceSize = kTestSurfaceSize,
   bool pushFromPlayer = false,
+  PlaybackCommands? commands,
+  Duration? progressPosition,
 }) async {
   late _TestPlayerController controller;
   final router = GoRouter(
@@ -141,9 +164,19 @@ Future<({_TestPlayerController controller, GoRouter router})> _pumpLyrics(
           controller = _TestPlayerController(ref);
           return controller;
         }),
+        ...playbackSeamOverrides,
+        if (commands != null)
+          playbackCommandsProvider.overrideWithValue(commands),
+        if (progressPosition != null)
+          playbackProgressProvider.overrideWithValue(
+            PlayerProgress(
+              position: progressPosition,
+              duration: const Duration(seconds: 200),
+            ),
+          ),
         currentLyricsProvider.overrideWith((ref) async {
           // Recompute when the track changes, like the real provider.
-          ref.watch(playerControllerProvider.select((s) => s.currentTrack));
+          ref.watch(playbackStateProvider.select((s) => s.currentTrack));
           if (error != null) throw error;
           return lyrics ?? _synced;
         }),
@@ -252,6 +285,44 @@ void main() {
     await tester.pump();
 
     expect(shell.controller.lastSeek, const Duration(seconds: 15));
+  });
+
+  testWidgets('tapping a line seeks through shared playback commands',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    await _pumpLyrics(tester, commands: commands);
+
+    await tester.tap(find.text('Line 3'));
+    await tester.pump();
+
+    expect(commands.lastSeek, const Duration(seconds: 15));
+  });
+
+  testWidgets('active line follows shared playback progress', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpLyrics(
+        tester,
+        progressPosition: const Duration(seconds: 7),
+      );
+
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('0:05 — Line 1')))
+            .flagsCollection
+            .isSelected,
+        Tristate.isTrue,
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('0:00 — Line 0')))
+            .flagsCollection
+            .isSelected,
+        Tristate.isFalse,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('active line semantics expose time and selected state',

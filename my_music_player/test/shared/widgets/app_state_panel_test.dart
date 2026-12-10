@@ -515,6 +515,7 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, _playerState()),
             ),
+            ...playbackSeamOverrides,
             currentLyricsProvider.overrideWith((ref) async {
               loads++;
               return Lyrics(
