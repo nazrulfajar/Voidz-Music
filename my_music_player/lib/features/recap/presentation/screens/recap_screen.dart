@@ -17,7 +17,7 @@ import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
 import '../providers/recap_provider.dart';
@@ -442,7 +442,7 @@ class _MostPlayedCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: () => ref
-              .read(playerControllerProvider.notifier)
+              .read(playbackCommandsProvider)
               .playTrack(track, queue: [track]),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -640,7 +640,7 @@ class _SongTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppColors.of(context);
-    final playerTrack = ref.watch(playerControllerProvider).currentTrack;
+    final playerTrack = ref.watch(playbackStateProvider).currentTrack;
     final isPlaying = playerTrack?.sourceId == track.sourceId;
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -738,7 +738,7 @@ class _SongTile extends StatelessWidget {
                     ),
                   ),
             onTap: () => ref
-                .read(playerControllerProvider.notifier)
+                .read(playbackCommandsProvider)
                 .playTrack(track, queue: queue),
           ),
         ),
