@@ -13,8 +13,8 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/providers/add_to_playlist_provider.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
 
@@ -157,9 +157,7 @@ class PlaylistScreen extends ConsumerWidget {
                           ElevatedButton.icon(
                             onPressed: () {
                               if (playlist.tracks.isNotEmpty) {
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       playlist.tracks.first,
                                       queue: playlist.tracks,
                                     );
@@ -192,9 +190,7 @@ class PlaylistScreen extends ConsumerWidget {
                               if (playlist.tracks.isNotEmpty) {
                                 final shuffled = List.of(playlist.tracks)
                                   ..shuffle();
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       shuffled.first,
                                       queue: shuffled,
                                     );
@@ -300,7 +296,7 @@ class PlaylistScreen extends ConsumerWidget {
                       ),
                       onTap: () {
                         ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(track, queue: playlist.tracks);
                       },
                     ),
