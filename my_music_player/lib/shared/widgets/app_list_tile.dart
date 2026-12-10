@@ -64,7 +64,7 @@ class AppTrackTile extends StatelessWidget {
           localPath: localThumbnailPath,
           imageUrl: thumbnailUrl,
           size: artworkSize,
-          radius: AppRadius.sm,
+          radius: AppRadius.md,
         );
     final hasStatusTrailing = trailing != null || (isPlaying && showNowPlaying);
     final statusTrailing = hasStatusTrailing
