@@ -52,10 +52,12 @@ class GlassRecipe {
 /// Glass material tokens from `docs/DESIGN_SYSTEM.md` §0.2.
 ///
 /// Dark values are verified against the `08 · Glass direction — Logo_White`
-/// board. Light borders/text completed the device contrast audit (#6,
-/// Vivo before/after + emulator matrix), but the light fills changed in
-/// the #6 review fix, so light [provisional] is true again until a fresh
-/// device audit re-measures them. Dark is false.
+/// board. Light completed its device contrast audit (#6) on Vivo in
+/// normal light: the final 90%/95% fills improved rendered separation
+/// (shortcut 1.05->1.10:1, mini-player 1.19->1.25:1) and secondary
+/// text held AA (Home 6.78:1, Search 6.72:1, mini-player 5.85:1);
+/// at 9ca8422 the same device measured Recap album 4.4188->8.9392:1
+/// and artist 7.4787->12.7649:1. Both palettes are certified.
 @immutable
 class AppGlassTokens {
   const AppGlassTokens({
@@ -173,8 +175,9 @@ class AppGlass {
   // Light - borders/text from §0.2 as audited on device (#6); blur sigmas
   // inherit the dark recipe. The borders are tinted with the cold shadow
   // ink so they stay visible on the #FFFFFF..#E6EBF1 gradient. Fills moved
-  // toward opaque white in the #6 review fix (see below) and are pending
-  // a fresh device audit, so [provisional] is true. Chips are unchanged.
+  // toward opaque white in the #6 review fix (see below) and passed the
+  // fresh normal-light Vivo audit, so [provisional] is false. Chips
+  // are unchanged.
   // -------------------------------------------------------------------------
 
   static const AppGlassTokens light = AppGlassTokens(
@@ -197,8 +200,9 @@ class AppGlass {
     // Composites separate more from the mid/bottom stops and the cold
     // bloom, and dark-text AA only improves; the white top stop remains
     // border-defined. Blooms/gradient/borders/chips unchanged.
-    // Provisional is true again until a fresh device audit re-measures
-    // these fills — composite maths alone does not close the light gate.
+    // Fresh Vivo audit at 9ca8422 (recap-contrast-samples.json) closes
+    // the gate: album 4.4188->8.9392:1, artist 7.4787->12.7649:1 at the
+    // formerly failing spot; fills/secondary per class doc above.
     card: GlassRecipe(
       fill: Color(0xE6FFFFFF),
       border: Color(0x4D0A1018),
@@ -221,7 +225,7 @@ class AppGlass {
     statusWarning: Color(0xFF8A5A00),
     statusError: Color(0xFFB3263A),
     statusInfo: Color(0xFF1F5FA8),
-    provisional: true,
+    provisional: false,
   );
 
   /// Resolves the token set for the current [Theme] brightness.

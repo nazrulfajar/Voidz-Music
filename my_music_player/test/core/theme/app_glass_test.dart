@@ -76,9 +76,9 @@ void main() {
       expect(tokens.statusError, const Color(0xFFB3263A));
       expect(tokens.statusInfo, const Color(0xFF1F5FA8));
 
-      // Fill values changed after the border audit; provisional returns
-      // until a fresh device audit re-measures them (#6 review fix).
-      expect(tokens.provisional, isTrue);
+      // Certified (#6): final 90%/95% fills and Recap hero re-audited
+      // on Vivo in normal light (see app_glass.dart evidence).
+      expect(tokens.provisional, isFalse);
     });
 
     test('light glass stays translucent and borders are tinted, not white', () {
