@@ -238,37 +238,51 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/player',
-        pageBuilder: (context, state) => CustomTransitionPage(
-          key: state.pageKey,
-          child: const PlayerScreen(),
-          fullscreenDialog: true,
-          transitionDuration: const Duration(milliseconds: 420),
-          reverseTransitionDuration: const Duration(milliseconds: 360),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final curvedAnimation = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
+        pageBuilder: (context, state) {
+          if (MediaQuery.disableAnimationsOf(context)) {
+            return CustomTransitionPage(
+              key: state.pageKey,
+              child: const PlayerScreen(),
+              fullscreenDialog: true,
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              transitionsBuilder:
+                  (context, animation, secondaryAnimation, child) => child,
             );
-            final slide = Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(curvedAnimation);
-            final secondaryFade = Tween<double>(begin: 1.0, end: 0.7).animate(
-              CurvedAnimation(
-                parent: secondaryAnimation,
-                curve: Curves.easeInCubic,
-              ),
-            );
-            return SlideTransition(
-              position: slide,
-              child: FadeTransition(
-                opacity: secondaryFade,
-                child: child,
-              ),
-            );
-          },
-        ),
+          }
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const PlayerScreen(),
+            fullscreenDialog: true,
+            transitionDuration: const Duration(milliseconds: 420),
+            reverseTransitionDuration: const Duration(milliseconds: 360),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              final curvedAnimation = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              final slide = Tween<Offset>(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+              ).animate(curvedAnimation);
+              final secondaryFade = Tween<double>(begin: 1.0, end: 0.7).animate(
+                CurvedAnimation(
+                  parent: secondaryAnimation,
+                  curve: Curves.easeInCubic,
+                ),
+              );
+              return SlideTransition(
+                position: slide,
+                child: FadeTransition(
+                  opacity: secondaryFade,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
       ),
     ],
   );
