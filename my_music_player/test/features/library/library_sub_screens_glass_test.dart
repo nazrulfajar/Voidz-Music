@@ -30,6 +30,7 @@ import 'package:my_music_player/features/player/presentation/providers/device_so
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
@@ -93,6 +94,7 @@ void main() {
         FakeCacheDownloadService(),
       ),
       queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
+      ...playbackSeamOverrides,
       playlistRepositoryProvider.overrideWithValue(repo),
       appSettingsProvider.overrideWith(
         (ref) => Stream.value(AppSettingsModel()),

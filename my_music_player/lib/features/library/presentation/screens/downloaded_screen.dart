@@ -13,7 +13,7 @@ import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../cache/domain/usecases/cache_manager.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../providers/downloaded_provider.dart';
 
 class DownloadedScreen extends ConsumerWidget {
@@ -23,7 +23,7 @@ class DownloadedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final downloadedTracks = ref.watch(downloadedTracksProvider);
     final cacheManager = ref.watch(cacheManagerProvider);
-    final playerState = ref.watch(playerControllerProvider);
+    final playerState = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
@@ -188,9 +188,7 @@ class DownloadedScreen extends ConsumerWidget {
                                       ),
                                       onTap: () {
                                         ref
-                                            .read(
-                                              playerControllerProvider.notifier,
-                                            )
+                                            .read(playbackCommandsProvider)
                                             .playTrack(track, queue: tracks);
                                       },
                                       trailing: IconButton(

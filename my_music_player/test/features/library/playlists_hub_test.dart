@@ -25,6 +25,7 @@ import 'package:my_music_player/features/player/presentation/providers/player_co
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/playlist_mosaic_cover.dart';
 
 import '../../helpers/pump_app.dart';
@@ -110,6 +111,7 @@ void main() {
           FakeCacheDownloadService(),
         ),
         queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
+        ...playbackSeamOverrides,
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         appSettingsProvider.overrideWith(
           (ref) => const Stream<AppSettingsModel>.empty(),
