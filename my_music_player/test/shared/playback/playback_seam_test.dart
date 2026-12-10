@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
     hide PlayerState;
+import 'package:my_music_player/features/player/presentation/providers/player_progress_provider.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
@@ -25,16 +26,22 @@ Track _track(String id) {
 /// just_audio, in the stub shape existing harnesses already use to
 /// override `playerControllerProvider`.
 class _RecordingPlayerController extends PlayerController {
-  _RecordingPlayerController(Ref ref)
+  _RecordingPlayerController(Ref ref, this.audio)
       : super(
-          FakeAudioPlayerService(),
+          audio,
           FakeApiService(),
           FakeTrackRepository(),
           FakeCacheDownloadService(),
           ref,
         ) {
-    state = PlayerState(currentTrack: _track('initial'));
+    state = PlayerState(
+      currentTrack: _track('initial'),
+      position: const Duration(seconds: 3),
+      duration: const Duration(seconds: 180),
+    );
   }
+
+  final FakeAudioPlayerService audio;
 
   Track? playedTrack;
   List<Track>? playedQueue;
@@ -84,12 +91,14 @@ void main() {
   group('shared playback seam', () {
     late ProviderContainer container;
     late _RecordingPlayerController stub;
+    late FakeAudioPlayerService audio;
 
     setUp(() {
+      audio = FakeAudioPlayerService();
       container = ProviderContainer(
         overrides: [
           playerControllerProvider.overrideWith(
-            (ref) => _RecordingPlayerController(ref),
+            (ref) => _RecordingPlayerController(ref, audio),
           ),
           ...playbackSeamOverrides,
         ],
@@ -174,6 +183,62 @@ void main() {
       expect(stub.headersSourceId, 'abc');
     });
 
+    test(
+        'progress seam is the identical instance '
+        'playerProgressProvider owns', () {
+      final seam = container.read(playbackProgressProvider);
+      final internal = container.read(playerProgressProvider);
+
+      expect(identical(seam, internal), isTrue);
+      // Restore fallback: before the first engine tick the snapshot kept
+      // in PlayerState (3s / 180s above) is what progress renders.
+      expect(seam.position, const Duration(seconds: 3));
+      expect(seam.duration, const Duration(seconds: 180));
+    });
+
+    test(
+        'progress seam notifies exactly when '
+        'playerProgressProvider notifies', () async {
+      final seamTicks = <PlayerProgress>[];
+      final internalTicks = <PlayerProgress>[];
+      final seamSub = container.listen(
+        playbackProgressProvider,
+        (_, next) => seamTicks.add(next),
+      );
+      final internalSub = container.listen(
+        playerProgressProvider,
+        (_, next) => internalTicks.add(next),
+      );
+      addTearDown(seamSub.close);
+      addTearDown(internalSub.close);
+      await Future<void>.delayed(Duration.zero);
+      seamTicks.clear();
+      internalTicks.clear();
+
+      await audio.player.seek(const Duration(seconds: 12));
+      await Future<void>.delayed(Duration.zero);
+      audio.player.emitDuration(const Duration(seconds: 230));
+      // The filtered duration stream needs a few turns to reach listeners.
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      expect(internalTicks, isNotEmpty);
+      expect(seamTicks, hasLength(internalTicks.length));
+      for (var i = 0; i < internalTicks.length; i++) {
+        expect(identical(seamTicks[i], internalTicks[i]), isTrue);
+      }
+      expect(seamTicks.last.position, const Duration(seconds: 12));
+      expect(seamTicks.last.duration, const Duration(seconds: 230));
+      expect(
+        identical(
+          container.read(playbackProgressProvider),
+          container.read(playerProgressProvider),
+        ),
+        isTrue,
+      );
+    });
+
     test('seam providers stay unbound without production overrides', () {
       final bare = ProviderContainer();
       addTearDown(bare.dispose);
@@ -187,6 +252,10 @@ void main() {
       );
       expect(
         () => bare.read(playbackHeadersProvider),
+        throwsA(isA<UnimplementedError>()),
+      );
+      expect(
+        () => bare.read(playbackProgressProvider),
         throwsA(isA<UnimplementedError>()),
       );
     });
