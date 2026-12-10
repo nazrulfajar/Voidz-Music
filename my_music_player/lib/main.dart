@@ -28,6 +28,7 @@ import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
 import 'features/settings/presentation/providers/settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
+import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
@@ -73,12 +74,16 @@ Locale? resolveAppLocale(
 ///
 /// Each override watches the one existing `playerControllerProvider`, so
 /// the shared state/commands/headers providers delegate to the same
-/// controller instance — no second notifier, no mirrored state. Tests that
-/// stub `playerControllerProvider` spread this list to drive the seam
-/// through their stub.
+/// controller instance — no second notifier, no mirrored state. Progress
+/// delegates the same way to the existing `playerProgressProvider`.
+/// Tests that stub `playerControllerProvider` spread this list to drive
+/// the seam through their stub.
 final List<Override> playbackSeamOverrides = [
   playbackStateProvider.overrideWith(
     (ref) => ref.watch(playerControllerProvider),
+  ),
+  playbackProgressProvider.overrideWith(
+    (ref) => ref.watch(playerProgressProvider),
   ),
   playbackCommandsProvider.overrideWith(
     (ref) => ref.watch(playerControllerProvider.notifier),

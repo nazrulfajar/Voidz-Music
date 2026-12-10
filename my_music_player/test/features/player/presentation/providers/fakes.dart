@@ -225,6 +225,13 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     _playbackEvent.addError(error);
   }
 
+  /// Pushes a duration through the duration stream, like the engine
+  /// reporting media metadata after load.
+  void emitDuration(Duration? duration) {
+    _durationValue = duration;
+    _duration.add(duration);
+  }
+
   @override
   Future<void> setLoopMode(LoopMode mode) async => setLoopModeValue(mode);
 
