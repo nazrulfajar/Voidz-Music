@@ -249,6 +249,7 @@ class ArtistScreen extends ConsumerWidget {
                 final playerState = ref.watch(playerControllerProvider);
                 final isPlaying =
                     playerState.currentTrack?.sourceId == track.sourceId;
+                final launcher = ref.read(addToPlaylistLauncherProvider);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space2),
                   child: GlassSurface.card(
@@ -317,9 +318,9 @@ class ArtistScreen extends ConsumerWidget {
                                 key: ValueKey(
                                   'artist-track-options-${track.sourceId}',
                                 ),
-                                onAddToPlaylist: () => ref
-                                    .read(addToPlaylistLauncherProvider)
-                                    ?.call(context, track: track),
+                                onAddToPlaylist: launcher == null
+                                    ? null
+                                    : () => launcher(context, track: track),
                                 tooltip: l10n.browseTrackOptions,
                               ),
                         onTap: () {
