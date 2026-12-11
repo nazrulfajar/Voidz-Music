@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/features/player/domain/audio/playback_engine.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue.dart';
 import 'package:my_music_player/features/player/presentation/providers/playback_stream_coordinator.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
@@ -21,14 +20,11 @@ PlayQueue _queue(List<Track> tracks, {required int current}) {
   return queue;
 }
 
-SequenceState _sequenceWithTag(Object? tag) => SequenceState(
-      [
-        AudioSource.uri(Uri.parse('https://example.com/a.mp3'), tag: tag),
-      ],
-      0,
-      const [0],
-      false,
-      LoopMode.off,
+PlaybackSequenceSnapshot _snapshotFor(String? sourceId) =>
+    PlaybackSequenceSnapshot(
+      currentSourceId: sourceId,
+      currentIndex: 0,
+      length: 1,
     );
 
 Future<void> _flush() async {
@@ -88,10 +84,10 @@ void main() {
       expect(harness.playing, [true, false]);
     });
 
-    test('maps loop mode events to repeat modes', () async {
-      harness.audio.player.setLoopModeValue(LoopMode.one);
-      harness.audio.player.setLoopModeValue(LoopMode.all);
-      harness.audio.player.setLoopModeValue(LoopMode.off);
+    test('forwards repeat mode events to the callback', () async {
+      harness.audio.player.setRepeatModeValue(RepeatMode.one);
+      harness.audio.player.setRepeatModeValue(RepeatMode.all);
+      harness.audio.player.setRepeatModeValue(RepeatMode.off);
       await _flush();
 
       expect(
@@ -103,12 +99,12 @@ void main() {
     test('repeat-one restart fires once per completed event at zero', () async {
       harness.repeatMode = RepeatMode.one;
 
-      harness.audio.player.setProcessingState(ProcessingState.completed);
+      harness.audio.player.emitCompleted();
       await _flush();
       expect(harness.audio.player.seekCalls, 1);
       expect(harness.audio.playCalls, 1);
 
-      harness.audio.player.setProcessingState(ProcessingState.completed);
+      harness.audio.player.emitCompleted();
       await _flush();
       expect(harness.audio.player.seekCalls, 2);
       expect(harness.audio.playCalls, 2);
@@ -117,7 +113,7 @@ void main() {
     test('no repeat-one restart when not completed', () async {
       harness.repeatMode = RepeatMode.one;
 
-      harness.audio.player.setProcessingState(ProcessingState.ready);
+      harness.audio.player.setPlaying(true);
       await _flush();
 
       expect(harness.audio.player.seekCalls, 0);
@@ -127,7 +123,7 @@ void main() {
     test('no repeat-one restart when repeat is not one', () async {
       for (final mode in [RepeatMode.off, RepeatMode.all]) {
         harness.repeatMode = mode;
-        harness.audio.player.setProcessingState(ProcessingState.completed);
+        harness.audio.player.emitCompleted();
         await _flush();
         expect(harness.audio.player.seekCalls, 0, reason: '$mode');
         expect(harness.audio.playCalls, 0, reason: '$mode');
@@ -140,7 +136,7 @@ void main() {
       harness.audio.player.seekCalls = 0;
       harness.audio.playCalls = 0;
 
-      harness.audio.player.setProcessingState(ProcessingState.completed);
+      harness.audio.player.emitCompleted();
       await _flush();
 
       expect(harness.audio.player.seekCalls, 0);
@@ -157,14 +153,14 @@ void main() {
       expect(identical(harness.errors.single, sent), isTrue);
     });
 
-    test('ignores null, sourceless and non-MediaItem sequence states',
-        () async {
-      harness.audio.player.emitSequenceState(null);
-      harness.audio.player.emitSequenceState(
-        SequenceState(const [], 0, const [], false, LoopMode.off),
+    test('ignores null, sourceless and id-less snapshots', () async {
+      harness.audio.player.emitSequenceSnapshot(null);
+      harness.audio.player.emitSequenceSnapshot(
+        const PlaybackSequenceSnapshot(
+            currentSourceId: null, currentIndex: 0, length: 0),
       );
-      harness.audio.player.emitSequenceState(_sequenceWithTag('plain-tag'));
-      harness.audio.player.emitSequenceState(_sequenceWithTag(null));
+      harness.audio.player.emitSequenceSnapshot(_snapshotFor(null));
+      harness.audio.player.emitSequenceSnapshot(_snapshotFor(null));
       await _flush();
 
       expect(harness.changed, isEmpty);
@@ -172,10 +168,9 @@ void main() {
     });
 
     test('ignores sequence states for current or unknown tracks', () async {
-      harness.audio.player.emitSequenceState(
-          _sequenceWithTag(const MediaItem(id: 't0', title: 't0')));
-      harness.audio.player.emitSequenceState(
-        _sequenceWithTag(const MediaItem(id: 'missing', title: 'missing')),
+      harness.audio.player.emitSequenceSnapshot(_snapshotFor('t0'));
+      harness.audio.player.emitSequenceSnapshot(
+        _snapshotFor('missing'),
       );
       await _flush();
 
@@ -189,8 +184,7 @@ void main() {
       harness.queue =
           _queue([_track('r0'), _track('r1'), _track('r2')], current: 0);
 
-      harness.audio.player.emitSequenceState(
-          _sequenceWithTag(const MediaItem(id: 'r2', title: 'r2')));
+      harness.audio.player.emitSequenceSnapshot(_snapshotFor('r2'));
       await _flush();
 
       expect(harness.queue.currentIndex, 2);
@@ -206,11 +200,10 @@ void main() {
       harness.coordinator.dispose();
       harness.repeatMode = RepeatMode.one;
       harness.audio.player.setPlaying(false);
-      harness.audio.player.setLoopModeValue(LoopMode.one);
-      harness.audio.player.setProcessingState(ProcessingState.completed);
+      harness.audio.player.setRepeatModeValue(RepeatMode.one);
+      harness.audio.player.emitCompleted();
       harness.audio.player.emitPlaybackError(Exception('late'));
-      harness.audio.player.emitSequenceState(
-          _sequenceWithTag(const MediaItem(id: 't2', title: 't2')));
+      harness.audio.player.emitSequenceSnapshot(_snapshotFor('t2'));
       await _flush();
 
       expect(harness.playing, [true]);

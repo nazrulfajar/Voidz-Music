@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
@@ -296,7 +295,7 @@ void main() {
       expect(audio.playCalls, 0);
       expect(audio.player.sequenceLength, 3);
       expect(audio.player.currentIndex, 1);
-      expect(audio.lastRepeatMode, LoopMode.all);
+      expect(audio.lastRepeatMode, RepeatMode.all);
 
       await controller.saveQueueState();
 
@@ -319,14 +318,14 @@ void main() {
       await controller.toggleRepeat();
       await settle();
       expect(controller.state.loopMode, RepeatMode.all);
-      expect(audio.lastRepeatMode, LoopMode.all);
+      expect(audio.lastRepeatMode, RepeatMode.all);
 
       await controller.toggleRepeat();
       await settle();
       expect(controller.state.loopMode, RepeatMode.one);
-      expect(audio.lastRepeatMode, LoopMode.one);
+      expect(audio.lastRepeatMode, RepeatMode.one);
 
-      audio.player.setLoopModeValue(LoopMode.off);
+      audio.player.setRepeatModeValue(RepeatMode.off);
       await settle();
       expect(controller.state.loopMode, RepeatMode.off);
     });
