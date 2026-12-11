@@ -19,7 +19,7 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
@@ -150,7 +150,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final tracksAsync = ref.watch(playlistTracksProvider(playlist));
     final playingId = ref.watch(
-      playerControllerProvider.select((state) => state.currentTrack?.sourceId),
+      playbackStateProvider.select((state) => state.currentTrack?.sourceId),
     );
 
     final loadedTracks = tracksAsync.valueOrNull;
@@ -215,7 +215,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                             isPlaying: track.sourceId == playingId,
                             isSystem: true,
                             onTap: () => ref
-                                .read(playerControllerProvider.notifier)
+                                .read(playbackCommandsProvider)
                                 .playTrack(track, queue: tracks),
                             onRemove: () {},
                           ),
@@ -258,7 +258,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                           isPlaying: track.sourceId == playingId,
                           isSystem: false,
                           onTap: () => ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(track, queue: tracks),
                           onRemove: () => _removeTrack(context, ref, track),
                         ),
@@ -525,7 +525,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
         key: const Key('play-all'),
         onPressed: canPlay
             ? () => ref
-                .read(playerControllerProvider.notifier)
+                .read(playbackCommandsProvider)
                 .playTrack(tracks.first, queue: tracks)
             : null,
         icon: const Icon(Icons.play_arrow_rounded, size: 20),
@@ -556,7 +556,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
           ? () {
               final shuffled = List<Track>.of(tracks)..shuffle();
               ref
-                  .read(playerControllerProvider.notifier)
+                  .read(playbackCommandsProvider)
                   .playTrack(shuffled.first, queue: shuffled);
             }
           : null,
