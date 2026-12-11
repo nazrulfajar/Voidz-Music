@@ -6,7 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/audio/window_audio_port.dart';
+import '../../domain/audio/playback_engine.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/atomic_file_download.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
@@ -16,7 +16,7 @@ import 'volume_fade_controller.dart';
 // (blocked by files owned by another session); remove in wave B.
 export '../../di/player_providers.dart' show audioPlayerServiceProvider;
 
-class AudioPlayerService implements WindowAudioPort {
+class AudioPlayerService implements PlaybackEngine {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)
   static String? transparentArtPath;
   final AudioPlayer _player;
@@ -52,14 +52,61 @@ class AudioPlayerService implements WindowAudioPort {
   /// Emits whenever playback reaches the end of the current track.
   /// Narrow completion seam for the sleep timer; presentation must not
   /// reach through [player] to observe processing state.
+  @override
   Stream<void> get playbackCompletedStream => _player.playerStateStream
       .where((state) => state.processingState == ProcessingState.completed)
       .map((_) {});
+  // PlaybackEngine seam: semantic delegations so presentation never
+  // needs the raw player. Each forwards the exact just_audio member.
+  @override
+  Duration get position => _player.position;
 
+  @override
+  int? get currentIndex => _player.currentIndex;
+
+  @override
+  bool get hasNext => _player.hasNext;
+
+  @override
+  bool get hasPrevious => _player.hasPrevious;
+
+  @override
+  Stream<bool> get playingStream => _player.playingStream;
+
+  @override
+  Stream<PlayerState> get playerStateStream => _player.playerStateStream;
+
+  @override
+  Stream<PlaybackEvent> get playbackEventStream => _player.playbackEventStream;
+
+  @override
+  Stream<LoopMode> get loopModeStream => _player.loopModeStream;
+
+  @override
+  Stream<SequenceState?> get sequenceStateStream => _player.sequenceStateStream;
+
+  @override
+  Stream<Duration> get positionStream => _player.positionStream;
+
+  @override
+  Stream<Duration?> get durationStream => _player.durationStream;
+
+  @override
+  Future<void> seekToNext() => _player.seekToNext();
+
+  @override
+  Future<void> seekToPrevious() => _player.seekToPrevious();
+
+  @override
+  Future<Duration?> setAudioSource(AudioSource source) =>
+      _player.setAudioSource(source);
+
+  @override
   void setAudioFocusCheck(bool Function() check) {
     _audioFocusEnabledCheck = check;
   }
 
+  @override
   Future<void> init() async {
     try {
       _session = await AudioSession.instance;
@@ -107,6 +154,7 @@ class AudioPlayerService implements WindowAudioPort {
     }
   }
 
+  @override
   Future<void> startPlaylist(List<AudioSource> sources,
       {int initialIndex = 0}) async {
     try {
@@ -154,6 +202,7 @@ class AudioPlayerService implements WindowAudioPort {
     await appendToPlaylist(source);
   }
 
+  @override
   Future<void> clearUpcoming() async {
     if (_playlist != null && _player.currentIndex != null) {
       final nextIdx = _player.currentIndex! + 1;
@@ -163,12 +212,14 @@ class AudioPlayerService implements WindowAudioPort {
     }
   }
 
+  @override
   Future<void> moveInPlaylist(int oldIndex, int newIndex) async {
     if (_playlist != null) {
       await _playlist!.move(oldIndex, newIndex);
     }
   }
 
+  @override
   Future<void> removeFromPlaylist(int index) async {
     if (_playlist != null && index >= 0 && index < _playlist!.length) {
       await _playlist!.removeAt(index);
@@ -266,6 +317,7 @@ class AudioPlayerService implements WindowAudioPort {
     });
   }
 
+  @override
   AudioSource createAudioSourceFromTrack(String url, dynamic track,
       {Map<String, String>? headers, bool isLocal = false}) {
     final String id = track.sourceId as String;
@@ -353,8 +405,10 @@ class AudioPlayerService implements WindowAudioPort {
     }
   }
 
+  @override
   Future<void> play() async => await _player.play();
 
+  @override
   Future<void> pause() async {
     // A pause in the middle of a fade must not leave a half-faded volume.
     await _fades.abortAndRestore();
@@ -364,12 +418,16 @@ class AudioPlayerService implements WindowAudioPort {
   /// Raw pause used by the sleep timer. Unlike [pause], it does not abort
   /// an in-progress crossfade, preserving the timer's established behavior.
   /// Other callers keep using [pause].
+  @override
   Future<void> pauseForSleepTimer() => _player.pause();
 
+  @override
   Future<void> stop() async => await _player.stop();
 
+  @override
   Future<void> seek(Duration position) async => await _player.seek(position);
 
+  @override
   Future<void> setRepeatMode(LoopMode mode) async =>
       await _player.setLoopMode(mode);
 
@@ -394,6 +452,7 @@ class AudioPlayerService implements WindowAudioPort {
   }
 
   /// Premium crossfade: cancelable, no silence gap, single volume timeline
+  @override
   Future<void> crossfadeToNext(int seconds) async {
     if (seconds <= 0) {
       if (_player.hasNext) await _player.seekToNext();
@@ -415,6 +474,7 @@ class AudioPlayerService implements WindowAudioPort {
     await _fadeVolume(from: 0.0, to: 1.0, steps: steps, stepMs: stepMs);
   }
 
+  @override
   Future<void> crossfadeToPrevious(int seconds) async {
     if (seconds <= 0) {
       if (_player.hasPrevious) await _player.seekToPrevious();
@@ -438,6 +498,7 @@ class AudioPlayerService implements WindowAudioPort {
   StreamSubscription<Duration>? _autoCrossfadeSub;
   StreamSubscription<Duration?>? _durationSub;
   bool _autoFadeActive = false;
+  @override
   void enableAutoCrossfade(int Function() crossfadeSecondsProvider) {
     _autoCrossfadeSub?.cancel();
     _durationSub?.cancel();
