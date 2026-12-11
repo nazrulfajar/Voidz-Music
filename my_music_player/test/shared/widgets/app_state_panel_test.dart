@@ -446,6 +446,7 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, PlayerState()),
             ),
+            ...playbackSeamOverrides,
             appSettingsProvider.overrideWith(
               (ref) => const Stream<AppSettingsModel>.empty(),
             ),
@@ -489,6 +490,7 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, PlayerState()),
             ),
+            ...playbackSeamOverrides,
             appSettingsProvider.overrideWith(
               (ref) => const Stream<AppSettingsModel>.empty(),
             ),
