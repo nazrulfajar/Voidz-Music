@@ -44,7 +44,13 @@ class ApiService {
         filter: 'songs',
         limit: limit,
       );
-      return results.map(TrackSearchResult.fromJson).toList();
+      // A typed browse adapter already parsed each entry; a song entry
+      // that is not a SearchSongResult (placeholder or wrong kind) fails
+      // the whole song search, exactly as a malformed map did before.
+      return results.map((result) {
+        if (result is SearchSongResult) return result.track;
+        throw const FormatException('Invalid song search result');
+      }).toList();
     } catch (error) {
       throw _mapped(
         error,
@@ -61,11 +67,11 @@ class ApiService {
     int limit = 20,
   }) async {
     try {
-      final results = await _music.search(query, filter: filter, limit: limit);
-      return results
-          .whereType<Map<String, dynamic>>()
-          .map((json) => _parseBrowseResult(json, filter))
-          .toList();
+      // Placeholders for malformed entries are produced by the adapter,
+      // preserving order and count; whole-search failures (including
+      // cancellation) come from the awaited search and go through
+      // [_mapped] below.
+      return await _music.search(query, filter: filter, limit: limit);
     } catch (error) {
       throw _mapped(
         error,
@@ -75,24 +81,9 @@ class ApiService {
     }
   }
 
-  /// Parses one entry; a malformed entry becomes a placeholder so the
-  /// remaining results, their order, and the count are preserved.
-  /// Whole-search failures (including cancellation) never reach here:
-  /// they come from the awaited search above and go through [_mapped].
-  static SearchBrowseResult _parseBrowseResult(
-    Map<String, dynamic> json,
-    String filter,
-  ) {
-    try {
-      return SearchBrowseResult.fromJson(json, filter: filter);
-    } catch (_) {
-      return const SearchUnparseableResult();
-    }
-  }
-
   Future<ArtistDetailsDto> getArtistDetails(String artistId) async {
     try {
-      return ArtistDetailsDto.fromJson(await _music.getArtist(artistId));
+      return await _music.getArtist(artistId);
     } catch (error) {
       throw _mapped(
         error,
@@ -104,7 +95,7 @@ class ApiService {
 
   Future<AlbumDetailsDto> getAlbumDetails(String albumId) async {
     try {
-      return AlbumDetailsDto.fromJson(await _music.getAlbum(albumId));
+      return await _music.getAlbum(albumId);
     } catch (error) {
       throw _mapped(
         error,
@@ -116,7 +107,7 @@ class ApiService {
 
   Future<PlaylistDetailsDto> getPlaylistDetails(String playlistId) async {
     try {
-      return PlaylistDetailsDto.fromJson(await _music.getPlaylist(playlistId));
+      return await _music.getPlaylist(playlistId);
     } catch (error) {
       throw _mapped(
         error,
@@ -129,8 +120,7 @@ class ApiService {
   /// Up-next recommendations, parsed once into [UpNextTrack]s.
   Future<List<UpNextTrack>> getUpNext(String videoId) async {
     try {
-      final results = await _music.getUpNext(videoId);
-      return results.map(UpNextTrack.fromJson).toList();
+      return await _music.getUpNext(videoId);
     } catch (error) {
       throw _mapped(
         error,
