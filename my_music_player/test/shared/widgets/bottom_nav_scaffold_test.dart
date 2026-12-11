@@ -8,7 +8,7 @@ import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/widgets/mini_player.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/shared/widgets/app_bottom_nav.dart';
@@ -169,7 +169,7 @@ Future<({ProviderContainer container, GoRouter router})> _pumpShell(
   final container = ProviderContainer(
     overrides: [
       appSettingsProvider.overrideWith(
-        (ref) => const Stream<AppSettingsModel>.empty(),
+        (ref) => const Stream<AppSettings>.empty(),
       ),
       playerControllerProvider.overrideWith(
         (ref) => _StubPlayerController(
