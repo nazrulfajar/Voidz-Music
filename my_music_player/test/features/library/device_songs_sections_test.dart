@@ -15,6 +15,7 @@ import 'package:my_music_player/features/player/presentation/providers/device_so
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 
@@ -317,6 +318,7 @@ void main() {
           playerControllerProvider.overrideWith(
             (ref) => _TestPlayerController(ref),
           ),
+          ...playbackSeamOverrides,
         ];
 
     testWidgets('playback change does not recompute sections; query does', (

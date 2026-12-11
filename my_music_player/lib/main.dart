@@ -23,6 +23,7 @@ import 'features/cache/data/datasources/cache_maintenance.dart';
 import 'features/cache/di/cache_providers.dart';
 import 'features/lyrics/di/lyrics_providers.dart';
 import 'features/settings/data/database_schema_migration.dart';
+import 'features/settings/data/cache_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
 import 'shared/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
