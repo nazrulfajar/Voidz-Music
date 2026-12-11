@@ -29,6 +29,8 @@ import 'shared/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
 import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
+import 'core/errors/repository_guard.dart';
+import 'features/settings/di/settings_providers.dart';
 import 'features/settings/presentation/providers/settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
 import 'features/player/presentation/providers/player_progress_provider.dart';
@@ -113,6 +115,20 @@ final silentLyricsPrefetchOverride =
     );
     return lyrics.fold((failure) => failure, (_) => null);
   };
+});
+
+/// Production binding for the shared read-only settings seam.
+///
+/// Delegates to the one existing typed SettingsRepository.watch
+/// stream: orThrow surfaces a typed failure as AsyncError while
+/// cancellation propagates untouched. The shared provider identity
+/// itself stays write-free; settings writes remain on the settings
+/// feature's private controller.
+final appSettingsOverride = appSettingsProvider.overrideWith((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watch()
+      .map((result) => result.orThrow());
 });
 
 Future<void> main() async {
@@ -250,6 +266,7 @@ Future<void> main() async {
       overrides: [
         ...playbackSeamOverrides,
         silentLyricsPrefetchOverride,
+        appSettingsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),

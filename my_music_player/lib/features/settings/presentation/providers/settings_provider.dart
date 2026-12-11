@@ -4,26 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
-import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 import '../../di/settings_providers.dart';
-import '../../domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 
-/// Publishes the immutable domain [AppSettings] snapshot. A typed load
-/// failure is rethrown via orThrow so Riverpod surfaces it as AsyncError
-/// and existing default/retry handling is unchanged; Dio cancellation
-/// from the repository propagates untouched.
-final appSettingsProvider = StreamProvider<AppSettings>((ref) {
-  return ref
-      .watch(settingsRepositoryProvider)
-      .watch()
-      .map((result) => result.orThrow());
-});
+// Temporary forwarding: the single read-only settings provider
+// identity is owned by shared/providers and bound by the composition
+// root to the one typed repository watch stream. This re-export
+// keeps the identity available at this legacy path (Cache/Player
+// consumers) until they migrate in the next wave; the write
+// controller below stays private to this feature.
+export '../../../../shared/providers/app_settings_provider.dart'
+    show appSettingsProvider;
 
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
 final themeModeProvider = Provider<ThemeMode>((ref) {

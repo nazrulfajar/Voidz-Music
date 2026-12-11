@@ -401,6 +401,7 @@ void main() {
     test('surfaces a Left failure as AsyncError and keeps defaults', () async {
       final container = ProviderContainer(
         overrides: [
+          app.appSettingsOverride,
           settingsRepositoryProvider.overrideWithValue(
             _FakeSettingsRepository(
               Stream.value(
@@ -434,6 +435,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          app.appSettingsOverride,
           settingsRepositoryProvider.overrideWithValue(
             _FakeSettingsRepository(
               Stream<Either<Failure, AppSettings>>.error(cancel),
