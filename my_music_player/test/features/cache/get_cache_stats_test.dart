@@ -5,7 +5,7 @@ import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/errors/repository_guard.dart';
 import 'package:my_music_player/features/cache/domain/cache_file_probe.dart';
-import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
+import 'package:my_music_player/shared/domain/entities/cache_stats.dart';
 import 'package:my_music_player/features/cache/domain/usecases/get_cache_stats.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
