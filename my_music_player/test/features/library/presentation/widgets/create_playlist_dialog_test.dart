@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/domain/failures/playlist_failures.dart';

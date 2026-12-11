@@ -12,11 +12,10 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart'
-    show cacheManagerProvider;
+    show cacheManagerProvider, cacheDownloadServiceProvider;
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_detail_provider.dart';
@@ -26,8 +25,8 @@ import 'package:my_music_player/features/library/presentation/screens/downloaded
 import 'package:my_music_player/features/library/presentation/screens/playlist_detail_screen.dart';
 import 'package:my_music_player/features/library/presentation/screens/playlists_screen.dart';
 import 'package:my_music_player/features/library/presentation/screens/recently_played_screen.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/device_songs_provider.dart';

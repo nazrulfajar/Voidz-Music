@@ -13,10 +13,6 @@ import '../../../../core/utils/atomic_file_download.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
 import 'volume_fade_controller.dart';
 
-// Compatibility re-export for importers that wave A may not touch
-// (blocked by files owned by another session); remove in wave B.
-export '../../di/player_providers.dart' show audioPlayerServiceProvider;
-
 class AudioPlayerService implements PlaybackEngine {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)
   static String? transparentArtPath;

@@ -14,10 +14,6 @@ import '../models/playlist_track_model.dart';
 import '../../../../shared/data/models/play_history_model.dart';
 import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
 
-// Compatibility re-export for importers that wave A may not touch
-// (blocked by files owned by another session); remove in wave B.
-export '../../di/library_providers.dart' show playlistRepositoryProvider;
-
 class PlaylistRepositoryImpl implements PlaylistRepository {
   final Isar isar;
 
