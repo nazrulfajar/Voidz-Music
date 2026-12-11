@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/constants/enums.dart';
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -13,7 +11,6 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
@@ -22,9 +19,12 @@ import '../providers/player_controller.dart';
 import '../widgets/player_artwork.dart';
 import '../widgets/player_header.dart';
 import '../widgets/player_layout.dart';
+import '../widgets/player_controls.dart';
+import '../widgets/player_dock.dart';
+import '../widgets/player_error_card.dart';
 import '../widgets/player_seek_bar.dart';
+import '../widgets/player_title_row.dart';
 import '../widgets/queue_view.dart';
-import '../widgets/sleep_timer_sheet.dart';
 
 class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({
@@ -328,12 +328,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 track: track, tokens: tokens)),
                         const SizedBox(height: AppSpacing.space4),
                       ],
-                      _buildTitleRow(context, track, tokens),
+                      PlayerTitleRow(
+                        track: track,
+                        tokens: tokens,
+                        headerQuality: _headerQuality,
+                        onArtistTap: () =>
+                            _navigateToArtist(context, ref, track.artist),
+                      ),
                       const SizedBox(height: AppSpacing.space2),
                       PlayerSeekBar(tokens: tokens),
                       if (playerState.error != null) ...[
                         const SizedBox(height: AppSpacing.space4),
-                        _buildErrorCard(playerState, track),
+                        PlayerPlaybackErrorCard(
+                          failure: playerState.error,
+                          onRetry: () => ref
+                              .read(playerControllerProvider.notifier)
+                              .playTrack(track,
+                                  queue: playerState.currentQueue),
+                        ),
                       ],
                       const SizedBox(height: AppSpacing.space4),
                     ],
@@ -354,11 +366,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildControls(context, playerState, tokens),
+              PlayerControls(
+                playerState: playerState,
+                tokens: tokens,
+                glassQuality: widget.glassQuality,
+              ),
               SizedBox(
                 height: spacious ? AppSpacing.space8 : AppSpacing.space3,
               ),
-              _buildDock(context, playerState, tokens),
+              PlayerDock(
+                tokens: tokens,
+                glassQuality: widget.glassQuality,
+                queueLength: playerState.currentQueue.length,
+                onLyricsTap: () => _openLyrics(context),
+                onQueueTap: () => _showQueueSheet(context),
+              ),
             ],
           ),
         ),
@@ -440,26 +462,45 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _buildTitleRow(context, track, tokens),
+                                  PlayerTitleRow(
+                                    track: track,
+                                    tokens: tokens,
+                                    headerQuality: _headerQuality,
+                                    onArtistTap: () => _navigateToArtist(
+                                        context, ref, track.artist),
+                                  ),
                                   const SizedBox(height: AppSpacing.md),
                                   PlayerSeekBar(tokens: tokens),
                                   if (playerState.error != null) ...[
                                     const SizedBox(height: AppSpacing.md),
-                                    _buildErrorCard(playerState, track),
+                                    PlayerPlaybackErrorCard(
+                                      failure: playerState.error,
+                                      onRetry: () => ref
+                                          .read(
+                                              playerControllerProvider.notifier)
+                                          .playTrack(track,
+                                              queue: playerState.currentQueue),
+                                    ),
                                   ],
                                   const SizedBox(height: AppSpacing.lg),
                                 ],
                               ),
                             ),
                           ),
-                          _buildControls(
-                            context,
-                            playerState,
-                            tokens,
+                          PlayerControls(
+                            playerState: playerState,
+                            tokens: tokens,
+                            glassQuality: widget.glassQuality,
                             horizontalPadding: 0,
                           ),
                           const SizedBox(height: AppSpacing.sm),
-                          _buildDock(context, playerState, tokens),
+                          PlayerDock(
+                            tokens: tokens,
+                            glassQuality: widget.glassQuality,
+                            queueLength: playerState.currentQueue.length,
+                            onLyricsTap: () => _openLyrics(context),
+                            onQueueTap: () => _showQueueSheet(context),
+                          ),
                           const SizedBox(height: AppSpacing.xs),
                         ],
                       ),
@@ -482,80 +523,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return size.clamp(PlayerLayout.artworkMin, PlayerLayout.artworkMax);
   }
 
-  Widget _buildTitleRow(
-    BuildContext context,
-    Track track,
-    AppColorTokens tokens,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: playerMotion(context, 300),
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.04),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              );
-            },
-            child: Column(
-              key: ValueKey('player-meta-${track.sourceId}'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineLarge,
-                ),
-                const SizedBox(height: 4),
-                Semantics(
-                  button: true,
-                  label: l10n.playerArtistSemantics(track.artist),
-                  onTap: () => _navigateToArtist(context, ref, track.artist),
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      onTap: () =>
-                          _navigateToArtist(context, ref, track.artist),
-                      child: Text(
-                        track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(color: tokens.textSecondary),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        PlayerGlassIconButton(
-          iconKey: const Key('player-like-glass'),
-          icon: track.isLiked ? Icons.favorite : Icons.favorite_border,
-          semanticLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
-          iconSize: 21,
-          quality: _headerQuality,
-          onPressed: () {
-            ref.read(playerControllerProvider.notifier).toggleLike();
-          },
-        ),
-      ],
-    );
-  }
-
   /// Leaves the empty player once, after the first frame.
   ///
   /// A restored queue can briefly report no track, so the pop only runs when
@@ -573,358 +540,5 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       final navigator = Navigator.of(context);
       if (navigator.canPop()) navigator.pop();
     });
-  }
-
-  Widget _buildErrorCard(PlayerState playerState, Track track) {
-    return _PlaybackErrorCard(
-      failure: playerState.error,
-      onRetry: () {
-        ref.read(playerControllerProvider.notifier).playTrack(
-              track,
-              queue: playerState.currentQueue,
-            );
-      },
-    );
-  }
-
-  Widget _buildControls(
-    BuildContext context,
-    PlayerState playerState,
-    AppColorTokens tokens, {
-    double horizontalPadding = 0,
-  }) {
-    final l10n = AppLocalizations.of(context);
-    final canShuffle = playerState.currentQueue.length > 1;
-
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            icon: Icon(
-              Icons.shuffle,
-              size: 21,
-              semanticLabel: l10n.commonShuffle,
-              color: playerState.isShuffleEnabled
-                  ? tokens.textPrimary
-                  : tokens.textInactive,
-            ),
-            onPressed: canShuffle
-                ? () {
-                    ref.read(playerControllerProvider.notifier).toggleShuffle();
-                  }
-                : null,
-          ),
-          AppIconButton(
-            icon: Icons.skip_previous_rounded,
-            semanticLabel: l10n.playerPrevious,
-            iconSize: 28,
-            filled: false,
-            onPressed: () {
-              ref.read(playerControllerProvider.notifier).playPrevious();
-            },
-          ),
-          _buildPlayButton(playerState, tokens, l10n),
-          AppIconButton(
-            icon: Icons.skip_next_rounded,
-            semanticLabel: l10n.playerNext,
-            iconSize: 28,
-            filled: false,
-            onPressed: () {
-              ref.read(playerControllerProvider.notifier).playNext();
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              playerState.loopMode == RepeatMode.one
-                  ? Icons.repeat_one
-                  : Icons.repeat,
-              size: 21,
-              semanticLabel: playerState.loopMode == RepeatMode.one
-                  ? l10n.playerRepeatOne
-                  : l10n.playerRepeat,
-              color: playerState.loopMode != RepeatMode.off
-                  ? tokens.textPrimary
-                  : tokens.textInactive,
-            ),
-            onPressed: () {
-              ref.read(playerControllerProvider.notifier).toggleRepeat();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// White Logo_White 76dp play button with a decorative glass halo.
-  ///
-  /// The halo is 84dp and paints 4dp outside the 76dp semantics box through
-  /// [OverflowBox], so TASK-039 geometry and the 48dp target stay unchanged.
-  /// The halo is one of the two blurred layers allowed on this screen.
-  Widget _buildPlayButton(
-    PlayerState playerState,
-    AppColorTokens tokens,
-    AppLocalizations l10n,
-  ) {
-    final isPlaying = playerState.isPlaying;
-    final label = isPlaying ? l10n.playerPause : l10n.commonPlay;
-
-    void toggle() =>
-        ref.read(playerControllerProvider.notifier).togglePlayPause();
-
-    return Semantics(
-      button: true,
-      label: label,
-      onTap: toggle,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          width: PlayerLayout.playButtonSize,
-          height: PlayerLayout.playButtonSize,
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              OverflowBox(
-                minWidth: PlayerLayout.playHaloSize,
-                maxWidth: PlayerLayout.playHaloSize,
-                minHeight: PlayerLayout.playHaloSize,
-                maxHeight: PlayerLayout.playHaloSize,
-                child: AnimatedScale(
-                  scale: isPlaying ? 1 : 0.94,
-                  duration: playerMotion(context, 300),
-                  curve: Curves.easeOut,
-                  child: GlassSurface.chrome(
-                    key: const Key('player-play-halo'),
-                    quality: widget.glassQuality,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: PlayerLayout.playButtonSize,
-                height: PlayerLayout.playButtonSize,
-                child: IconButton(
-                  icon: AnimatedSwitcher(
-                    duration: playerMotion(context, 200),
-                    transitionBuilder: (child, animation) {
-                      return ScaleTransition(
-                        scale: animation,
-                        child: FadeTransition(
-                          opacity: animation,
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: Icon(
-                      isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      key: ValueKey(isPlaying),
-                      size: 36,
-                      color: tokens.onAccent,
-                    ),
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: tokens.accent,
-                    foregroundColor: tokens.onAccent,
-                    fixedSize: const Size.square(
-                      PlayerLayout.playButtonSize,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        AppRadius.playButton,
-                      ),
-                    ),
-                  ),
-                  onPressed: toggle,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDock(
-    BuildContext context,
-    PlayerState playerState,
-    AppColorTokens tokens,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return GlassSurface.chrome(
-      key: const Key('player-dock-glass'),
-      quality: widget.glassQuality,
-      borderRadius: BorderRadius.circular(AppRadius.x4xl),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _DockItem(
-                  icon: Icons.lyrics_outlined,
-                  label: l10n.playerDockLyrics,
-                  color: tokens.textSecondary,
-                  onTap: () => _openLyrics(context),
-                ),
-              ),
-              Expanded(
-                child: _DockItem(
-                  icon: Icons.queue_music_rounded,
-                  label: l10n.playerDockQueue(
-                    playerState.currentQueue.length,
-                  ),
-                  color: tokens.textSecondary,
-                  onTap: () => _showQueueSheet(context),
-                ),
-              ),
-              Expanded(
-                child: _DockItem(
-                  icon: Icons.timer_outlined,
-                  label: l10n.playerDockTimer,
-                  color: tokens.textSecondary,
-                  onTap: () => showSleepTimerSheet(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaybackErrorCard extends StatelessWidget {
-  const _PlaybackErrorCard({required this.onRetry, this.failure});
-
-  final VoidCallback onRetry;
-  final Failure? failure;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppColors.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 88),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space4,
-        vertical: AppSpacing.space3,
-      ),
-      decoration: BoxDecoration(
-        color: t.raised,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.focusedBorder),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: t.textPrimary,
-          ),
-          const SizedBox(width: AppSpacing.space3),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.playerPlaybackFailed,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  failure is NetworkFailure
-                      ? l10n.playerNetworkUnavailable
-                      : l10n.playerStreamUnavailable,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: t.textSecondary,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.space2),
-          FilledButton(
-            onPressed: onRetry,
-            style: FilledButton.styleFrom(
-              backgroundColor: t.accent,
-              foregroundColor: t.onAccent,
-              minimumSize: const Size(100, 48),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space4,
-                vertical: AppSpacing.space2,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-            child: Text(
-              l10n.playerRetry,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: t.onAccent,
-                  ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DockItem extends StatelessWidget {
-  const _DockItem({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: true,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.x4xl),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.space2),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: color),
-                const SizedBox(width: AppSpacing.space2),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: color,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
