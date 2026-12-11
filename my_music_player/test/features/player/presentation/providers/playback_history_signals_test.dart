@@ -17,7 +17,7 @@ import 'package:my_music_player/features/library/presentation/providers/playlist
 import 'package:my_music_player/features/library/presentation/providers/playlist_provider.dart';
 import 'package:my_music_player/features/player/di/player_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/library_revision_provider.dart';
@@ -149,7 +149,7 @@ void main() {
         ),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
       ],
     );

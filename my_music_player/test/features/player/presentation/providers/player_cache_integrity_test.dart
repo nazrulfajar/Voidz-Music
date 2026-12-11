@@ -16,7 +16,7 @@ import 'package:my_music_player/features/player/data/repositories/track_reposito
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
 import 'fakes.dart';
@@ -78,7 +78,7 @@ void main() {
   });
 
   Future<void> build({
-    required AppSettingsModel settings,
+    required AppSettings settings,
     required bool online,
   }) async {
     container = ProviderContainer(
@@ -99,11 +99,12 @@ void main() {
     await container.read(appSettingsProvider.future);
   }
 
-  AppSettingsModel settingsWithHighQuality() {
-    return AppSettingsModel()
-      ..preferredAudioQuality = AudioQuality.high
-      ..autoCacheEnabled = true
-      ..wifiOnlyDownload = false;
+  AppSettings settingsWithHighQuality() {
+    return const AppSettings(
+      preferredAudioQuality: AudioQuality.high,
+      autoCacheEnabled: true,
+      wifiOnlyDownload: false,
+    );
   }
 
   Future<(Track, File)> seedCachedTrack() async {
