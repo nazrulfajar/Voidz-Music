@@ -403,6 +403,29 @@ void main() {
       api.complete('r');
       await pumpEventQueue();
     });
+
+    test(
+        'a second 403 for the same track within two minutes does not '
+        're-resolve', () async {
+      final play = controller.playTrack(_remoteTrack('r'));
+      await pumpEventQueue();
+      api.complete('r');
+      await play;
+      await pumpEventQueue();
+
+      audio.player.emitPlaybackError(PlayerException(403, 'expired'));
+      await pumpEventQueue();
+      expect(api.pendingCount('r'), 1);
+      api.complete('r');
+      await pumpEventQueue();
+
+      audio.player.emitPlaybackError(PlayerException(403, 'expired again'));
+      await pumpEventQueue();
+
+      expect(api.pendingCount('r'), 0,
+          reason: 'the resolver window blocks an immediate second recovery');
+      expect(controller.state.error, isA<NetworkFailure>());
+    });
   });
 
   group('proxy re-resolve owner', () {
@@ -647,12 +670,11 @@ void main() {
       await controller.toggleShuffle();
       final appendCalls = audio.appendToPlaylistCalls;
 
-      oldResolve.completer
-          .complete(
-            const ResolvedStream(
-              streamUrl: 'https://stream.example/old',
-            ),
-          );
+      oldResolve.completer.complete(
+        const ResolvedStream(
+          streamUrl: 'https://stream.example/old',
+        ),
+      );
       await pumpEventQueue();
 
       expect(audio.appendToPlaylistCalls, appendCalls,
