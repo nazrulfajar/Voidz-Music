@@ -1,9 +1,14 @@
+import 'package:dartz/dartz.dart';
+
+import '../../../../core/errors/failures.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 import '../cache_file_probe.dart';
-import '../entities/cache_stats.dart';
+import '../../../../shared/domain/entities/cache_stats.dart';
 
 /// Computes [CacheStats] from the track repository and the live quota.
+/// A repository failure is returned as the same [Failure]; thrown
+/// cancellation propagates untouched.
 ///
 /// The quota is a function so a settings change applies without rebuilding
 /// the use case.
@@ -19,9 +24,11 @@ class GetCacheStats {
   final int Function() _maxCacheSizeBytes;
   final CacheFileProbe _fileProbe;
 
-  Future<CacheStats> call() async {
+  Future<Either<Failure, CacheStats>> call() async {
     final maxBytes = _maxCacheSizeBytes();
     final result = await _trackRepository.getAllCachedTracks();
+    final failure = result.fold<Failure?>((f) => f, (_) => null);
+    if (failure != null) return Left(failure);
     final tracks = result.fold(
       (_) => const <Track>[],
       (tracks) => tracks,
@@ -40,14 +47,14 @@ class GetCacheStats {
     }
 
     final usage = maxBytes > 0 ? totalSize / maxBytes : 0.0;
-    return CacheStats(
+    return Right(CacheStats(
       totalCachedTracks: tracks.length,
       totalCacheSizeBytes: totalSize,
       maxCacheSizeBytes: maxBytes,
       usagePercentage: usage.clamp(0.0, 1.0),
       pinnedTrackIds: pinned,
       oldestCacheEntry: oldest,
-    );
+    ));
   }
 
   /// Prefers the real file size; falls back to the stored size when the file

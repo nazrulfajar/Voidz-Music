@@ -15,7 +15,8 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
 
@@ -172,12 +173,11 @@ class ArtistScreen extends ConsumerWidget {
                     runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: () => ref
-                            .read(playerControllerProvider.notifier)
-                            .playTrack(
-                              artist.topSongs.first,
-                              queue: artist.topSongs,
-                            ),
+                        onPressed: () =>
+                            ref.read(playbackCommandsProvider).playTrack(
+                                  artist.topSongs.first,
+                                  queue: artist.topSongs,
+                                ),
                         icon: Icon(
                           Icons.play_arrow,
                           size: 18,
@@ -207,7 +207,7 @@ class ArtistScreen extends ConsumerWidget {
                         onPressed: () {
                           final s = List.of(artist.topSongs)..shuffle();
                           ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(s.first, queue: s);
                         },
                         icon: Icon(
@@ -245,9 +245,10 @@ class ArtistScreen extends ConsumerWidget {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final track = artist.topSongs[index];
-                final playerState = ref.watch(playerControllerProvider);
+                final playerState = ref.watch(playbackStateProvider);
                 final isPlaying =
                     playerState.currentTrack?.sourceId == track.sourceId;
+                final launcher = ref.read(addToPlaylistLauncherProvider);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space2),
                   child: GlassSurface.card(
@@ -316,12 +317,14 @@ class ArtistScreen extends ConsumerWidget {
                                 key: ValueKey(
                                   'artist-track-options-${track.sourceId}',
                                 ),
-                                track: track,
+                                onAddToPlaylist: launcher == null
+                                    ? null
+                                    : () => launcher(context, track: track),
                                 tooltip: l10n.browseTrackOptions,
                               ),
                         onTap: () {
                           ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(track, queue: artist.topSongs);
                         },
                       ),

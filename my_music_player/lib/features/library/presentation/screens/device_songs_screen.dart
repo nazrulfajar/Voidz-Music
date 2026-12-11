@@ -6,6 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/providers/device_songs_provider.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
@@ -15,8 +18,7 @@ import '../widgets/device_songs_search_bar.dart';
 import '../widgets/device_songs_helpers.dart';
 import '../widgets/device_songs_content_sliver.dart';
 import '../widgets/device_songs_options_sheet.dart';
-import '../../../player/presentation/providers/device_songs_provider.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../providers/device_songs_sections_provider.dart';
 
 class DeviceSongsScreen extends ConsumerStatefulWidget {
   const DeviceSongsScreen({super.key});
@@ -45,7 +47,23 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     final l10n = AppLocalizations.of(context);
     final deviceAsync = ref.watch(deviceSongsProvider);
     final scanState = ref.watch(deviceScanControllerProvider);
-    final playerState = ref.watch(playerControllerProvider);
+    final currentSourceId = ref.watch(
+      playbackStateProvider.select((state) => state.currentTrack?.sourceId),
+    );
+    final tracks = deviceAsync.valueOrNull ?? const <Track>[];
+    final sections = ref.watch(
+      deviceSongsSectionsProvider(
+        DeviceSongsSectionsInput(
+          tracks: tracks,
+          query: _query,
+          filter: _filter,
+          selectedArtist: _selectedArtist,
+          selectedAlbumKey: _selectedAlbumKey,
+          unknownArtistLabel: l10n.browseUnknownArtist,
+          unknownAlbumLabel: l10n.commonUnknownAlbum,
+        ),
+      ),
+    );
     final hasDrill = _selectedArtist != null || _selectedAlbumKey != null;
     final isAlbumDetail = _selectedAlbumKey != null;
     final isArtistAlbums = _selectedArtist != null && _selectedAlbumKey == null;
@@ -137,7 +155,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         selectedArtist: _selectedArtist,
                         query: _query,
                         onPlayQueue: (queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(queue.first, queue: queue),
                       ),
                     if (!hasDrill)
@@ -152,7 +170,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         deviceAsync: deviceAsync,
                         query: _query,
                         onPlayQueue: (queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(queue.first, queue: queue),
                       ),
                     const SliverToBoxAdapter(
@@ -163,16 +181,10 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                     ),
                     // Content sliver
                     deviceAsync.when(
-                      data: (tracks) => DeviceSongsContentSliver(
-                        tracks: tracks,
+                      data: (_) => DeviceSongsContentSliver(
+                        sections: sections,
                         scanCompleted: scanState.scanCompleted,
-                        playerState: playerState,
-                        isArtistAlbums: isArtistAlbums,
-                        isAlbumDetail: isAlbumDetail,
-                        filter: _filter,
-                        query: _query,
-                        selectedArtist: _selectedArtist,
-                        selectedAlbumKey: _selectedAlbumKey,
+                        currentSourceId: currentSourceId,
                         onScanNow: () => ref
                             .read(deviceScanControllerProvider.notifier)
                             .scan(),
@@ -184,7 +196,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
                         onShowOptions: (track, queue) =>
                             showDeviceSongsOptions(context, ref, track, queue),
                         onPlayTrack: (track, queue) => ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(track, queue: queue),
                       ),
                       loading: () => const SliverToBoxAdapter(

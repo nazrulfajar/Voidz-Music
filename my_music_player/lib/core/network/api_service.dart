@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/failures.dart';
 import 'browse_dtos.dart';
+import 'resolved_stream.dart';
 import 'track_search_result.dart';
 import 'up_next_track.dart';
 import 'youtube_music_service.dart';
@@ -43,7 +44,13 @@ class ApiService {
         filter: 'songs',
         limit: limit,
       );
-      return results.map(TrackSearchResult.fromJson).toList();
+      // A typed browse adapter already parsed each entry; a song entry
+      // that is not a SearchSongResult (placeholder or wrong kind) fails
+      // the whole song search, exactly as a malformed map did before.
+      return results.map((result) {
+        if (result is SearchSongResult) return result.track;
+        throw const FormatException('Invalid song search result');
+      }).toList();
     } catch (error) {
       throw _mapped(
         error,
@@ -53,15 +60,18 @@ class ApiService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
     try {
-      final results = await _music.search(query, filter: filter, limit: limit);
-      return results.whereType<Map<String, dynamic>>().toList();
+      // Placeholders for malformed entries are produced by the adapter,
+      // preserving order and count; whole-search failures (including
+      // cancellation) come from the awaited search and go through
+      // [_mapped] below.
+      return await _music.search(query, filter: filter, limit: limit);
     } catch (error) {
       throw _mapped(
         error,
@@ -73,7 +83,7 @@ class ApiService {
 
   Future<ArtistDetailsDto> getArtistDetails(String artistId) async {
     try {
-      return ArtistDetailsDto.fromJson(await _music.getArtist(artistId));
+      return await _music.getArtist(artistId);
     } catch (error) {
       throw _mapped(
         error,
@@ -85,7 +95,7 @@ class ApiService {
 
   Future<AlbumDetailsDto> getAlbumDetails(String albumId) async {
     try {
-      return AlbumDetailsDto.fromJson(await _music.getAlbum(albumId));
+      return await _music.getAlbum(albumId);
     } catch (error) {
       throw _mapped(
         error,
@@ -97,7 +107,7 @@ class ApiService {
 
   Future<PlaylistDetailsDto> getPlaylistDetails(String playlistId) async {
     try {
-      return PlaylistDetailsDto.fromJson(await _music.getPlaylist(playlistId));
+      return await _music.getPlaylist(playlistId);
     } catch (error) {
       throw _mapped(
         error,
@@ -110,8 +120,7 @@ class ApiService {
   /// Up-next recommendations, parsed once into [UpNextTrack]s.
   Future<List<UpNextTrack>> getUpNext(String videoId) async {
     try {
-      final results = await _music.getUpNext(videoId);
-      return results.map(UpNextTrack.fromJson).toList();
+      return await _music.getUpNext(videoId);
     } catch (error) {
       throw _mapped(
         error,
@@ -121,7 +130,8 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> resolve(
+  /// Resolves a stream into a typed [ResolvedStream].
+  Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
@@ -130,12 +140,11 @@ class ApiService {
       throw ResolverFailure('Resolve belum tersedia untuk $source');
     }
     try {
-      final data = await _resolver.resolve(sourceId, quality: quality);
-      final streamUrl = data['stream_url'];
-      if (streamUrl is! String || streamUrl.isEmpty) {
+      final stream = await _resolver.resolve(sourceId, quality: quality);
+      if (stream.streamUrl.isEmpty) {
         throw const ResolverFailure('stream_url kosong');
       }
-      return data;
+      return stream;
     } catch (error) {
       throw _mapped(
         error,

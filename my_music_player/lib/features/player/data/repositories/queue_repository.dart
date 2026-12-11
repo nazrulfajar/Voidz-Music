@@ -6,10 +6,6 @@ import '../../../../core/errors/repository_guard.dart';
 import '../models/queue_item_model.dart';
 import '../models/queue_state_model.dart';
 
-// Compatibility re-export for importers that wave A may not touch
-// (blocked by files owned by another session); remove in wave B.
-export '../../di/player_providers.dart' show queueRepositoryProvider;
-
 /// Persists the play queue. Every operation reports failures as a typed
 /// [Failure] instead of throwing Isar errors.
 class QueueRepository {

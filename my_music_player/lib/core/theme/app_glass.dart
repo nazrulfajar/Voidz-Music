@@ -52,8 +52,12 @@ class GlassRecipe {
 /// Glass material tokens from `docs/DESIGN_SYSTEM.md` §0.2.
 ///
 /// Dark values are verified against the `08 · Glass direction — Logo_White`
-/// board. Light values are provisional until the device contrast audit
-/// (ADR-015); [provisional] marks that state.
+/// board. Light completed its device contrast audit (#6) on Vivo in
+/// normal light: the final 90%/95% fills improved rendered separation
+/// (shortcut 1.05->1.10:1, mini-player 1.19->1.25:1) and secondary
+/// text held AA (Home 6.78:1, Search 6.72:1, mini-player 5.85:1);
+/// at 9ca8422 the same device measured Recap album 4.4188->8.9392:1
+/// and artist 7.4787->12.7649:1. Both palettes are certified.
 @immutable
 class AppGlassTokens {
   const AppGlassTokens({
@@ -168,10 +172,12 @@ class AppGlass {
   );
 
   // -------------------------------------------------------------------------
-  // Light - provisional values from §0.2; blur sigmas inherit the dark
-  // recipe until the light board is audited on device. The borders are tinted
-  // with the cold shadow ink so they stay visible on the #FFFFFF..#E6EBF1
-  // gradient; the fills stay translucent enough to show the aurora.
+  // Light - borders/text from §0.2 as audited on device (#6); blur sigmas
+  // inherit the dark recipe. The borders are tinted with the cold shadow
+  // ink so they stay visible on the #FFFFFF..#E6EBF1 gradient. Fills moved
+  // toward opaque white in the #6 review fix (see below) and passed the
+  // fresh normal-light Vivo audit, so [provisional] is false. Chips
+  // are unchanged.
   // -------------------------------------------------------------------------
 
   static const AppGlassTokens light = AppGlassTokens(
@@ -183,33 +189,43 @@ class AppGlass {
     ],
     bloomWhite: Color(0x4DFFFFFF),
     bloomCold: Color(0xA6B7D6E8),
-    // The card hairline was raised from 14% to 18% after the light
-    // contrast audit (#6): at 14% it measured 1.36:1 against the card
-    // composite, weaker than the verified dark hairline (1.47:1). §0.2
-    // light remains provisional until the device audit closes.
+    // Device audit (#6, Vivo before/after + emulator matrix): secondary
+    // text held AA over every composite (worst 5.88:1 opaque surface;
+    // rendered 6.43:1 rows, 5.90:1 blurred mini-player), Recap/badges
+    // passed in situ, and hairlines were raised from 1.48/1.29/1.24:1 to
+    // 30%/25%/30%/20% ink (rendered card border 2.00:1).
+    // Review fix (#6): rendered fill vs outside stayed ~1.14-1.16:1 at
+    // 60%/80% white, so card/chrome fills rise to 90%/95% white — the
+    // same neutral white material, no tint and no extra blur layer.
+    // Composites separate more from the mid/bottom stops and the cold
+    // bloom, and dark-text AA only improves; the white top stop remains
+    // border-defined. Blooms/gradient/borders/chips unchanged.
+    // Fresh Vivo audit at 9ca8422 (recap-contrast-samples.json) closes
+    // the gate: album 4.4188->8.9392:1, artist 7.4787->12.7649:1 at the
+    // formerly failing spot; fills/secondary per class doc above.
     card: GlassRecipe(
-      fill: Color(0x99FFFFFF),
-      border: Color(0x2E0A1018),
+      fill: Color(0xE6FFFFFF),
+      border: Color(0x4D0A1018),
       blurSigma: 16,
       shadow: AppShadows.none,
     ),
     chrome: GlassRecipe(
-      fill: Color(0xCCFFFFFF),
-      border: Color(0x1F0A1018),
+      fill: Color(0xF2FFFFFF),
+      border: Color(0x400A1018),
       blurSigma: 26,
       shadow: AppShadows.glassChromeLight,
     ),
     // Chips do not blur. Tinted borders match the card/chrome hairline so
     // selected and subtle states stay visible on the light gradient.
     chipSelectedFill: Color(0xD9FFFFFF),
-    chipSelectedBorder: Color(0x2E0A1018),
+    chipSelectedBorder: Color(0x4D0A1018),
     chipSubtleFill: Color(0xCCFFFFFF),
-    chipSubtleBorder: Color(0x1A0A1018),
+    chipSubtleBorder: Color(0x330A1018),
     statusSuccess: Color(0xFF0F7A55),
     statusWarning: Color(0xFF8A5A00),
     statusError: Color(0xFFB3263A),
     statusInfo: Color(0xFF1F5FA8),
-    provisional: true,
+    provisional: false,
   );
 
   /// Resolves the token set for the current [Theme] brightness.

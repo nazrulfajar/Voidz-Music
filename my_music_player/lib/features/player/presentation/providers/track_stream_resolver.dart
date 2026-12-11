@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:logger/logger.dart';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 
 /// Outcome of one stream resolution attempt.
 class StreamResolution {
@@ -37,19 +39,29 @@ class StreamResolution {
 /// It holds no Ref and no session: the controller passes the preferred
 /// quality, the online check, and its own staleness guard. [isStale] is
 /// checked exactly where the controller used to check its disposed flag.
+///
+/// It also owns expired-stream recovery policy: which errors mean the
+/// stream URL expired, and how often a recovery may be claimed. The
+/// controller still owns applying a recovered stream to queue and audio
+/// and fencing every await with its session.
 class TrackStreamResolver {
   TrackStreamResolver({
     required ApiService apiService,
     required TrackRepository trackRepository,
     Logger? logger,
+    DateTime Function()? now,
   })  : _apiService = apiService,
         _trackRepository = trackRepository,
-        _log = logger ?? Logger();
+        _log = logger ?? Logger(),
+        _now = now ?? DateTime.now;
 
   final ApiService _apiService;
   final TrackRepository _trackRepository;
   final Logger _log;
+  final DateTime Function() _now;
   final Map<String, Map<String, String>> _headers = {};
+  String? _last403TrackId;
+  DateTime? _last403RestartAt;
 
   Map<String, String>? headersFor(String sourceId) => _headers[sourceId];
 
@@ -58,6 +70,69 @@ class TrackStreamResolver {
       _headers.remove(sourceId);
     } else {
       _headers[sourceId] = headers;
+    }
+  }
+
+  /// Whether [error] means the stream URL expired (HTTP 403).
+  ///
+  /// Typed sources win: just_audio reports a [PlayerException] carrying a
+  /// numeric code, and network failures arrive as a [DioException] with a
+  /// response status. The string match is the documented last resort for
+  /// wrapped platform errors that lose their type.
+  bool isExpiredStreamError(Object error) {
+    if (error is PlayerException) return error.code == 403;
+    if (error is DioException) return error.response?.statusCode == 403;
+    return error.toString().contains('403');
+  }
+
+  /// Claims the one expired-stream recovery allowed for [sourceId].
+  ///
+  /// Only the last claimed track is remembered, so A/B/A may claim again
+  /// immediately. For the same track a new claim needs a restart stamp
+  /// strictly more than two minutes old. A successful claim restamps
+  /// before the caller resolves anything, exactly as the controller did.
+  bool claimExpiredStreamRetry(String sourceId) {
+    final canRetry = _last403TrackId != sourceId ||
+        _last403RestartAt == null ||
+        _now().difference(_last403RestartAt!) > const Duration(minutes: 2);
+    if (!canRetry) return false;
+    _last403TrackId = sourceId;
+    _last403RestartAt = _now();
+    return true;
+  }
+
+  static bool _isCancellation(Object error) =>
+      error is DioException && CancelToken.isCancel(error);
+
+  /// Fire-and-forget refresh of an about-to-expire URL.
+  ///
+  /// Resolves a fresh stream, drops the result when [isCurrent] is false
+  /// (the session that launched it ended or the controller disposed), and
+  /// otherwise hands [onRefreshed] a copy of [track] carrying only the new
+  /// URL and expiry. Fresh headers are deliberately not stored.
+  /// Non-cancellation errors are logged and swallowed: the still-usable
+  /// current URL remains the fallback. Cancellation is rethrown unchanged
+  /// so the caller's fire-and-forget boundary can log it explicitly.
+  Future<void> preRefresh(
+    Track track, {
+    required String quality,
+    required bool Function() isCurrent,
+    required void Function(Track refreshed) onRefreshed,
+  }) async {
+    try {
+      final fresh = await _apiService.resolveStream(
+        track.sourceId,
+        source: track.source.name,
+        quality: quality,
+      );
+      if (!isCurrent()) return;
+      onRefreshed(track.copyWith(
+        streamUrl: fresh.streamUrl,
+        streamUrlExpiresAt: fresh.expiresAt,
+      ));
+    } catch (e) {
+      if (_isCancellation(e)) rethrow;
+      _log.d('preRefresh failed for ${track.sourceId}: $e');
     }
   }
 
@@ -145,25 +220,22 @@ class TrackStreamResolver {
     }
 
     try {
-      final resolveData = await _apiService.resolve(
+      final stream = await _apiService.resolveStream(
         track.sourceId,
         source: track.source.name,
         quality: preferredQuality,
       );
-      final rawHeaders = resolveData['headers'];
-      Map<String, String>? headers;
-      if (rawHeaders != null) {
-        headers = rawHeaders.map<String, String>(
-            (key, value) => MapEntry(key.toString(), value.toString()));
-        _headers[track.sourceId] = headers!;
+      final headers = stream.headers;
+      if (headers != null) {
+        _headers[track.sourceId] = headers;
       }
 
       final updatedTrack = track.copyWith(
-        streamUrl: resolveData['stream_url'],
-        streamUrlExpiresAt: DateTime.tryParse(resolveData['expires_at'] ?? ''),
-        audioFormat: resolveData['format'],
-        bitrateKbps: resolveData['bitrate_kbps'],
-        fileSizeBytes: resolveData['file_size_bytes'],
+        streamUrl: stream.streamUrl,
+        streamUrlExpiresAt: stream.expiresAt,
+        audioFormat: stream.format,
+        bitrateKbps: stream.bitrateKbps,
+        fileSizeBytes: stream.fileSizeBytes,
         cachedQuality: preferredQuality,
         isCached: false, // Reset cache flags in case the file was missing
         localAudioPath: null,
@@ -174,6 +246,7 @@ class TrackStreamResolver {
       }
       return StreamResolution.resolved(updatedTrack, headers: headers);
     } catch (e) {
+      if (_isCancellation(e)) rethrow;
       _log.d('Resolve error: $e');
       return const StreamResolution.none();
     }

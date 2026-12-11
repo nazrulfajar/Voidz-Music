@@ -12,8 +12,11 @@ import 'package:my_music_player/features/browse/presentation/screens/album_scree
 import 'package:my_music_player/features/browse/presentation/screens/artist_screen.dart';
 import 'package:my_music_player/features/browse/presentation/screens/playlist_screen.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
@@ -29,6 +32,27 @@ class _StubPlayerController extends PlayerController {
           FakeCacheDownloadService(),
           ref,
         );
+}
+
+/// Records play commands issued through the shared playback seam.
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Track? playedTrack;
+  List<Track>? playedQueue;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    playedTrack = track;
+    playedQueue = queue;
+  }
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {}
 }
 
 const _track = Track(
@@ -68,6 +92,7 @@ void main() {
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref),
         ),
+        ...playbackSeamOverrides,
       ];
 
   Future<void> pumpScreen(
@@ -249,4 +274,106 @@ void main() {
     expect(find.byType(ShimmerSection), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  final detailCases =
+      <({String name, Widget screen, String key, Override details})>[
+    (
+      name: 'album',
+      screen: const AlbumScreen(albumId: 'a1'),
+      key: 'album-track-options-v1',
+      details: albumDetailsProvider.overrideWith((ref, id) async => _album),
+    ),
+    (
+      name: 'artist',
+      screen: const ArtistScreen(artistId: 'r1'),
+      key: 'artist-track-options-v1',
+      details: artistDetailsProvider.overrideWith((ref, id) async => _artist),
+    ),
+    (
+      name: 'playlist',
+      screen: const PlaylistScreen(playlistId: 'p1'),
+      key: 'playlist-track-options-v1',
+      details:
+          playlistDetailsProvider.overrideWith((ref, id) async => _playlist),
+    ),
+  ];
+
+  for (final detailCase in detailCases) {
+    testWidgets('${detailCase.name} track options hide without a launcher',
+        (tester) async {
+      await pumpScreen(tester, detailCase.screen, extra: [detailCase.details]);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ValueKey(detailCase.key)), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey(detailCase.key)),
+          matching: find.byType(PopupMenuButton),
+        ),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('${detailCase.name} track options launch when bound',
+        (tester) async {
+      final launched = <String?>[];
+      await pumpScreen(
+        tester,
+        detailCase.screen,
+        extra: [
+          detailCase.details,
+          addToPlaylistLauncherProvider.overrideWithValue((
+            context, {
+            track,
+            tracks,
+          }) {
+            launched.add(track?.sourceId);
+          }),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(ValueKey(detailCase.key)));
+      await tester.pumpAndSettle();
+      expect(find.text('Add to playlist'), findsOneWidget);
+
+      await tester.tap(find.text('Add to playlist'));
+      await tester.pumpAndSettle();
+      expect(launched, ['v1']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final detailCase in detailCases) {
+    testWidgets('${detailCase.name} track tap plays through the playback seam',
+        (tester) async {
+      final commands = _RecordingPlaybackCommands();
+      await pumpApp(
+        tester,
+        ProviderScope(
+          overrides: [
+            playerControllerProvider.overrideWith(
+              (ref) => _StubPlayerController(ref),
+            ),
+            playbackStateProvider.overrideWith(
+              (ref) => ref.watch(playerControllerProvider),
+            ),
+            playbackCommandsProvider.overrideWithValue(commands),
+            detailCase.details,
+          ],
+          child: detailCase.screen,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Track one'));
+      await tester.pumpAndSettle();
+
+      expect(commands.playedTrack?.sourceId, 'v1');
+      expect(commands.playedQueue?.map((track) => track.sourceId), ['v1']);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

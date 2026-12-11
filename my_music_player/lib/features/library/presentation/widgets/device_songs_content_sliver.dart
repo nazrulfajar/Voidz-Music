@@ -11,27 +11,21 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../../player/presentation/providers/player_state.dart';
+import '../providers/device_songs_sections_provider.dart';
 import 'device_songs_helpers.dart';
 
 /// Content sliver of the device songs screen: empty state, artist albums,
 /// album detail, artists, albums, and the filtered song list.
 ///
-/// All screen state arrives through parameters; the widget never touches a
-/// ProviderContainer or setState of its parent. [build] only dispatches to one
-/// section builder so no method grows into a god-build.
+/// Grouping, filtering and sorting arrive precomputed in [sections] (see
+/// deviceSongsSectionsProvider); this widget only renders rows and marks
+/// the currently playing track via [currentSourceId].
 class DeviceSongsContentSliver extends StatelessWidget {
   const DeviceSongsContentSliver({
     super.key,
-    required this.tracks,
+    required this.sections,
     required this.scanCompleted,
-    required this.playerState,
-    required this.isArtistAlbums,
-    required this.isAlbumDetail,
-    required this.filter,
-    required this.query,
-    required this.selectedArtist,
-    required this.selectedAlbumKey,
+    required this.currentSourceId,
     required this.onScanNow,
     required this.onSearchMusic,
     required this.onSelectArtist,
@@ -40,15 +34,9 @@ class DeviceSongsContentSliver extends StatelessWidget {
     required this.onPlayTrack,
   });
 
-  final List<Track> tracks;
+  final DeviceSongsSections sections;
   final bool scanCompleted;
-  final PlayerState playerState;
-  final bool isArtistAlbums;
-  final bool isAlbumDetail;
-  final DeviceFilter filter;
-  final String query;
-  final String? selectedArtist;
-  final String? selectedAlbumKey;
+  final String? currentSourceId;
   final VoidCallback onScanNow;
   final VoidCallback onSearchMusic;
   final ValueChanged<String> onSelectArtist;
@@ -72,12 +60,14 @@ class DeviceSongsContentSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tracks.isEmpty) return _emptyState(context);
-    if (isArtistAlbums) return _artistAlbums(context);
-    if (isAlbumDetail) return _albumDetail(context);
-    if (filter == DeviceFilter.artists) return _artists(context);
-    if (filter == DeviceFilter.albums) return _albums(context);
-    return _songs(context);
+    if (sections.trackCount == 0) return _emptyState(context);
+    return switch (sections.mode) {
+      DeviceSongsSectionMode.artistAlbums => _artistAlbums(context),
+      DeviceSongsSectionMode.albumDetail => _albumDetail(context),
+      DeviceSongsSectionMode.artists => _artists(context),
+      DeviceSongsSectionMode.albums => _albums(context),
+      DeviceSongsSectionMode.songs => _songs(context),
+    };
   }
 
   Widget _emptyState(BuildContext context) {
@@ -109,24 +99,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
 
   Widget _artistAlbums(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final map = groupTracksByAlbum(tracks, l10n);
-    var entries = map.entries
-        .where((e) => e.key.split('|||').last == selectedArtist)
-        .toList();
-    if (query.isNotEmpty) {
-      final q = query.toLowerCase();
-      entries = entries
-          .where((e) => e.key.split('|||').first.toLowerCase().contains(q))
-          .toList();
-    }
-    entries.sort((a, b) {
-      final ya = a.value.first.year ?? 0;
-      final yb = b.value.first.year ?? 0;
-      if (ya != 0 && yb != 0 && ya != yb) return ya.compareTo(yb);
-      return a.key.split('|||').first.toLowerCase().compareTo(
-            b.key.split('|||').first.toLowerCase(),
-          );
-    });
+    final entries = sections.artistAlbumEntries;
     if (entries.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -150,17 +123,10 @@ class DeviceSongsContentSliver extends StatelessWidget {
         itemBuilder: (context, idx) {
           final e = entries[idx];
           final album = e.key.split('|||').first;
-          final list = sortedAlbumTracks(e.value);
-          final thumb = list
-              .firstWhere(
-                (t) => t.localThumbnailPath != null,
-                orElse: () => list.first,
-              )
-              .localThumbnailPath;
-          final isPlayingAlbum = list.any(
-            (t) => t.sourceId == playerState.currentTrack?.sourceId,
-          );
-          final totalMs = list.fold<int>(0, (s, t) => s + t.durationMs);
+          final list = e.tracks;
+          final thumb = e.thumbnailPath;
+          final isPlayingAlbum = list.any((t) => t.sourceId == currentSourceId);
+          final totalMs = e.totalMs;
           return _CollectionRow(
             key: ValueKey('device-album-glass-$album'),
             title: album,
@@ -181,9 +147,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
     final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final rawList = groupTracksByAlbum(tracks, l10n)[selectedAlbumKey] ?? [];
-    final sorted = sortedAlbumTracks(rawList);
-    final filtered = filterTracksByQuery(sorted, query);
+    final filtered = sections.albumTracks;
     if (filtered.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -206,8 +170,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
         itemCount: filtered.length,
         itemBuilder: (context, index) {
           final track = filtered[index];
-          final isPlaying =
-              track.sourceId == playerState.currentTrack?.sourceId;
+          final isPlaying = track.sourceId == currentSourceId;
           final bitrateLabel =
               formatBitrate(track.bitrateKbps, track.audioFormat);
           final subtitleParts = <String>[
@@ -216,49 +179,31 @@ class DeviceSongsContentSliver extends StatelessWidget {
             if (bitrateLabel.isNotEmpty) bitrateLabel,
           ];
           final trackNo = track.trackNumber;
-          return _glassRow(
-            key: ValueKey('device-song-glass-${track.sourceId}'),
-            child: AppTrackTile(
-              title: track.title,
-              subtitle: subtitleParts.join(' • '),
-              localThumbnailPath: track.localThumbnailPath,
-              isPlaying: isPlaying,
-              isCached: true,
-              leadingCustom: trackNo != null
-                  ? Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isPlaying
-                            ? t.accent.withValues(alpha: 0.15)
-                            : t.raised,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        '$trackNo',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: isPlaying ? t.accent : t.textSecondary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    )
-                  : null,
-              trailing: isPlaying
-                  ? Icon(
-                      Icons.equalizer,
-                      color: t.accent,
-                      semanticLabel: l10n.browseNowPlaying,
-                    )
-                  : AppIconButton(
-                      icon: Icons.more_vert,
-                      semanticLabel: l10n.commonTrackOptions,
-                      iconSize: 20,
-                      filled: false,
-                      onPressed: () => onShowOptions(track, filtered),
+          return _songRow(
+            context,
+            track: track,
+            queue: filtered,
+            subtitle: subtitleParts.join(' • '),
+            leadingCustom: trackNo != null
+                ? Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isPlaying
+                          ? t.accent.withValues(alpha: 0.15)
+                          : t.raised,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-              onTap: () => onPlayTrack(track, filtered),
-            ),
+                    child: Text(
+                      '$trackNo',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: isPlaying ? t.accent : t.textSecondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                : null,
           );
         },
       ),
@@ -267,15 +212,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
 
   Widget _artists(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final map = groupTracksByArtist(tracks, l10n);
-    var entries = map.entries.toList();
-    if (query.isNotEmpty) {
-      final q = query.toLowerCase();
-      entries = entries.where((e) => e.key.toLowerCase().contains(q)).toList();
-    }
-    entries.sort(
-      (a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()),
-    );
+    final entries = sections.artistEntries;
     if (entries.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -299,17 +236,11 @@ class DeviceSongsContentSliver extends StatelessWidget {
         itemBuilder: (context, idx) {
           final e = entries[idx];
           final artist = e.key;
-          final list = e.value;
-          final totalMs = list.fold<int>(0, (s, t) => s + t.durationMs);
-          final thumb = list
-              .firstWhere(
-                (t) => t.localThumbnailPath != null,
-                orElse: () => list.first,
-              )
-              .localThumbnailPath;
-          final isPlayingArtist = list.any(
-            (t) => t.sourceId == playerState.currentTrack?.sourceId,
-          );
+          final list = e.tracks;
+          final totalMs = e.totalMs;
+          final thumb = e.thumbnailPath;
+          final isPlayingArtist =
+              list.any((t) => t.sourceId == currentSourceId);
           return _CollectionRow(
             key: ValueKey('device-artist-glass-$artist'),
             title: artist,
@@ -328,23 +259,7 @@ class DeviceSongsContentSliver extends StatelessWidget {
 
   Widget _albums(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final map = groupTracksByAlbum(tracks, l10n);
-    var entries = map.entries.toList();
-    if (query.isNotEmpty) {
-      final q = query.toLowerCase();
-      entries = entries.where((e) {
-        final album = e.key.split('|||').first.toLowerCase();
-        final artist = e.key.split('|||').last.toLowerCase();
-        return album.contains(q) || artist.contains(q);
-      }).toList();
-    }
-    entries.sort(
-      (a, b) => a.key
-          .split('|||')
-          .first
-          .toLowerCase()
-          .compareTo(b.key.split('|||').first.toLowerCase()),
-    );
+    final entries = sections.albumEntries;
     if (entries.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -371,16 +286,9 @@ class DeviceSongsContentSliver extends StatelessWidget {
           final artist = e.key.split('|||').length > 1
               ? e.key.split('|||')[1]
               : l10n.browseUnknownArtist;
-          final list = e.value;
-          final thumb = list
-              .firstWhere(
-                (t) => t.localThumbnailPath != null,
-                orElse: () => list.first,
-              )
-              .localThumbnailPath;
-          final isPlayingAlbum = list.any(
-            (t) => t.sourceId == playerState.currentTrack?.sourceId,
-          );
+          final list = e.tracks;
+          final thumb = e.thumbnailPath;
+          final isPlayingAlbum = list.any((t) => t.sourceId == currentSourceId);
           return _CollectionRow(
             key: ValueKey('device-album-glass-$album'),
             title: album,
@@ -396,10 +304,47 @@ class DeviceSongsContentSliver extends StatelessWidget {
     );
   }
 
-  Widget _songs(BuildContext context) {
-    final t = AppColors.of(context);
+  /// Single device-song row policy for the songs and album-detail lists:
+  /// the visible now-playing badge sits beneath the title, the title may
+  /// wrap at large text scale, and inactive rows keep the 48dp options
+  /// target in the trailing slot.
+  Widget _songRow(
+    BuildContext context, {
+    required Track track,
+    required List<Track> queue,
+    required String subtitle,
+    Widget? leadingCustom,
+  }) {
     final l10n = AppLocalizations.of(context);
-    final filtered = filterTracksByQuery(tracks, query);
+    final isPlaying = track.sourceId == currentSourceId;
+    return _glassRow(
+      key: ValueKey('device-song-glass-${track.sourceId}'),
+      child: AppTrackTile(
+        title: track.title,
+        subtitle: subtitle,
+        localThumbnailPath: track.localThumbnailPath,
+        isPlaying: isPlaying,
+        isCached: true,
+        nowPlayingBelowTitle: true,
+        wrapTitleAtLargeTextScale: true,
+        leadingCustom: leadingCustom,
+        trailing: isPlaying
+            ? null
+            : AppIconButton(
+                icon: Icons.more_vert,
+                semanticLabel: l10n.commonTrackOptions,
+                iconSize: 20,
+                filled: false,
+                onPressed: () => onShowOptions(track, queue),
+              ),
+        onTap: () => onPlayTrack(track, queue),
+      ),
+    );
+  }
+
+  Widget _songs(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final filtered = sections.songs;
     if (filtered.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -422,8 +367,6 @@ class DeviceSongsContentSliver extends StatelessWidget {
         itemCount: filtered.length,
         itemBuilder: (context, index) {
           final track = filtered[index];
-          final isPlaying =
-              track.sourceId == playerState.currentTrack?.sourceId;
           final bitrateLabel =
               formatBitrate(track.bitrateKbps, track.audioFormat);
           final subtitleParts = <String>[
@@ -433,29 +376,11 @@ class DeviceSongsContentSliver extends StatelessWidget {
             if (bitrateLabel.isNotEmpty) bitrateLabel,
             formatFileSize(track.fileSizeBytes),
           ];
-          return _glassRow(
-            key: ValueKey('device-song-glass-${track.sourceId}'),
-            child: AppTrackTile(
-              title: track.title,
-              subtitle: subtitleParts.join(' • '),
-              localThumbnailPath: track.localThumbnailPath,
-              isPlaying: isPlaying,
-              isCached: true,
-              trailing: isPlaying
-                  ? Icon(
-                      Icons.equalizer,
-                      color: t.accent,
-                      semanticLabel: l10n.browseNowPlaying,
-                    )
-                  : AppIconButton(
-                      icon: Icons.more_vert,
-                      semanticLabel: l10n.commonTrackOptions,
-                      iconSize: 20,
-                      filled: false,
-                      onPressed: () => onShowOptions(track, filtered),
-                    ),
-              onTap: () => onPlayTrack(track, filtered),
-            ),
+          return _songRow(
+            context,
+            track: track,
+            queue: filtered,
+            subtitle: subtitleParts.join(' • '),
           );
         },
       ),

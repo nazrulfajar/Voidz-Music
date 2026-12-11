@@ -18,7 +18,7 @@ import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_section_header.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../di/library_providers.dart';
 import '../providers/recently_played_provider.dart';
 
@@ -69,16 +69,14 @@ class RecentlyPlayedScreen extends ConsumerWidget {
                         return _History(
                           data: data,
                           onPlayRecent: () {
-                            ref
-                                .read(playerControllerProvider.notifier)
-                                .playTrack(
+                            ref.read(playbackCommandsProvider).playTrack(
                                   data.tracks.first,
                                   queue: data.tracks,
                                 );
                           },
                           onTrackTap: (track) {
                             ref
-                                .read(playerControllerProvider.notifier)
+                                .read(playbackCommandsProvider)
                                 .playTrack(track, queue: data.tracks);
                           },
                         );

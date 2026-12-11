@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/playback/player_state.dart';
+
 import 'player_controller.dart';
 
 /// Live playback position, kept out of [PlayerState].
@@ -37,12 +39,3 @@ final playerProgressProvider = Provider<PlayerProgress>((ref) {
     duration: duration ?? snapshot.$2,
   );
 });
-
-/// Position and duration of the current playback, as rendered by progress
-/// widgets.
-class PlayerProgress {
-  const PlayerProgress({required this.position, required this.duration});
-
-  final Duration position;
-  final Duration duration;
-}

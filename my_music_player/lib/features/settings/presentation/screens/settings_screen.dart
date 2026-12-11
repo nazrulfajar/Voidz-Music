@@ -17,8 +17,9 @@ import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../../cache/presentation/providers/cache_stats_provider.dart';
+import '../../../../shared/providers/cache_stats_provider.dart';
 import '../providers/settings_provider.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 
 /// Settings screen laid out as PLAYBACK, DOWNLOADS, APPEARANCE, ABOUT
 /// (`docs/DESIGN_SYSTEM.md` §6.6, screen 17).
@@ -541,15 +542,20 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed ?? false) {
-      await controller.clearCache();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      final result = await controller.clearCache();
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      result.fold(
+        (failure) => messenger.showSnackBar(
+          SnackBar(content: Text(l10n.settingsCacheClearFailed)),
+        ),
+        (_) => messenger.showSnackBar(
           SnackBar(
             content: Text(l10n.settingsCacheCleared),
             backgroundColor: tokens.raised,
           ),
-        );
-      }
+        ),
+      );
     }
   }
 

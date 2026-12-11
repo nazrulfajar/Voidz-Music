@@ -11,7 +11,8 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../data/repositories/track_repository_impl.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
 
@@ -131,6 +132,13 @@ class QueueView extends ConsumerWidget {
                   color: t.raised,
                   child: Icon(Icons.delete, color: t.textPrimary),
                 ),
+                confirmDismiss: (direction) async {
+                  final confirmed = await _showQueueConfirmDialog(
+                    context,
+                    l10n.queueClearBody(1),
+                  );
+                  return confirmed == true;
+                },
                 onDismissed: (_) {
                   ref
                       .read(playerControllerProvider.notifier)
@@ -174,42 +182,11 @@ class QueueView extends ConsumerWidget {
       return;
     }
     final upNext = state.currentQueue.sublist(currentIndex + 1);
-    final tokens = AppColors.of(context);
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final count = upNext.length;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: tokens.raised,
-        title: Text(
-          l10n.queueClearTitle,
-          style:
-              theme.textTheme.titleMedium?.copyWith(color: tokens.textPrimary),
-        ),
-        content: Text(
-          l10n.queueClearBody(count),
-          style:
-              theme.textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              l10n.commonCancelAction,
-              style: TextStyle(color: tokens.textSecondary),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.delete_outline, size: 18),
-            label: Text(
-              l10n.queueClear,
-              style: TextStyle(color: tokens.textPrimary),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await _showQueueConfirmDialog(
+      context,
+      l10n.queueClearBody(count),
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -237,6 +214,47 @@ class QueueView extends ConsumerWidget {
             controller.addAllToQueue(snapshot);
           },
         ),
+      ),
+    );
+  }
+
+  /// Shared confirmation for destructive queue actions (clear up-next and
+  /// swipe-to-remove), so both ask with the same localized copy and tokens.
+  Future<bool?> _showQueueConfirmDialog(BuildContext context, String body) {
+    final tokens = AppColors.of(context);
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tokens.raised,
+        title: Text(
+          l10n.queueClearTitle,
+          style:
+              theme.textTheme.titleMedium?.copyWith(color: tokens.textPrimary),
+        ),
+        content: Text(
+          body,
+          style:
+              theme.textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              l10n.commonCancelAction,
+              style: TextStyle(color: tokens.textSecondary),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(
+              l10n.queueClear,
+              style: TextStyle(color: tokens.textPrimary),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -473,8 +491,10 @@ class _TrackOptions extends ConsumerWidget {
     final isPlaying =
         ref.read(playerControllerProvider).currentIndex == queueIndex;
 
+    final launcher = ref.read(addToPlaylistLauncherProvider);
     return AppTrackOptionsMenu(
-      track: track,
+      onAddToPlaylist:
+          launcher == null ? null : () => launcher(context, track: track),
       tooltip: l10n.commonTrackOptions,
       likeLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
       onLike: () {

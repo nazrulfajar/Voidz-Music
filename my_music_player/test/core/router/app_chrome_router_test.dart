@@ -8,10 +8,13 @@ import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/presentation/providers/lyrics_provider.dart';
 import 'package:my_music_player/features/lyrics/presentation/screens/lyrics_screen.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
 import 'package:my_music_player/features/player/presentation/widgets/mini_player.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_bottom_nav.dart';
 import 'package:my_music_player/shared/widgets/app_chrome.dart';
 
@@ -98,6 +101,7 @@ void main() {
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref),
         ),
+        ...playbackSeamOverrides,
         currentLyricsProvider.overrideWith(
           (ref) async => Lyrics(
             sourceId: 'router-track',

@@ -43,7 +43,7 @@ void main() {
       expect(tokens.provisional, isFalse);
     });
 
-    test('light values match DESIGN_SYSTEM §0.2 provisional table', () {
+    test('light values match DESIGN_SYSTEM §0.2 table (device-audited #6)', () {
       const tokens = AppGlass.light;
 
       expect(tokens.backgroundBase, const Color(0xFFF4F6F8));
@@ -58,13 +58,13 @@ void main() {
       expect(tokens.bloomWhite, const Color(0x4DFFFFFF));
       expect(tokens.bloomCold, const Color(0xA6B7D6E8));
 
-      expect(tokens.card.fill, const Color(0x99FFFFFF));
-      expect(tokens.card.border, const Color(0x2E0A1018));
+      expect(tokens.card.fill, const Color(0xE6FFFFFF));
+      expect(tokens.card.border, const Color(0x4D0A1018));
       expect(tokens.card.blurSigma, 16);
       expect(tokens.card.shadow, isEmpty);
 
-      expect(tokens.chrome.fill, const Color(0xCCFFFFFF));
-      expect(tokens.chrome.border, const Color(0x1F0A1018));
+      expect(tokens.chrome.fill, const Color(0xF2FFFFFF));
+      expect(tokens.chrome.border, const Color(0x400A1018));
       expect(tokens.chrome.blurSigma, 26);
       final chromeShadow = tokens.chrome.shadow.single;
       expect(chromeShadow.color, const Color(0x1F0A1018));
@@ -76,15 +76,18 @@ void main() {
       expect(tokens.statusError, const Color(0xFFB3263A));
       expect(tokens.statusInfo, const Color(0xFF1F5FA8));
 
-      expect(tokens.provisional, isTrue);
+      // Certified (#6): final 90%/95% fills and Recap hero re-audited
+      // on Vivo in normal light (see app_glass.dart evidence).
+      expect(tokens.provisional, isFalse);
     });
 
     test('light glass stays translucent and borders are tinted, not white', () {
       const tokens = AppGlass.light;
 
-      // Fills must let the aurora through while keeping dark text readable.
-      expect(tokens.card.fill.a, lessThanOrEqualTo(0.6));
-      expect(tokens.chrome.fill.a, lessThanOrEqualTo(0.8));
+      // Fills stay translucent (90%/95% white) so the blurred backdrop
+      // still contributes, while separating from the gradient stops.
+      expect(tokens.card.fill.a, lessThanOrEqualTo(230 / 255));
+      expect(tokens.chrome.fill.a, lessThanOrEqualTo(242 / 255));
 
       // Borders use the cold ink tint; pure white disappears on #FFFFFF.
       expect(tokens.card.border, isNot(Colors.white));
@@ -162,6 +165,99 @@ void main() {
         _contrastRatio(AppColors.light.textSecondary, subtleComposite),
         greaterThanOrEqualTo(4.5),
       );
+    });
+
+    test('light boundaries stay visible on every gradient stop (#6)', () {
+      // Device audit (#6): the provisional hairlines washed out on the
+      // near-white gradient (card border 1.48:1, chrome 1.29:1, subtle chip
+      // 1.24:1). Boundaries must stay clearly visible over every stop.
+      for (final stop in AppGlass.light.gradientStops) {
+        final card = Color.alphaBlend(AppGlass.light.card.fill, stop);
+        final chrome = Color.alphaBlend(AppGlass.light.chrome.fill, stop);
+        final selected =
+            Color.alphaBlend(AppGlass.light.chipSelectedFill, stop);
+        final subtle = Color.alphaBlend(AppGlass.light.chipSubtleFill, stop);
+
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.card.border, card),
+            card,
+          ),
+          greaterThanOrEqualTo(1.9),
+          reason: 'card border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chrome.border, chrome),
+            chrome,
+          ),
+          greaterThanOrEqualTo(1.7),
+          reason: 'chrome border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chipSelectedBorder, selected),
+            selected,
+          ),
+          greaterThanOrEqualTo(1.9),
+          reason: 'selected chip border over $stop',
+        );
+        expect(
+          _contrastRatio(
+            Color.alphaBlend(AppGlass.light.chipSubtleBorder, subtle),
+            subtle,
+          ),
+          greaterThanOrEqualTo(1.5),
+          reason: 'subtle chip border over $stop',
+        );
+      }
+    });
+
+    test('light secondary text holds AA over the cold bloom centre (#6)', () {
+      // Worst real composite: card/chrome over the bloomCold centre painted
+      // on the darkest gradient stop, not just the bare stop.
+      final background = Color.alphaBlend(
+        AppGlass.light.bloomCold,
+        AppGlass.light.gradientStops.last,
+      );
+      final card = Color.alphaBlend(AppGlass.light.card.fill, background);
+      final chrome = Color.alphaBlend(AppGlass.light.chrome.fill, background);
+
+      expect(
+        _contrastRatio(AppColors.light.textSecondary, card),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrastRatio(AppColors.light.textSecondary, chrome),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    test('light fills separate from the darker gradient stops (#6)', () {
+      // Regression floor at the stops the device audit sampled (rendered
+      // fill/outside was ~1.14-1.16:1 at 60%/80% white). Decorative
+      // separation only — not an AA target; the device gate decides.
+      // The pure-white top stop stays border-defined (fill ratio 1.0).
+      for (final stop in AppGlass.light.gradientStops.skip(1)) {
+        final card = Color.alphaBlend(AppGlass.light.card.fill, stop);
+        final chrome = Color.alphaBlend(AppGlass.light.chrome.fill, stop);
+        expect(
+          _contrastRatio(card, stop),
+          greaterThan(1.10),
+          reason: 'card fill over $stop',
+        );
+        expect(
+          _contrastRatio(chrome, stop),
+          greaterThan(1.10),
+          reason: 'chrome fill over $stop',
+        );
+      }
+      // Frosted rows composite over the opaque surface token.
+      final frostedCard = AppGlass.light.card.frostedFill(
+        const Color(0xFFEEEEEB),
+      );
+      expect(_contrastRatio(frostedCard, const Color(0xFFE6EBF1)),
+          greaterThan(1.10));
     });
 
     test('light blur inherits the dark recipe until the audit completes', () {

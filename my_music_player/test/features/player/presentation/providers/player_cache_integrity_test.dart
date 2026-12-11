@@ -6,32 +6,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart'
+    show mergeTrackForSave;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import 'fakes.dart';
 
 class _StubApiService extends FakeApiService {
   @override
-  Future<Map<String, dynamic>> resolve(
+  Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
   }) async {
-    return {
-      'stream_url': 'https://stream.example/$sourceId?q=$quality',
-      'format': 'opus',
-      'file_size_bytes': 300000,
-      'headers': {'User-Agent': 'stub-agent'},
-    };
+    return ResolvedStream(
+      streamUrl: 'https://stream.example/$sourceId?q=$quality',
+      format: 'opus',
+      fileSizeBytes: 300000,
+      headers: const {'User-Agent': 'stub-agent'},
+    );
   }
 }
 
@@ -76,7 +80,7 @@ void main() {
   });
 
   Future<void> build({
-    required AppSettingsModel settings,
+    required AppSettings settings,
     required bool online,
   }) async {
     container = ProviderContainer(
@@ -85,6 +89,7 @@ void main() {
         apiServiceProvider.overrideWithValue(api),
         trackRepositoryProvider.overrideWithValue(trackRepo),
         cacheDownloadServiceProvider.overrideWithValue(cacheService),
+        playbackCacheTargetsProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(online)),
@@ -96,11 +101,12 @@ void main() {
     await container.read(appSettingsProvider.future);
   }
 
-  AppSettingsModel settingsWithHighQuality() {
-    return AppSettingsModel()
-      ..preferredAudioQuality = AudioQuality.high
-      ..autoCacheEnabled = true
-      ..wifiOnlyDownload = false;
+  AppSettings settingsWithHighQuality() {
+    return const AppSettings(
+      preferredAudioQuality: AudioQuality.high,
+      autoCacheEnabled: true,
+      wifiOnlyDownload: false,
+    );
   }
 
   Future<(Track, File)> seedCachedTrack() async {

@@ -6,22 +6,23 @@ import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/router/app_router.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/recently_played_provider.dart';
 import 'package:my_music_player/features/library/presentation/screens/library_screen.dart';
 import 'package:my_music_player/features/library/presentation/screens/recently_played_screen.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
+import 'package:my_music_player/shared/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../player/presentation/providers/fakes.dart';
 
@@ -68,9 +69,10 @@ void main() {
           FakeCacheDownloadService(),
         ),
         queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
+        ...playbackSeamOverrides,
         playlistRepositoryProvider.overrideWithValue(repo),
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         recentlyPlayedNowProvider.overrideWithValue(DateTime(2026, 11, 2, 12)),
         ...extra,

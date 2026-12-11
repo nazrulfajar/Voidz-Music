@@ -4,15 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -58,6 +61,7 @@ Future<_TestPlayerController> _pumpQueue(
   List<Track>? tracks,
   ThemeMode themeMode = ThemeMode.dark,
   double textScale = 1.0,
+  AddToPlaylistLauncher? addToPlaylistLauncher,
 }) async {
   final audio = FakeAudioPlayerService();
   final trackRepo = FakeTrackRepository();
@@ -83,6 +87,10 @@ Future<_TestPlayerController> _pumpQueue(
         appSettingsProvider.overrideWith(
           (ref) => const Stream.empty(),
         ),
+        if (addToPlaylistLauncher != null)
+          addToPlaylistLauncherProvider.overrideWithValue(
+            addToPlaylistLauncher,
+          ),
         playerControllerProvider.overrideWith((ref) {
           controller = _TestPlayerController(
             audio,
@@ -174,5 +182,76 @@ void main() {
 
     final title = tester.widget<Text>(find.text('Track 1'));
     expect(title.style?.color, AppColors.light.accent);
+  });
+
+  testWidgets('queue add-to-playlist uses the shared launcher provider',
+      (tester) async {
+    Track? launchedTrack;
+    List<Track>? launchedTracks;
+    var calls = 0;
+    await _pumpQueue(
+      tester,
+      addToPlaylistLauncher: (context, {track, tracks}) {
+        calls++;
+        launchedTrack = track;
+        launchedTracks = tracks;
+      },
+    );
+
+    await tester.tap(find.bySemanticsLabel('Track options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to playlist'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 1);
+    expect(launchedTrack?.sourceId, '1');
+    expect(launchedTracks, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('queue add-to-playlist entry is absent without a launcher',
+      (tester) async {
+    final controller = await _pumpQueue(tester);
+
+    await tester.tap(find.bySemanticsLabel('Track options').first);
+    await tester.pumpAndSettle();
+
+    // Bound actions stay; the unavailable one is absent, not a no-op tap.
+    expect(find.text('Add to playlist'), findsNothing);
+    expect(find.text('Remove from queue'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('queue swipe asks before removing and cancel keeps the row',
+      (tester) async {
+    final controller = await _pumpQueue(tester);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Track 2'), findsOneWidget);
+    expect(controller.removeCalls, 0);
+
+    await tester.drag(find.text('Track 2'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.removeCalls, 1);
+    expect(controller.lastRemovedIndex, 1);
+    expect(tester.takeException(), isNull);
   });
 }

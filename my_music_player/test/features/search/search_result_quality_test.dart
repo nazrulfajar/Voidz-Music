@@ -4,17 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -38,29 +42,39 @@ const _longTrack = Track(
   source: TrackSource.youtube,
 );
 
-const _songMap = <String, dynamic>{
-  'result_type': 'song',
-  'source_id': 'yt-one-more-time',
-  'title': 'One More Time',
-  'artist': 'Daft Punk',
-  'duration_ms': 200000,
-  'source': 'youtube',
-};
+const _songResult = SearchSongResult(
+  TrackSearchResult(
+    sourceId: 'yt-one-more-time',
+    title: 'One More Time',
+    artist: 'Daft Punk',
+    durationMs: 200000,
+  ),
+);
 
-const _albumMap = <String, dynamic>{
-  'result_type': 'album',
-  'browse_id': 'album-discovery',
-  'title': 'Discovery',
-  'artist': 'Daft Punk',
-  'year': '2001',
-};
+const _albumResult = SearchAlbumResult(
+  AlbumSummaryDto(
+    browseId: 'album-discovery',
+    title: 'Discovery',
+    artist: 'Daft Punk',
+    year: '2001',
+  ),
+);
 
-const _artistMap = <String, dynamic>{
-  'result_type': 'artist',
-  'browse_id': 'artist-daft-punk',
-  'name': 'Daft Punk',
-  'subscribers': '10M subscribers',
-};
+const _artistResult = SearchArtistResult(
+  ArtistSummaryDto(
+    browseId: 'artist-daft-punk',
+    name: 'Daft Punk',
+    subscribers: '10M subscribers',
+  ),
+);
+
+const _playlistResult = SearchPlaylistResult(
+  PlaylistSummaryDto(
+    browseId: 'playlist-chill-mix',
+    title: 'Chill Mix',
+    author: 'Voidz Radio',
+  ),
+);
 
 Future<ProviderContainer> _pumpSearch(
   WidgetTester tester, {
@@ -74,21 +88,21 @@ Future<ProviderContainer> _pumpSearch(
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
+  when(() => historyController.watch())
+      .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
       searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
-      searchHistoryProvider.overrideWith(
-        (ref) => Stream.value(const <SearchHistoryModel>[]),
-      ),
       searchHistoryRepositoryProvider.overrideWith(
         (ref) => historyController,
       ),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => Stream.value(const AppSettings()),
       ),
       audioPlayerServiceProvider.overrideWithValue(FakeAudioPlayerService()),
       apiServiceProvider.overrideWithValue(FakeApiService()),
@@ -142,7 +156,7 @@ void main() {
     try {
       await _pumpSearch(
         tester,
-        results: [_songMap, _albumMap, _artistMap],
+        results: [_songResult, _albumResult, _artistResult],
       );
 
       expect(find.text('3 results'), findsOneWidget);
@@ -181,11 +195,29 @@ void main() {
     expect(find.text('2 tracks'), findsNothing);
   });
 
+  testWidgets('playlist results keep author, zero count, and semantics',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpSearch(tester, results: [_playlistResult]);
+
+      expect(find.text('Playlist • Voidz Radio • 0'), findsOneWidget);
+
+      final playlist = find.bySemanticsLabel(
+        'Playlist, Chill Mix, by Voidz Radio',
+      );
+      expect(playlist, findsOneWidget);
+      expect(tester.getSize(playlist).height, greaterThanOrEqualTo(48));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('mixed top results survive text scale 2.0 without overflow',
       (tester) async {
     await _pumpSearch(
       tester,
-      results: [_songMap, _albumMap, _artistMap],
+      results: [_songResult, _albumResult, _artistResult],
       textScale: 2.0,
     );
 

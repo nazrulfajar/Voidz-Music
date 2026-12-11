@@ -1,19 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import 'fakes.dart';
 
@@ -56,10 +56,11 @@ void main() {
         apiServiceProvider.overrideWithValue(api),
         trackRepositoryProvider.overrideWithValue(trackRepo),
         cacheDownloadServiceProvider.overrideWithValue(cacheService),
+        playbackCacheTargetsProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
       ],
     );
@@ -289,12 +290,12 @@ void main() {
       expect(controller.state.currentIndex, 1);
       expect(controller.state.currentTrack?.sourceId, 'a');
       expect(controller.state.isShuffleEnabled, isTrue);
-      expect(controller.state.loopMode, LoopMode.all);
+      expect(controller.state.loopMode, RepeatMode.all);
       expect(audio.startPlaylistCalls, 1);
       expect(audio.playCalls, 0);
       expect(audio.player.sequenceLength, 3);
       expect(audio.player.currentIndex, 1);
-      expect(audio.lastRepeatMode, LoopMode.all);
+      expect(audio.lastRepeatMode, RepeatMode.all);
 
       await controller.saveQueueState();
 
@@ -305,6 +306,28 @@ void main() {
       );
       expect(queueRepo.lastState?.autoQueueIds, 'c');
       expect(queueRepo.lastState?.currentTrackId, 'a');
+    });
+
+    test('toggleRepeat cycles state and engine repeat together', () async {
+      await seedQueue(
+        tracks: [_track('a'), _track('b')],
+        currentId: 'a',
+      );
+      expect(controller.state.loopMode, RepeatMode.off);
+
+      await controller.toggleRepeat();
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.all);
+      expect(audio.lastRepeatMode, RepeatMode.all);
+
+      await controller.toggleRepeat();
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.one);
+      expect(audio.lastRepeatMode, RepeatMode.one);
+
+      audio.player.setRepeatModeValue(RepeatMode.off);
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.off);
     });
 
     test('restores a queue with no current track without starting playback',

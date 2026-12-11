@@ -6,21 +6,18 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
-import '../../../../features/library/presentation/providers/downloaded_provider.dart';
-import '../../../../features/lyrics/di/lyrics_providers.dart';
-import '../../../../features/player/di/player_providers.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/providers/cache_revision_provider.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../../features/player/presentation/providers/player_controller.dart';
+import '../../di/cache_providers.dart' show cacheManagerProvider;
 import '../../domain/usecases/cache_manager.dart';
 import 'thumbnail_artwork_store.dart';
-
-// Compatibility re-export for importers that wave A may not touch
-// (blocked by files owned by another session); remove in wave B.
-export '../../di/cache_providers.dart' show cacheDownloadServiceProvider;
 
 /// Fresh stream location returned by a retry re-resolve.
 class _RefreshedStream {
@@ -41,12 +38,18 @@ class _CacheTransferException implements Exception {
   String toString() => 'CacheTransferException: $message';
 }
 
-class CacheDownloadService {
+/// Optional post-commit silent lyrics prefetch injected by the
+/// composition root. Returns a [Failure] to log, or null on success;
+/// lyrics storage and network policy stay with the lyrics feature.
+typedef SilentLyricsPrefetch = Future<Failure?> Function(Track track);
+
+class CacheDownloadService implements PlaybackCacheTargets {
   CacheDownloadService(
     this._ref, {
     Dio? dio,
     Future<Directory> Function()? cacheDirectory,
     Map<String, String>? Function(String sourceId)? headersFor,
+    SilentLyricsPrefetch? prefetchLyrics,
     Duration Function(int attempt)? retryBackoff,
   })  : _dio = dio ??
             Dio(BaseOptions(
@@ -56,6 +59,7 @@ class CacheDownloadService {
             )),
         _cacheDirectory = cacheDirectory ?? getCacheDir,
         _headersForOverride = headersFor,
+        _prefetchLyrics = prefetchLyrics,
         _retryBackoffOverride = retryBackoff {
     _cacheManager = _ref.read(cacheManagerProvider);
   }
@@ -64,6 +68,7 @@ class CacheDownloadService {
   final Ref _ref;
   final Future<Directory> Function() _cacheDirectory;
   final Map<String, String>? Function(String sourceId)? _headersForOverride;
+  final SilentLyricsPrefetch? _prefetchLyrics;
   final Duration Function(int attempt)? _retryBackoffOverride;
   final Map<String, CancelToken> _activeDownloads = {};
   final Map<String, Future<bool>> _runningTasks = {};
@@ -72,8 +77,10 @@ class CacheDownloadService {
   bool _pumpRequested = false;
   late final CacheManager _cacheManager;
 
+  @override
   bool isDownloading(String trackId) => _activeDownloads.containsKey(trackId);
 
+  @override
   void setTargetTracks(List<Track> targets) {
     // Deduplicate by sourceId to avoid duplicate downloads
     final seen = <String>{};
@@ -174,7 +181,9 @@ class CacheDownloadService {
   Map<String, String>? _headersFor(String sourceId) {
     final override = _headersForOverride;
     if (override != null) return override(sourceId);
-    return _ref.read(playerControllerProvider.notifier).getHeaders(sourceId);
+    // Lazily resolved on first use: reading the playback seam eagerly
+    // would cycle through the player controller that owns this service.
+    return _ref.read(playbackHeadersProvider)(sourceId);
   }
 
   Duration _retryBackoff(int attempt) {
@@ -195,28 +204,20 @@ class CacheDownloadService {
   Future<_RefreshedStream?> _refreshStream(Track track, String? quality) async {
     try {
       final api = _ref.read(apiServiceProvider);
-      final fresh = await api.resolve(
+      final fresh = await api.resolveStream(
         track.sourceId,
         source: track.source.name,
         quality: quality ?? 'medium',
       );
-      final newUrl = fresh['stream_url'] as String?;
-      if (newUrl == null || newUrl.isEmpty) return null;
-      final rawHeaders = fresh['headers'];
-      final headers = rawHeaders == null
-          ? null
-          : (rawHeaders as Map).map<String, String>(
-              (key, value) => MapEntry(key.toString(), value.toString()),
-            );
       return _RefreshedStream(
-        newUrl,
-        headers,
+        fresh.streamUrl,
+        fresh.headers,
         track.copyWith(
-          streamUrl: newUrl,
-          streamUrlExpiresAt: DateTime.tryParse(fresh['expires_at'] ?? ''),
-          audioFormat: fresh['format'] ?? track.audioFormat,
-          bitrateKbps: fresh['bitrate_kbps'] ?? track.bitrateKbps,
-          fileSizeBytes: fresh['file_size_bytes'] ?? track.fileSizeBytes,
+          streamUrl: fresh.streamUrl,
+          streamUrlExpiresAt: fresh.expiresAt,
+          audioFormat: fresh.format ?? track.audioFormat,
+          bitrateKbps: fresh.bitrateKbps ?? track.bitrateKbps,
+          fileSizeBytes: fresh.fileSizeBytes ?? track.fileSizeBytes,
         ),
       );
     } catch (e) {
@@ -530,20 +531,19 @@ class CacheDownloadService {
     appLogger.d('Successfully cached track: ${track.title} '
         '(${(size / 1024 / 1024).toStringAsFixed(1)} MB)');
 
-    _ref.invalidate(downloadedTracksProvider);
+    // Post-commit: the metadata write above succeeded. Still before
+    // eviction, preserving the previous invalidate-before-eviction order.
+    _ref.read(cacheRevisionProvider.notifier).state++;
     await _cacheManager.checkAndEvictCache();
 
     // Lyrics caching is a silent extra; it must never fail the download.
-    if (!cancelToken.isCancelled) {
+    final prefetchLyrics = _prefetchLyrics;
+    if (!cancelToken.isCancelled && prefetchLyrics != null) {
       try {
-        final lyricsRepo = _ref.read(lyricsRepositoryProvider);
-        final lyrics = await lyricsRepo.getLyrics(
-            track.sourceId, track.title, track.artist);
-        lyrics.fold(
-          (failure) =>
-              appLogger.d('Silent lyrics cache failed: ${failure.message}'),
-          (_) {},
-        );
+        final failure = await prefetchLyrics(track);
+        if (failure != null) {
+          appLogger.d('Silent lyrics cache failed: ${failure.message}');
+        }
       } catch (e) {
         appLogger.d('Silent lyrics cache failed: $e');
       }

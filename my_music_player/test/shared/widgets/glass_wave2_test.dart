@@ -13,11 +13,14 @@ import 'package:my_music_player/features/home/presentation/providers/mood_mix_pr
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/widgets/mini_player.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_bottom_nav.dart';
 import 'package:my_music_player/shared/widgets/app_chrome.dart';
 import 'package:my_music_player/shared/widgets/bottom_nav_scaffold.dart';
@@ -143,7 +146,7 @@ Future<void> _pumpShell(
     ProviderScope(
       overrides: [
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(
@@ -235,6 +238,7 @@ Future<void> _pumpHome(
             ref,
           ),
         ),
+        ...playbackSeamOverrides,
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
       ],
       child: MaterialApp.router(
@@ -304,7 +308,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('resolves the provisional light gradient', (tester) async {
+    testWidgets('resolves the light gradient', (tester) async {
       await pumpApp(
         tester,
         const GlassBackground(),
@@ -510,12 +514,12 @@ void main() {
       expect(AppGlass.dark.chipSubtleBorder, const Color(0x14FFFFFF));
     });
 
-    test('light selected and subtle chips expose provisional values', () {
+    test('light selected and subtle chips expose audited values (#6)', () {
       expect(AppGlass.light.chipSelectedFill, const Color(0xD9FFFFFF));
-      expect(AppGlass.light.chipSelectedBorder, const Color(0x2E0A1018));
+      expect(AppGlass.light.chipSelectedBorder, const Color(0x4D0A1018));
       expect(AppGlass.light.chipSubtleFill, const Color(0xCCFFFFFF));
-      expect(AppGlass.light.chipSubtleBorder, const Color(0x1A0A1018));
-      expect(AppGlass.light.provisional, isTrue);
+      expect(AppGlass.light.chipSubtleBorder, const Color(0x330A1018));
+      expect(AppGlass.light.provisional, isFalse);
     });
   });
 }

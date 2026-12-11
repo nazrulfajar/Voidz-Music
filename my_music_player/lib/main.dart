@@ -13,23 +13,42 @@ import 'core/router/app_router.dart';
 import 'core/utils/app_logger.dart';
 import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
+import 'shared/providers/add_to_playlist_provider.dart';
+import 'shared/providers/cache_maintenance_provider.dart';
+import 'shared/providers/track_repository_provider.dart';
+import 'shared/providers/cache_stats_provider.dart';
+import 'shared/playback/playback_providers.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
+import 'features/library/di/library_providers.dart';
+import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
+import 'features/cache/di/cache_providers.dart';
+import 'features/cache/domain/usecases/cache_manager.dart'
+    show defaultMaxCacheSizeBytes;
+import 'features/cache/domain/usecases/get_cache_stats.dart';
+import 'features/lyrics/di/lyrics_providers.dart';
 import 'features/settings/data/database_schema_migration.dart';
+import 'features/settings/data/cache_migration.dart';
 import 'features/player/data/datasources/audio_player_service.dart';
 import 'shared/data/models/track_model.dart';
 import 'features/player/data/models/queue_state_model.dart';
 import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
-import 'features/settings/presentation/providers/settings_provider.dart';
+import 'core/errors/repository_guard.dart';
+import 'features/settings/di/settings_providers.dart';
+import 'features/settings/presentation/providers/settings_provider.dart'
+    show themeModeProvider;
+import 'shared/providers/app_settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
+import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
-import 'features/library/data/models/play_history_model.dart';
+import 'shared/data/models/play_history_model.dart';
 import 'features/search/data/models/search_history_model.dart';
-import 'features/player/data/repositories/track_repository_impl.dart';
+import 'features/player/data/repositories/track_repository_impl.dart'
+    show TrackRepositoryImpl;
 import 'features/cache/data/datasources/thumbnail_upgrade_service.dart';
 import 'core/providers/isar_provider.dart';
 import 'core/network/local_proxy_server.dart';
@@ -63,6 +82,107 @@ Locale? resolveAppLocale(
       return const Locale('id');
   }
 }
+
+/// Production bindings for the shared playback seam.
+///
+/// Each override watches the one existing `playerControllerProvider`, so
+/// the shared state/commands/headers providers delegate to the same
+/// controller instance — no second notifier, no mirrored state. Progress
+/// delegates the same way to the existing `playerProgressProvider`.
+/// Cache targets delegate to the one existing cache download service,
+/// so there is still a single downloads owner. The history sink
+/// delegates to the one existing library playlist repository, folding
+/// its failure through `orThrow` exactly as the player controller did,
+/// so the recorder still logs it and bumps the history revisions.
+/// Tests that stub `playerControllerProvider` spread this list to drive
+/// the seam through their stub.
+final List<Override> playbackSeamOverrides = [
+  playbackStateProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider),
+  ),
+  playbackProgressProvider.overrideWith(
+    (ref) => ref.watch(playerProgressProvider),
+  ),
+  playbackCommandsProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier),
+  ),
+  playbackHeadersProvider.overrideWith(
+    (ref) => ref.watch(playerControllerProvider.notifier).getHeaders,
+  ),
+  playbackCacheTargetsProvider.overrideWith(
+    (ref) => ref.watch(cacheDownloadServiceProvider),
+  ),
+  playHistorySinkProvider.overrideWith((ref) {
+    final playlistRepository = ref.watch(playlistRepositoryProvider);
+    return (sourceId) async {
+      (await playlistRepository.addToPlayHistory(sourceId)).orThrow();
+    };
+  }),
+];
+
+/// Production binding for the cache feature's silent lyrics prefetch.
+///
+/// The cache owns only the nullable [silentLyricsPrefetchProvider] slot;
+/// this composition-root override binds it to the one real
+/// `lyricsRepositoryProvider`, folding its `Either` to a loggable
+/// `Failure?` so the cache download path stays lyrics-agnostic.
+final silentLyricsPrefetchOverride =
+    silentLyricsPrefetchProvider.overrideWith((ref) {
+  final lyricsRepository = ref.watch(lyricsRepositoryProvider);
+  return (track) async {
+    final lyrics = await lyricsRepository.getLyrics(
+      track.sourceId,
+      track.title,
+      track.artist,
+    );
+    return lyrics.fold((failure) => failure, (_) => null);
+  };
+});
+
+/// Production binding for the shared read-only settings seam.
+///
+/// Delegates to the one existing typed SettingsRepository.watch
+/// stream: orThrow surfaces a typed failure as AsyncError while
+/// cancellation propagates untouched. The shared provider identity
+/// itself stays write-free; settings writes remain on the settings
+/// feature's private controller.
+/// Production binding for the shared cache-maintenance seam.
+///
+/// Delegates to the one existing `cacheManagerProvider`, so typed
+/// external callers (settings clear-all, downloaded-row removal) act on
+/// the identical manager the cache feature evicts with — no second
+/// manager, and the shared provider identity stays feature-free.
+final cacheMaintenanceOverride = cacheMaintenanceProvider.overrideWith(
+  (ref) => ref.watch(cacheManagerProvider),
+);
+
+final appSettingsOverride = appSettingsProvider.overrideWith((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watch()
+      .map((result) => result.orThrow());
+});
+
+/// Production binding for the shared read-only cache-stats seam.
+///
+/// Delegates to the cache-owned GetCacheStats loader: the live
+/// settings quota and the injected file probe are read exactly as
+/// the former cache presentation provider read them, orThrow
+/// surfaces a typed failure as AsyncError, and cancellation
+/// propagates untouched. The shared provider identity stays
+/// read-only; cache clearing/removal stays on the cache feature.
+final cacheStatsOverride = cacheStatsProvider.overrideWith((ref) async {
+  final trackRepository = ref.watch(trackRepositoryProvider);
+  int maxCacheSizeBytes() =>
+      ref.read(appSettingsProvider).value?.maxCacheSizeBytes ??
+      defaultMaxCacheSizeBytes;
+  return (await GetCacheStats(
+    trackRepository,
+    maxCacheSizeBytes: maxCacheSizeBytes,
+    fileProbe: ref.read(cacheFileProbeProvider),
+  )())
+      .orThrow();
+});
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -197,9 +317,17 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        ...playbackSeamOverrides,
+        silentLyricsPrefetchOverride,
+        appSettingsOverride,
+        cacheMaintenanceOverride,
+        cacheStatsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
+        addToPlaylistLauncherProvider.overrideWithValue(
+          showAddToPlaylistSheet,
+        ),
       ],
       child: const MainApp(),
     ),

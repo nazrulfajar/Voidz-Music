@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/device_songs_provider.dart';
+import '../../../../shared/providers/device_songs_provider.dart';
+import '../../../../shared/providers/library_revision_provider.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../../domain/repositories/playlist_repository.dart';
@@ -10,6 +11,7 @@ import 'downloaded_provider.dart';
 import 'playlist_detail_provider.dart';
 
 final allPlaylistsProvider = FutureProvider<List<Playlist>>((ref) async {
+  ref.watch(libraryRevisionProvider);
   final repo = ref.watch(playlistRepositoryProvider);
 
   final virtuals = [
@@ -60,4 +62,25 @@ final libraryTrackTotalProvider = FutureProvider<int>((ref) async {
   addAll(await ref.watch(downloadedTracksProvider.future));
 
   return sourceIds.length;
+});
+
+/// True when the library has no user content yet: no user playlist, no liked
+/// tracks, no local songs, no cache and no listening history.
+///
+/// Derived from provider state only. Reading the providers performs the I/O;
+/// this provider never touches storage during widget `build()`.
+final libraryFirstRunProvider = Provider<bool>((ref) {
+  final playlists = ref.watch(allPlaylistsProvider).valueOrNull;
+  if (playlists == null) return false;
+  final deviceSongs = ref.watch(deviceSongsProvider).valueOrNull;
+  final hasUserPlaylist = playlists.any((playlist) => !playlist.isSystem);
+  int systemTrackCount(String name) => playlists
+      .where((playlist) => playlist.isSystem && playlist.name == name)
+      .fold<int>(0, (sum, playlist) => sum + playlist.trackCount);
+
+  return !hasUserPlaylist &&
+      (deviceSongs?.isEmpty ?? true) &&
+      systemTrackCount('Liked Songs') == 0 &&
+      systemTrackCount('Downloaded') == 0 &&
+      systemTrackCount('Recently Played') == 0;
 });

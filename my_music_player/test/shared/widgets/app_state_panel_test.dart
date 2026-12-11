@@ -8,8 +8,8 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
-import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
-import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
+import 'package:my_music_player/shared/domain/entities/cache_stats.dart';
+import 'package:my_music_player/shared/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/home/domain/entities/daily_mix.dart';
 import 'package:my_music_player/features/home/presentation/providers/home_provider.dart';
 import 'package:my_music_player/features/home/presentation/providers/mood_mix_provider.dart';
@@ -22,13 +22,16 @@ import 'package:my_music_player/features/lyrics/domain/entities/lyrics.dart';
 import 'package:my_music_player/features/lyrics/presentation/providers/lyrics_provider.dart';
 import 'package:my_music_player/features/lyrics/presentation/widgets/lyrics_view.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/shared/providers/device_songs_provider.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
@@ -322,8 +325,9 @@ void main() {
               playerControllerProvider.overrideWith(
                 (ref) => _StubPlayerController(ref, PlayerState()),
               ),
+              ...playbackSeamOverrides,
               appSettingsProvider.overrideWith(
-                (ref) => const Stream<AppSettingsModel>.empty(),
+                (ref) => const Stream<AppSettings>.empty(),
               ),
             ],
             child: const HomeScreen(),
@@ -444,8 +448,9 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, PlayerState()),
             ),
+            ...playbackSeamOverrides,
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
           ],
           child: const DeviceSongsScreen(),
@@ -487,8 +492,9 @@ void main() {
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, PlayerState()),
             ),
+            ...playbackSeamOverrides,
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
           ],
           child: const DeviceSongsScreen(),
@@ -508,11 +514,12 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(ref, _playerState()),
             ),
+            ...playbackSeamOverrides,
             currentLyricsProvider.overrideWith((ref) async {
               loads++;
               return Lyrics(
@@ -552,7 +559,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith((ref) {
               controller = _RecordingPlayerController(
@@ -594,7 +601,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith(
               (ref) => _StubPlayerController(
