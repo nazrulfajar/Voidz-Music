@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/repository_guard.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
-import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../di/cache_providers.dart';
 import '../../domain/entities/cache_stats.dart';
 import '../../domain/usecases/cache_manager.dart';
@@ -14,9 +15,10 @@ final cacheStatsProvider = FutureProvider<CacheStats>((ref) async {
   int maxCacheSizeBytes() =>
       ref.read(appSettingsProvider).value?.maxCacheSizeBytes ??
       defaultMaxCacheSizeBytes;
-  return GetCacheStats(
+  return (await GetCacheStats(
     trackRepository,
     maxCacheSizeBytes: maxCacheSizeBytes,
     fileProbe: ref.read(cacheFileProbeProvider),
-  )();
+  )())
+      .orThrow();
 });
