@@ -21,6 +21,7 @@ import 'package:my_music_player/features/settings/presentation/providers/setting
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/library_revision_provider.dart';
 import 'package:my_music_player/shared/providers/play_history_revision_provider.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 
 import 'fakes.dart';
 
@@ -135,6 +136,7 @@ void main() {
         apiServiceProvider.overrideWithValue(api),
         trackRepositoryProvider.overrideWithValue(trackRepo),
         cacheDownloadServiceProvider.overrideWithValue(cacheService),
+        playbackCacheTargetsProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),

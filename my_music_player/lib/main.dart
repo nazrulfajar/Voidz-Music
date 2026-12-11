@@ -85,6 +85,8 @@ Locale? resolveAppLocale(
 /// the shared state/commands/headers providers delegate to the same
 /// controller instance — no second notifier, no mirrored state. Progress
 /// delegates the same way to the existing `playerProgressProvider`.
+/// Cache targets delegate to the one existing cache download service,
+/// so there is still a single downloads owner.
 /// Tests that stub `playerControllerProvider` spread this list to drive
 /// the seam through their stub.
 final List<Override> playbackSeamOverrides = [
@@ -99,6 +101,9 @@ final List<Override> playbackSeamOverrides = [
   ),
   playbackHeadersProvider.overrideWith(
     (ref) => ref.watch(playerControllerProvider.notifier).getHeaders,
+  ),
+  playbackCacheTargetsProvider.overrideWith(
+    (ref) => ref.watch(cacheDownloadServiceProvider),
   ),
 ];
 

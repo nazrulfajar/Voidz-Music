@@ -27,7 +27,6 @@ import '../../../../shared/providers/library_revision_provider.dart';
 import '../../../../shared/providers/play_history_revision_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 
-import '../../../cache/data/datasources/cache_download_service.dart';
 import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
@@ -46,9 +45,9 @@ final playerControllerProvider =
   final audioService = ref.read(audioPlayerServiceProvider);
   final apiService = ref.read(apiServiceProvider);
   final trackRepo = ref.read(trackRepositoryProvider);
-  final cacheDownloadService = ref.read(cacheDownloadServiceProvider);
+  final cacheTargets = ref.read(playbackCacheTargetsProvider);
   return PlayerController(
-      audioService, apiService, trackRepo, cacheDownloadService, ref);
+      audioService, apiService, trackRepo, cacheTargets, ref);
 });
 
 class PlayerController extends StateNotifier<PlayerState>
@@ -56,7 +55,7 @@ class PlayerController extends StateNotifier<PlayerState>
   final AudioPlayerService _audioService;
   final ApiService _apiService;
   final TrackRepository _trackRepo;
-  final CacheDownloadService _cacheDownloadService;
+  final PlaybackCacheTargets _cacheTargets;
   final Ref _ref;
 
   PlayQueue _queue = PlayQueue();
@@ -93,7 +92,7 @@ class PlayerController extends StateNotifier<PlayerState>
   bool _isStale(int sessionId) => _disposed || !_isCurrentSession(sessionId);
 
   PlayerController(this._audioService, this._apiService, this._trackRepo,
-      this._cacheDownloadService, this._ref)
+      this._cacheTargets, this._ref)
       : super(PlayerState()) {
     _historyRecorder = PlayHistoryRecorder(
       trackRepository: _trackRepo,
@@ -513,10 +512,10 @@ class PlayerController extends StateNotifier<PlayerState>
     final candidates = planner.candidates(
       queueTracks: _queue.tracks,
       currentIndex: _queue.currentIndex,
-      isDownloading: _cacheDownloadService.isDownloading,
+      isDownloading: _cacheTargets.isDownloading,
     );
     if (candidates.isEmpty) {
-      _cacheDownloadService.setTargetTracks([]);
+      _cacheTargets.setTargetTracks([]);
       return;
     }
     // Single DB hit via batch: the quality policy needs the persisted copy.
@@ -532,7 +531,7 @@ class PlayerController extends StateNotifier<PlayerState>
       preferredQuality: settings?.preferredAudioQuality.name ?? 'medium',
     );
 
-    _cacheDownloadService.setTargetTracks(targets);
+    _cacheTargets.setTargetTracks(targets);
   }
 
   Future<void> _resolveAndAppendNextTrack() {

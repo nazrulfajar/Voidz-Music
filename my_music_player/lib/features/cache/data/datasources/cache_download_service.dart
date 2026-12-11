@@ -46,7 +46,7 @@ class _CacheTransferException implements Exception {
 /// lyrics storage and network policy stay with the lyrics feature.
 typedef SilentLyricsPrefetch = Future<Failure?> Function(Track track);
 
-class CacheDownloadService {
+class CacheDownloadService implements PlaybackCacheTargets {
   CacheDownloadService(
     this._ref, {
     Dio? dio,
@@ -80,8 +80,10 @@ class CacheDownloadService {
   bool _pumpRequested = false;
   late final CacheManager _cacheManager;
 
+  @override
   bool isDownloading(String trackId) => _activeDownloads.containsKey(trackId);
 
+  @override
   void setTargetTracks(List<Track> targets) {
     // Deduplicate by sourceId to avoid duplicate downloads
     final seen = <String>{};
