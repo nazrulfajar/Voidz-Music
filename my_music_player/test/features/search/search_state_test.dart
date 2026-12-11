@@ -18,7 +18,7 @@ import 'package:my_music_player/features/search/domain/entities/search_history_e
 import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
@@ -107,7 +107,7 @@ Future<ProviderContainer> _pumpSearchScreen(
         (ref) => historyController,
       ),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => Stream.value(const AppSettings()),
       ),
       audioPlayerServiceProvider.overrideWithValue(FakeAudioPlayerService()),
       trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),

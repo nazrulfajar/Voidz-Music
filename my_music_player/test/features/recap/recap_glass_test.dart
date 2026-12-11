@@ -11,7 +11,7 @@ import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';
 import 'package:my_music_player/features/recap/presentation/screens/recap_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
@@ -99,7 +99,7 @@ Future<void> _pumpRecap(
       recapProvider.overrideWith((ref, query) async => _recap()),
       recapYearsProvider.overrideWith((ref) async => [2026, 2025]),
       appSettingsProvider.overrideWith(
-        (ref) => const Stream<AppSettingsModel>.empty(),
+        (ref) => const Stream<AppSettings>.empty(),
       ),
       ...playbackSeamOverrides,
       playerControllerProvider.overrideWith(
