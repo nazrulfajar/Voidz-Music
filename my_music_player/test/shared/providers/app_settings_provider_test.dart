@@ -8,8 +8,6 @@ import 'package:my_music_player/features/settings/di/settings_providers.dart';
 import 'package:my_music_player/shared/domain/entities/app_settings.dart'
     as legacy_entity;
 import 'package:my_music_player/features/settings/domain/repositories/settings_repository.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart'
-    as legacy_provider;
 import 'package:my_music_player/main.dart' show appSettingsOverride;
 import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/shared/providers/app_settings_provider.dart';
@@ -52,13 +50,6 @@ void main() {
   });
 
   group('shared appSettingsProvider', () {
-    test('legacy settings path forwards the one provider identity', () {
-      expect(
-        identical(legacy_provider.appSettingsProvider, appSettingsProvider),
-        isTrue,
-      );
-    });
-
     test('production override emits the repository snapshot once', () async {
       const snapshot = AppSettings(crossfadeSeconds: 4);
       final repository = _FakeSettingsRepository(
