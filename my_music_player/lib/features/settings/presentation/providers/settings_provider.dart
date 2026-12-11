@@ -6,10 +6,9 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../../cache/di/cache_providers.dart';
 import '../../../library/presentation/providers/downloaded_provider.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
-import '../../../../shared/providers/track_repository_provider.dart';
+import '../../../../shared/providers/cache_maintenance_provider.dart';
 import '../../di/settings_providers.dart';
 import '../../domain/repositories/settings_repository.dart';
 
@@ -88,21 +87,19 @@ class SettingsController {
     _record(await _repository.setAppLanguageMode(mode));
   }
 
-  Future<void> clearCache() async {
-    final cacheManager = _ref.read(cacheManagerProvider);
-    final trackRepo = _ref.read(trackRepositoryProvider);
-
-    final result = await trackRepo.getAllCachedTracks();
-    await result.fold(
-      (failure) async {},
-      (tracks) async {
-        for (final track in tracks) {
-          if (!track.isPinned) {
-            await cacheManager.removeTrackFromCache(track);
-          }
-        }
-        _ref.invalidate(downloadedTracksProvider);
-      },
-    );
+  /// Clears every unpinned cached track through the shared typed
+  /// cache-maintenance contract.
+  ///
+  /// Pinned tracks and local files are preserved by the manager, and
+  /// every eligible track is attempted even when an earlier removal
+  /// fails. The first typed [Failure] is returned unchanged instead of
+  /// a false success; a failed clear does not refresh the downloaded
+  /// list. Cancellation thrown by the repository propagates untouched.
+  Future<Either<Failure, void>> clearCache() async {
+    final result =
+        await _ref.read(cacheMaintenanceProvider).clearUnpinnedCache();
+    _record(result);
+    result.fold((_) {}, (_) => _ref.invalidate(downloadedTracksProvider));
+    return result;
   }
 }
