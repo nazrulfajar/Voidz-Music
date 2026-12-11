@@ -13,10 +13,11 @@ import 'package:my_music_player/features/cache/data/datasources/cache_download_s
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/cache_revision_provider.dart';
 import 'package:my_music_player/shared/domain/entities/app_settings.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import '../player/presentation/providers/fakes.dart';
 
