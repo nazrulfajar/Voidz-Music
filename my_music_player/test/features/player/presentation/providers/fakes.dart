@@ -280,6 +280,7 @@ class FakeAudioPlayerService implements AudioPlayerService {
   LoopMode lastRepeatMode = LoopMode.off;
   bool? lastShuffleMode;
   bool? lastIsLocal;
+  final List<Track> appendedTracks = [];
 
   bool Function()? audioFocusCheck;
   int Function()? crossfadeSecondsProvider;
@@ -347,6 +348,29 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> appendToPlaylist(AudioSource source) async {
     appendToPlaylistCalls++;
     player.appendSource();
+  }
+
+  @override
+  int get sequenceLength => player.sequence?.length ?? 0;
+
+  @override
+  int get sequenceIndex => player.currentIndex ?? 0;
+
+  @override
+  Future<void> appendResolvedTrack(
+    Track track, {
+    Map<String, String>? headers,
+  }) async {
+    final isLocal = track.isCached && track.localAudioPath != null;
+    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
+    final source = createAudioSourceFromTrack(
+      uri,
+      track,
+      headers: headers,
+      isLocal: isLocal,
+    );
+    appendedTracks.add(track);
+    await appendToPlaylist(source);
   }
 
   @override

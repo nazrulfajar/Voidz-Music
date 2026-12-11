@@ -16,12 +16,16 @@ import 'shared/widgets/app_empty_state.dart';
 import 'shared/providers/add_to_playlist_provider.dart';
 import 'shared/providers/cache_maintenance_provider.dart';
 import 'shared/providers/track_repository_provider.dart';
+import 'shared/providers/cache_stats_provider.dart';
 import 'shared/playback/playback_providers.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
 import 'features/cache/di/cache_providers.dart';
+import 'features/cache/domain/usecases/cache_manager.dart'
+    show defaultMaxCacheSizeBytes;
+import 'features/cache/domain/usecases/get_cache_stats.dart';
 import 'features/lyrics/di/lyrics_providers.dart';
 import 'features/settings/data/database_schema_migration.dart';
 import 'features/settings/data/cache_migration.dart';
@@ -140,6 +144,27 @@ final appSettingsOverride = appSettingsProvider.overrideWith((ref) {
       .watch(settingsRepositoryProvider)
       .watch()
       .map((result) => result.orThrow());
+});
+
+/// Production binding for the shared read-only cache-stats seam.
+///
+/// Delegates to the cache-owned GetCacheStats loader: the live
+/// settings quota and the injected file probe are read exactly as
+/// the former cache presentation provider read them, orThrow
+/// surfaces a typed failure as AsyncError, and cancellation
+/// propagates untouched. The shared provider identity stays
+/// read-only; cache clearing/removal stays on the cache feature.
+final cacheStatsOverride = cacheStatsProvider.overrideWith((ref) async {
+  final trackRepository = ref.watch(trackRepositoryProvider);
+  int maxCacheSizeBytes() =>
+      ref.read(appSettingsProvider).value?.maxCacheSizeBytes ??
+      defaultMaxCacheSizeBytes;
+  return (await GetCacheStats(
+    trackRepository,
+    maxCacheSizeBytes: maxCacheSizeBytes,
+    fileProbe: ref.read(cacheFileProbeProvider),
+  )())
+      .orThrow();
 });
 
 Future<void> main() async {
@@ -279,6 +304,7 @@ Future<void> main() async {
         silentLyricsPrefetchOverride,
         appSettingsOverride,
         cacheMaintenanceOverride,
+        cacheStatsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
