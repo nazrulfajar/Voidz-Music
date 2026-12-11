@@ -19,6 +19,7 @@ import 'package:my_music_player/features/player/data/models/queue_state_model.da
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
@@ -154,6 +155,7 @@ void main() {
         apiServiceProvider.overrideWithValue(api),
         trackRepositoryProvider.overrideWithValue(trackRepo),
         cacheDownloadServiceProvider.overrideWithValue(cacheService),
+        playbackCacheTargetsProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
