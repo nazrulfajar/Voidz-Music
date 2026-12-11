@@ -18,11 +18,12 @@ import 'package:my_music_player/features/player/data/models/queue_item_model.dar
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/shared/domain/entities/app_settings.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import 'fakes.dart';
 
