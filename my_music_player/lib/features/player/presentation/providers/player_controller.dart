@@ -4,7 +4,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart' hide PlayerState;
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
@@ -34,6 +33,7 @@ import 'auto_queue_appender.dart';
 import 'restore_window.dart';
 import 'upcoming_window.dart';
 import 'play_history_recorder.dart';
+import 'playback_stream_coordinator.dart';
 import 'player_state.dart';
 import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
@@ -63,7 +63,7 @@ class PlayerController extends StateNotifier<PlayerState>
   late final TrackStreamResolver _streamResolver;
   final Logger _log = Logger();
   late final QueuePersistence _persistence;
-  final List<StreamSubscription> _subscriptions = [];
+  late final PlaybackStreamCoordinator _streams;
   late final PlayHistoryRecorder _historyRecorder;
   late final AutoQueueAppender _autoQueueAppender;
   late final UpcomingWindow _upcoming;
@@ -133,7 +133,18 @@ class PlayerController extends StateNotifier<PlayerState>
       queueSnapshot: () => _queue.snapshot(),
       currentPositionMs: () => _audioService.position.inMilliseconds,
     );
-    _initStreams();
+    _streams = PlaybackStreamCoordinator(
+      audio: _audioService,
+      onPlaying: (playing) => state = state.copyWith(isPlaying: playing),
+      onRepeatMode: (mode) => state = state.copyWith(loopMode: mode),
+      currentRepeatMode: () => state.loopMode,
+      // Fire-and-forget, exactly as the inline stream error handler did.
+      onPlaybackError: (error) {
+        _handlePlaybackError(error);
+      },
+      currentQueue: () => _queue,
+      onTrackChanged: _onStreamTrackChanged,
+    );
     // Wire audio focus check to the playback engine
     _audioService.setAudioFocusCheck(() {
       final settings = _ref.read(appSettingsProvider).value;
@@ -255,13 +266,6 @@ class PlayerController extends StateNotifier<PlayerState>
     );
   }
 
-  RepeatMode _repeatFromLoop(LoopMode mode) {
-    return RepeatMode.values.firstWhere(
-      (value) => value.name == mode.name,
-      orElse: () => RepeatMode.off,
-    );
-  }
-
   Future<void> _rebuildUpcoming() async {
     try {
       await _audioService.clearUpcoming();
@@ -297,64 +301,16 @@ class PlayerController extends StateNotifier<PlayerState>
     _resolveAndAppendNextTrack();
   }
 
-  void _initStreams() {
-    _subscriptions.add(_audioService.playingStream.listen((playing) {
-      state = state.copyWith(isPlaying: playing);
-    }));
-
-    _subscriptions.add(_audioService.playerStateStream.listen((playerState) {
-      // Premium: LoopOne sudah ditangani just_audio LoopMode.one — jangan restart manual
-      // LoopOff completed → biarkan pause, jangan seek0+play (bug sebelumnya)
-      if (playerState.processingState == ProcessingState.completed &&
-          state.loopMode == RepeatMode.one &&
-          _audioService.position == Duration.zero) {
-        _audioService.seek(Duration.zero);
-        _audioService.play();
-      }
-    }));
-
-    _subscriptions.add(_audioService.playbackEventStream.listen((event) {},
-        onError: (Object e, StackTrace stackTrace) {
-      _handlePlaybackError(e);
-    }));
-
-    _subscriptions.add(_audioService.loopModeStream.listen((mode) {
-      state = state.copyWith(loopMode: _repeatFromLoop(mode));
-    }));
-
-    // We manage shuffle manually: the queue owns shuffle state.
-
-    _subscriptions
-        .add(_audioService.sequenceStateStream.listen((sequenceState) async {
-      if (sequenceState == null) return;
-      final currentSource = sequenceState.currentSource;
-      if (currentSource == null) return;
-
-      final tag = currentSource.tag;
-      if (tag is MediaItem) {
-        final sourceId = tag.id;
-        final index = _queue.indexOfSourceId(sourceId);
-
-        if (index != -1 && index != _queue.currentIndex) {
-          _log.d(
-              'DEBUG: sequenceStateStream - changing index from ${_queue.currentIndex} to $index (sourceId: $sourceId)');
-          _queue.select(index);
-          final newTrack = _queue.currentTrack;
-          if (newTrack != null) {
-            _syncQueueState();
-            _syncWindowAnchor();
-
-            // Premium konsisten: TrackModel update + PlayHistory log + queue save (survive hot restart)
-            // Await agar tidak hilang saat hot restart langsung setelah auto-next
-            await _historyRecorder.record(newTrack);
-            _scheduleSaveQueue();
-
-            // Resolve next track if needed
-            _resolveAndAppendNextTrack();
-          }
-        }
-      }
-    }));
+  /// Runs the controller-owned sequence for a stream-detected track
+  /// change, in the exact order the inline sequence listener did:
+  /// publish queue state, re-anchor the window, await the history
+  /// record, schedule the queue save, then kick resolve-next.
+  Future<void> _onStreamTrackChanged(Track track) async {
+    _syncQueueState();
+    _syncWindowAnchor();
+    await _historyRecorder.record(track);
+    _scheduleSaveQueue();
+    _resolveAndAppendNextTrack();
   }
 
   /// Re-resolves an expired stream at most once per track per two minutes.
@@ -418,10 +374,7 @@ class PlayerController extends StateNotifier<PlayerState>
   void dispose() {
     _disposed = true;
     _persistence.dispose();
-    for (final s in _subscriptions) {
-      s.cancel();
-    }
-    _subscriptions.clear();
+    _streams.dispose();
     LocalProxyServer.instance.onResolveExpired = null;
     super.dispose();
   }

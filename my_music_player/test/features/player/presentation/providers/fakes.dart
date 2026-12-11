@@ -225,6 +225,12 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     _playbackEvent.addError(error);
   }
 
+  /// Pushes a sequence state through the sequence stream, like the
+  /// engine reporting its current window position.
+  void emitSequenceState(SequenceState? state) {
+    _sequenceState.add(state);
+  }
+
   /// Pushes a duration through the duration stream, like the engine
   /// reporting media metadata after load.
   void emitDuration(Duration? duration) {
