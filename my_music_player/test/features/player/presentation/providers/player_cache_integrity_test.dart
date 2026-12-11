@@ -11,7 +11,8 @@ import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider;
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart'
     show mergeTrackForSave;
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
