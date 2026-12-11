@@ -43,7 +43,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
 class _ResolvingApiService extends FakeApiService {
   _ResolvingApiService(this.responses);
 
-  final List<Map<String, dynamic>> responses;
+  final List<ResolvedStream> responses;
   int calls = 0;
 
   @override
@@ -56,9 +56,7 @@ class _ResolvingApiService extends FakeApiService {
       throw StateError('no resolve responses in test');
     }
     calls++;
-    return ResolvedStream.fromJson(
-      responses[(calls - 1).clamp(0, responses.length - 1)],
-    );
+    return responses[(calls - 1).clamp(0, responses.length - 1)];
   }
 }
 
@@ -320,12 +318,12 @@ void main() {
     });
 
     final api = _ResolvingApiService([
-      {
-        'stream_url': 'https://stream.example/a?fresh=1',
-        'headers': {'User-Agent': 'fresh-agent'},
-        'format': 'opus',
-        'file_size_bytes': 300000,
-      },
+      const ResolvedStream(
+        streamUrl: 'https://stream.example/a?fresh=1',
+        headers: {'User-Agent': 'fresh-agent'},
+        format: 'opus',
+        fileSizeBytes: 300000,
+      ),
     ]);
     final service = buildService(api: api);
     trackRepo.tracks['a'] = _track();

@@ -37,10 +37,11 @@ class _FakeMusic extends YoutubeMusicService {
 
 class _FakeResolver extends YoutubeResolverService {
   Object? resolveError;
-  Map<String, dynamic> result = {'stream_url': 'https://example.test/audio'};
+  ResolvedStream result =
+      const ResolvedStream(streamUrl: 'https://example.test/audio');
 
   @override
-  Future<Map<String, dynamic>> resolve(
+  Future<ResolvedStream> resolve(
     String sourceId, {
     String quality = 'medium',
   }) async {
@@ -80,7 +81,7 @@ void main() {
     });
 
     test('empty stream_url becomes ResolverFailure', () async {
-      resolver.result = {'stream_url': ''};
+      resolver.result = const ResolvedStream(streamUrl: '');
 
       await expectLater(
         api.resolveStream('vid1'),
@@ -265,15 +266,15 @@ void main() {
   });
 
   group('resolveStream', () {
-    test('parses a full legacy payload into a typed ResolvedStream', () async {
-      resolver.result = {
-        'stream_url': 'https://example.test/audio',
-        'expires_at': '2030-01-02T03:04:05.000Z',
-        'format': 'Opus',
-        'bitrate_kbps': 128,
-        'file_size_bytes': 300000,
-        'headers': {'User-Agent': 'agent', 'Accept-Encoding': 'identity'},
-      };
+    test('returns the full typed stream from the resolver', () async {
+      resolver.result = ResolvedStream(
+        streamUrl: 'https://example.test/audio',
+        expiresAt: DateTime.utc(2030, 1, 2, 3, 4, 5),
+        format: 'Opus',
+        bitrateKbps: 128,
+        fileSizeBytes: 300000,
+        headers: const {'User-Agent': 'agent', 'Accept-Encoding': 'identity'},
+      );
 
       final stream = await api.resolveStream('vid1');
 
@@ -288,7 +289,8 @@ void main() {
     });
 
     test('absent optionals stay null', () async {
-      resolver.result = {'stream_url': 'https://example.test/audio'};
+      resolver.result =
+          const ResolvedStream(streamUrl: 'https://example.test/audio');
 
       final stream = await api.resolveStream('vid1');
 
@@ -298,49 +300,6 @@ void main() {
       expect(stream.bitrateKbps, isNull);
       expect(stream.fileSizeBytes, isNull);
       expect(stream.headers, isNull);
-    });
-
-    test('malformed expiry stays null without failing the stream', () async {
-      for (final expiresAt in ['not-a-date', 123]) {
-        resolver.result = {
-          'stream_url': 'https://example.test/audio',
-          'expires_at': expiresAt,
-        };
-
-        final stream = await api.resolveStream('vid1');
-
-        expect(stream.streamUrl, 'https://example.test/audio');
-        expect(stream.expiresAt, isNull);
-      }
-    });
-
-    test('headers are coerced with toString and numbers with toInt', () async {
-      resolver.result = {
-        'stream_url': 'https://example.test/audio',
-        'bitrate_kbps': 128.0,
-        'headers': {1: true, 'User-Agent': 42},
-      };
-
-      final stream = await api.resolveStream('vid1');
-
-      expect(stream.bitrateKbps, 128);
-      expect(stream.headers, {'1': 'true', 'User-Agent': '42'});
-    });
-
-    test('malformed payloads become ResolverFailure', () async {
-      for (final result in [
-        {'stream_url': ''},
-        {'stream_url': 'https://example.test/audio', 'bitrate_kbps': '128'},
-        {'stream_url': 'https://example.test/audio', 'format': 7},
-        {'stream_url': 'https://example.test/audio', 'headers': 'nope'},
-      ]) {
-        resolver.result = result;
-
-        await expectLater(
-          api.resolveStream('vid1'),
-          throwsA(isA<ResolverFailure>()),
-        );
-      }
     });
 
     test('cancellation passes through and unsupported source is typed',

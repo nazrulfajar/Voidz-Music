@@ -140,8 +140,7 @@ class ApiService {
     }
   }
 
-  /// Resolves a stream and parses the legacy payload once into a
-  /// [ResolvedStream].
+  /// Resolves a stream into a typed [ResolvedStream].
   Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
@@ -151,12 +150,11 @@ class ApiService {
       throw ResolverFailure('Resolve belum tersedia untuk $source');
     }
     try {
-      final data = await _resolver.resolve(sourceId, quality: quality);
-      final streamUrl = data['stream_url'];
-      if (streamUrl is! String || streamUrl.isEmpty) {
+      final stream = await _resolver.resolve(sourceId, quality: quality);
+      if (stream.streamUrl.isEmpty) {
         throw const ResolverFailure('stream_url kosong');
       }
-      return ResolvedStream.fromJson(data);
+      return stream;
     } catch (error) {
       throw _mapped(
         error,
