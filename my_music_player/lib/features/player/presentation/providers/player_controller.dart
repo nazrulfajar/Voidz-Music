@@ -10,14 +10,19 @@ import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart'
-    show audioPlayerServiceProvider, queueRepositoryProvider;
+    show
+        audioPlayerServiceProvider,
+        createQueuePersistence,
+        queueRepositoryProvider;
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
+import '../../domain/queue/queue_persistence.dart';
 
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/providers/library_revision_provider.dart';
 import '../../../../shared/providers/play_history_revision_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
@@ -26,12 +31,10 @@ import '../../../cache/data/datasources/cache_download_service.dart';
 import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
-import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../library/di/library_providers.dart';
 import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
-import 'queue_persistence.dart';
 import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
 
@@ -113,7 +116,7 @@ class PlayerController extends StateNotifier<PlayerState>
       apiService: _apiService,
       trackRepository: _trackRepo,
     );
-    _persistence = QueuePersistence(
+    _persistence = createQueuePersistence(
       queueRepository: () => _ref.read(queueRepositoryProvider),
       trackRepository: _trackRepo,
       queueSnapshot: () => _queue.snapshot(),
@@ -185,7 +188,7 @@ class PlayerController extends StateNotifier<PlayerState>
         currentQueue: _queue.tracks,
         currentIndex: _queue.currentIndex,
         isShuffleEnabled: _queue.shuffleEnabled,
-        loopMode: _loopModeFromRepeat(_queue.repeatMode),
+        loopMode: _queue.repeatMode,
       );
       return;
     }
@@ -194,7 +197,7 @@ class PlayerController extends StateNotifier<PlayerState>
       currentQueue: _queue.tracks,
       currentIndex: _queue.currentIndex,
       isShuffleEnabled: _queue.shuffleEnabled,
-      loopMode: _loopModeFromRepeat(_queue.repeatMode),
+      loopMode: _queue.repeatMode,
     );
   }
 
@@ -204,7 +207,7 @@ class PlayerController extends StateNotifier<PlayerState>
       currentQueue: const [],
       currentIndex: -1,
       currentTrack: null,
-      loopMode: _loopModeFromRepeat(_queue.repeatMode),
+      loopMode: _queue.repeatMode,
       isShuffleEnabled: _queue.shuffleEnabled,
     );
   }
@@ -247,6 +250,13 @@ class PlayerController extends StateNotifier<PlayerState>
     return LoopMode.values.firstWhere(
       (value) => value.name == mode.name,
       orElse: () => LoopMode.off,
+    );
+  }
+
+  RepeatMode _repeatFromLoop(LoopMode mode) {
+    return RepeatMode.values.firstWhere(
+      (value) => value.name == mode.name,
+      orElse: () => RepeatMode.off,
     );
   }
 
@@ -295,7 +305,7 @@ class PlayerController extends StateNotifier<PlayerState>
       // Premium: LoopOne sudah ditangani just_audio LoopMode.one — jangan restart manual
       // LoopOff completed → biarkan pause, jangan seek0+play (bug sebelumnya)
       if (playerState.processingState == ProcessingState.completed &&
-          state.loopMode == LoopMode.one &&
+          state.loopMode == RepeatMode.one &&
           _audioService.player.position == Duration.zero) {
         _audioService.player.seek(Duration.zero);
         _audioService.player.play();
@@ -308,7 +318,7 @@ class PlayerController extends StateNotifier<PlayerState>
     }));
 
     _subscriptions.add(_audioService.player.loopModeStream.listen((mode) {
-      state = state.copyWith(loopMode: mode);
+      state = state.copyWith(loopMode: _repeatFromLoop(mode));
     }));
 
     // We manage shuffle manually
@@ -942,9 +952,9 @@ class PlayerController extends StateNotifier<PlayerState>
   }
 
   Future<void> toggleRepeat() async {
-    final nextMode = _loopModeFromRepeat(_queue.cycleRepeat());
-    await _audioService.setRepeatMode(nextMode);
-    state = state.copyWith(loopMode: nextMode);
+    final nextRepeat = _queue.cycleRepeat();
+    await _audioService.setRepeatMode(_loopModeFromRepeat(nextRepeat));
+    state = state.copyWith(loopMode: nextRepeat);
     _scheduleSaveQueue();
   }
 

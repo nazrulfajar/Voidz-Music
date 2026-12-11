@@ -75,8 +75,7 @@ List<_Import> _imports() {
 bool _isFeature(String path) => path.startsWith('features/');
 
 bool _isDataImplementation(String path) {
-  return RegExp(r'^features/[^/]+/data/(?:.*_impl\.dart|datasources/)')
-      .hasMatch(path);
+  return RegExp(r'^features/[^/]+/data/').hasMatch(path);
 }
 
 void main() {
