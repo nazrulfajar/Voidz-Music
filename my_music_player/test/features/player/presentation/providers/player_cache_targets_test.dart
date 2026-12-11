@@ -5,9 +5,8 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/di/player_providers.dart'
-    show queueRepositoryProvider;
+    show queueRepositoryProvider, audioPlayerServiceProvider;
 import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
