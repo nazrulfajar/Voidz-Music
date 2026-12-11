@@ -28,6 +28,18 @@ abstract class PlaybackCommands {
 typedef PlaybackHeadersResolver = Map<String, String>? Function(
     String sourceId);
 
+/// Cache-download targets the player controller drives while playing.
+///
+/// Narrow on purpose: only the in-flight status check and the target
+/// list the controller already used. The existing cache download
+/// service is the single implementation and owner of downloads; the
+/// composition root binds [playbackCacheTargetsProvider] to it.
+abstract class PlaybackCacheTargets {
+  bool isDownloading(String trackId);
+
+  void setTargetTracks(List<Track> targets);
+}
+
 /// Read-only playback state for features outside the player.
 ///
 /// Unbound by default, like `trackRepositoryProvider`: the composition
@@ -58,6 +70,19 @@ final playbackProgressProvider = Provider<PlayerProgress>((ref) {
 final playbackCommandsProvider = Provider<PlaybackCommands>((ref) {
   throw UnimplementedError(
     'playbackCommandsProvider must be overridden in the composition root',
+  );
+});
+
+/// The cache targets bound by the composition root; see
+/// [playbackStateProvider].
+///
+/// Unbound by default. The composition root overrides it bound to the
+/// one existing cache download service, so the controller and every
+/// other reader share that single instance.
+final playbackCacheTargetsProvider = Provider<PlaybackCacheTargets>((ref) {
+  throw UnimplementedError(
+    'playbackCacheTargetsProvider must be overridden in the '
+    'composition root',
   );
 });
 
