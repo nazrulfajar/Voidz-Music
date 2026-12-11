@@ -4,31 +4,19 @@ import 'package:logger/logger.dart';
 
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
-import '../../data/mappers/queue_snapshot_mapper.dart';
-import '../../data/repositories/queue_repository.dart';
 import '../../domain/queue/play_queue_snapshot.dart';
+import '../../domain/queue/queue_persistence.dart';
+import '../mappers/queue_snapshot_mapper.dart';
+import 'queue_repository.dart';
 
-/// The persisted half of a restored queue: its snapshot and position.
-class LoadedQueue {
-  const LoadedQueue({
-    required this.snapshot,
-    required this.currentPositionMs,
-  });
-
-  final PlayQueueSnapshot snapshot;
-  final int currentPositionMs;
-}
-
-/// Owns queue persistence: the debounced save, the atomic write, the
-/// persisted clear, and the session-fenced load behind restore.
+/// Data-layer [QueuePersistence]: debounced save, atomic write, persisted
+/// clear, and session-fenced load behind restore.
 ///
 /// It holds no Ref and no audio. The controller supplies the live queue
 /// snapshot and player position, read when a save fires exactly where the
-/// controller used to read them. [load] re-checks its session guard after
-/// every await, so a session that ends mid-load (a user play, skip, or
-/// dismiss) drops the rest of the load instead of resurrecting stale state.
-class QueuePersistence {
-  QueuePersistence({
+/// controller used to read them.
+class QueuePersistenceImpl implements QueuePersistence {
+  QueuePersistenceImpl({
     required QueueRepository Function() queueRepository,
     required TrackRepository trackRepository,
     required PlayQueueSnapshot Function() queueSnapshot,
@@ -48,8 +36,7 @@ class QueuePersistence {
 
   Timer? _saveDebounce;
 
-  /// Schedules a save 500ms out. Bursts coalesce into one write of the
-  /// queue and position as they are when the timer fires.
+  @override
   void scheduleSave() {
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 500), () {
@@ -60,14 +47,12 @@ class QueuePersistence {
     });
   }
 
-  /// Cancels any pending debounced save. Call when the owner is disposed.
+  @override
   void dispose() {
     _saveDebounce?.cancel();
   }
 
-  /// Atomically replaces the persisted queue with [snapshot]. An empty
-  /// snapshot writes nothing; a database failure is logged, not thrown,
-  /// because saves also run fire-and-forget from a timer.
+  @override
   Future<void> saveNow({
     required PlayQueueSnapshot snapshot,
     required int currentPositionMs,
@@ -86,17 +71,12 @@ class QueuePersistence {
     );
   }
 
-  /// Clears the persisted queue, rethrowing the typed failure exactly as
-  /// the controller call sites did with orThrow.
+  @override
   Future<void> clearPersisted() async {
     (await _queueRepository().clear()).orThrow();
   }
 
-  /// Loads the persisted queue snapshot and position.
-  ///
-  /// Returns null when nothing was persisted, or when [isCurrent] reports
-  /// the loading session ended at any await boundary. Repository failures
-  /// rethrow the typed failure, preserving restore's previous behaviour.
+  @override
   Future<LoadedQueue?> load({required bool Function() isCurrent}) async {
     final queueRepo = _queueRepository();
     final qState = (await queueRepo.getState()).orThrow();

@@ -10,11 +10,15 @@ import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart'
-    show audioPlayerServiceProvider, queueRepositoryProvider;
+    show
+        audioPlayerServiceProvider,
+        createQueuePersistence,
+        queueRepositoryProvider;
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
+import '../../domain/queue/queue_persistence.dart';
 
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
@@ -31,7 +35,6 @@ import '../../../library/di/library_providers.dart';
 import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
-import 'queue_persistence.dart';
 import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
 
@@ -113,7 +116,7 @@ class PlayerController extends StateNotifier<PlayerState>
       apiService: _apiService,
       trackRepository: _trackRepo,
     );
-    _persistence = QueuePersistence(
+    _persistence = createQueuePersistence(
       queueRepository: () => _ref.read(queueRepositoryProvider),
       trackRepository: _trackRepo,
       queueSnapshot: () => _queue.snapshot(),
