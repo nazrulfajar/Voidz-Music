@@ -6,6 +6,8 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/entities/app_settings.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/providers/cache_maintenance_provider.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -13,7 +15,6 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../cache/domain/usecases/cache_manager.dart';
 import '../../../../shared/playback/playback_providers.dart';
 import '../providers/downloaded_provider.dart';
 
@@ -23,7 +24,9 @@ class DownloadedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final downloadedTracks = ref.watch(downloadedTracksProvider);
-    final cacheManager = ref.watch(cacheManagerProvider);
+    final maxCacheSizeBytes =
+        ref.watch(appSettingsProvider).value?.maxCacheSizeBytes ??
+            const AppSettings().maxCacheSizeBytes;
     final cacheMaintenance = ref.watch(cacheMaintenanceProvider);
     final playerState = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
@@ -61,11 +64,11 @@ class DownloadedScreen extends ConsumerWidget {
                   bytes += (track.fileSizeBytes ?? 0);
                 }
 
-                final double progress = cacheManager.maxCacheSizeBytes > 0
-                    ? (bytes / cacheManager.maxCacheSizeBytes).clamp(0.0, 1.0)
+                final double progress = maxCacheSizeBytes > 0
+                    ? (bytes / maxCacheSizeBytes).clamp(0.0, 1.0)
                     : 0;
                 final storageLabel = '${_formatBytes(bytes)} / '
-                    '${_formatBytes(cacheManager.maxCacheSizeBytes)}';
+                    '${_formatBytes(maxCacheSizeBytes)}';
 
                 return Column(
                   children: [

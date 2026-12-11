@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
-import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
