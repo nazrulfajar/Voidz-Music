@@ -22,7 +22,7 @@ import '../../../../shared/domain/repositories/track_repository.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 
 import '../../../cache/data/datasources/cache_download_service.dart';
-import '../../../cache/domain/cache_policy.dart';
+import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
@@ -505,7 +505,7 @@ class PlayerController extends StateNotifier<PlayerState>
   Future<void> _updateCacheTargets() async {
     if (_disposed) return;
     final settings = _ref.read(appSettingsProvider).value;
-    final policy = _ref.read(cachePolicyProvider);
+    final policy = CachePolicy();
     // Single guard via CachePolicy — cache_download_service tidak lagi cek wifi
     if (settings != null) {
       List<ConnectivityResult> results;
@@ -516,11 +516,12 @@ class PlayerController extends StateNotifier<PlayerState>
         results = const [];
       }
       if (_disposed) return;
-      // policy expects List<ConnectivityResult> or single
-      final allow = policy.shouldAllowDownloadFromResults(
+      final isUnmetered = results.contains(ConnectivityResult.wifi) ||
+          results.contains(ConnectivityResult.ethernet);
+      final allow = policy.shouldAllowDownload(
         autoCacheEnabled: settings.autoCacheEnabled,
         wifiOnly: settings.wifiOnlyDownload,
-        results: results,
+        isUnmetered: isUnmetered,
       );
       if (!allow) return;
     }
