@@ -1,6 +1,11 @@
+import 'package:dartz/dartz.dart';
+
 import '../../../../core/constants/enums.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/domain/repositories/cache_maintenance.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
 import '../cache_file_probe.dart';
 
@@ -9,7 +14,7 @@ export '../../di/cache_providers.dart' show cacheManagerProvider;
 /// Cache budget used before settings finish loading.
 const int defaultMaxCacheSizeBytes = 1024 * 1024 * 1024;
 
-class CacheManager {
+class CacheManager implements CacheMaintenance {
   final TrackRepository _trackRepo;
 
   /// Read on every eviction, so a quota change applies without a restart.
@@ -89,15 +94,57 @@ class CacheManager {
     return size;
   }
 
+  /// Removes every cached track that is not pinned.
+  ///
+  /// Pinned tracks are skipped and user-owned local files are preserved
+  /// by the removal core. Every eligible track is attempted even when
+  /// an earlier removal fails; the first failure is returned unchanged
+  /// instead of reporting success. Cancellation thrown by the
+  /// repository propagates untouched.
+  @override
+  Future<Either<Failure, void>> clearUnpinnedCache() async {
+    final result = await _trackRepo.getAllCachedTracks();
+    final failure = result.fold<Failure?>((f) => f, (_) => null);
+    if (failure != null) return Left(failure);
+    final tracks = result.fold(
+      (_) => const <Track>[],
+      (tracks) => tracks,
+    );
+
+    Failure? firstFailure;
+    for (final track in tracks) {
+      if (track.isPinned) continue;
+      final removed = await _removeTrackFromCache(track);
+      firstFailure ??= removed.fold<Failure?>((f) => f, (_) => null);
+    }
+    return firstFailure != null ? Left(firstFailure) : const Right(null);
+  }
+
+  /// Removes [track] from the cache with a typed result.
+  ///
+  /// Right(false) means the track was not removed without an error:
+  /// a user-owned local file, or a removal of the same track is
+  /// already in flight. A database failure is returned as the same
+  /// Failure; cancellation propagates untouched.
+  @override
+  Future<Either<Failure, bool>> removeCachedTrack(Track track) {
+    return _removeTrackFromCache(track);
+  }
+
   /// Removes [track] from the cache.
   ///
   /// The database is updated first: when that fails the files are kept, so
   /// the database never points at a deleted file. Concurrent evictions of
   /// the same track collapse into one.
   Future<bool> removeTrackFromCache(Track track) async {
+    final result = await _removeTrackFromCache(track);
+    return result.fold((_) => false, (removed) => removed);
+  }
+
+  Future<Either<Failure, bool>> _removeTrackFromCache(Track track) async {
     // Never delete user-owned local files
-    if (track.source == TrackSource.local) return false;
-    if (!_evicting.add(track.sourceId)) return false;
+    if (track.source == TrackSource.local) return const Right(false);
+    if (!_evicting.add(track.sourceId)) return const Right(false);
     try {
       final updatedTrack = track.copyWith(
         isCached: false,
@@ -107,22 +154,29 @@ class CacheManager {
         cachedAt: null,
       );
 
-      final update = await _trackRepo.updateTrack(updatedTrack);
-      if (update.isLeft()) {
+      final update = await guardRepositoryCall<void>(
+        () async {
+          final result = await _trackRepo.updateTrack(updatedTrack);
+          final failure = result.fold<Failure?>((f) => f, (_) => null);
+          if (failure != null) throw failure;
+        },
+        onError: (error) => error is Failure
+            ? error
+            : CacheFailure('Failed to remove track from cache: $error'),
+      );
+      final failure = update.fold<Failure?>((f) => f, (_) => null);
+      if (failure != null) {
         appLogger.d(
           'Cache eviction aborted for ${track.sourceId}: '
           'database update failed',
         );
-        return false;
+        return Left(failure);
       }
 
       await _deleteQuietly(track.localAudioPath);
       await _deleteQuietly(track.localThumbnailPath);
       appLogger.d('Evicted track from cache: ${track.title}');
-      return true;
-    } catch (e) {
-      appLogger.d('Failed to evict track ${track.sourceId}: $e');
-      return false;
+      return const Right(true);
     } finally {
       _evicting.remove(track.sourceId);
     }
