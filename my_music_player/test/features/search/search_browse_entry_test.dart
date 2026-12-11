@@ -7,7 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/features/search/di/search_providers.dart';
 import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
