@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';

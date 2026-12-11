@@ -11,7 +11,7 @@ import 'package:my_music_player/core/network/local_proxy_server.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
