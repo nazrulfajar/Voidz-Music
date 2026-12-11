@@ -17,15 +17,10 @@ class _Import {
 }
 
 /// Presentation files that may still import a data implementation.
+/// Empty since the player controller depends on the PlaybackEngine port.
 ///
-/// Wave A moved every provider definition into feature DI modules. These
-/// entries are type-only imports (or a file owned by another session) and are
-/// scheduled to shrink to zero in wave B (T09B).
-const Set<String> _presentationDataImplAllowlist = {
-  // PlayerController takes the audio/cache services by type; splitting the
-  // controller is wave B.
-  'features/player/presentation/providers/player_controller.dart',
-};
+/// Wave A moved every provider definition into feature DI modules; the
+const Set<String> _presentationDataImplAllowlist = {};
 
 /// Normalizes a package or relative import to a lib-relative path.
 String? _normalize(String importer, String uri) {

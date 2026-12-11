@@ -3,7 +3,7 @@ import 'package:logger/logger.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/audio/window_audio_port.dart';
+import '../../domain/audio/playback_engine.dart';
 import '../../domain/queue/play_queue.dart';
 import 'auto_queue_appender.dart';
 
@@ -25,7 +25,7 @@ import 'auto_queue_appender.dart';
 /// reset: callers re-sync or clear it explicitly, as before.
 class UpcomingWindow {
   UpcomingWindow({
-    required WindowAudioPort audio,
+    required PlaybackEngine audio,
     required AutoQueueAppender autoQueueAppender,
     required Future<Track?> Function(Track track) resolveTrack,
     required Map<String, String>? Function(String sourceId) headersFor,
@@ -44,7 +44,7 @@ class UpcomingWindow {
         _log = logger ?? Logger(),
         _delay = delay ?? Future.delayed;
 
-  final WindowAudioPort _audio;
+  final PlaybackEngine _audio;
   final AutoQueueAppender _autoQueueAppender;
   final Future<Track?> Function(Track) _resolveTrack;
   final Map<String, String>? Function(String) _headersFor;

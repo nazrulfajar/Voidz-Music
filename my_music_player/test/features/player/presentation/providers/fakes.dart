@@ -263,7 +263,6 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
 /// Fake service that keeps the just_audio window in memory. No platform
 /// channels, files, or network are touched.
 class FakeAudioPlayerService implements AudioPlayerService {
-  @override
   final FakeAudioPlayer player = FakeAudioPlayer();
 
   int initCalls = 0;
@@ -292,6 +291,50 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Stream<void> get playbackCompletedStream => player.playerStateStream
       .where((state) => state.processingState == ProcessingState.completed)
       .map((_) {});
+  // PlaybackEngine seam: forward to the in-memory player, exactly as
+  // the real service forwards to just_audio.
+  @override
+  Duration get position => player.position;
+
+  @override
+  int? get currentIndex => player.currentIndex;
+
+  @override
+  bool get hasNext => player.hasNext;
+
+  @override
+  bool get hasPrevious => player.hasPrevious;
+
+  @override
+  Stream<bool> get playingStream => player.playingStream;
+
+  @override
+  Stream<PlayerState> get playerStateStream => player.playerStateStream;
+
+  @override
+  Stream<PlaybackEvent> get playbackEventStream => player.playbackEventStream;
+
+  @override
+  Stream<LoopMode> get loopModeStream => player.loopModeStream;
+
+  @override
+  Stream<SequenceState?> get sequenceStateStream => player.sequenceStateStream;
+
+  @override
+  Stream<Duration> get positionStream => player.positionStream;
+
+  @override
+  Stream<Duration?> get durationStream => player.durationStream;
+
+  @override
+  Future<void> seekToNext() => player.seekToNext();
+
+  @override
+  Future<void> seekToPrevious() => player.seekToPrevious();
+
+  @override
+  Future<Duration?> setAudioSource(AudioSource source) =>
+      player.setAudioSource(source);
 
   @override
   void setAudioFocusCheck(bool Function() check) {

@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart' hide PlayerState;
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';
-import '../../data/datasources/audio_player_service.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../di/player_providers.dart'
@@ -16,6 +15,7 @@ import '../../di/player_providers.dart'
         queueRepositoryProvider;
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/playback/playback_providers.dart';
+import '../../domain/audio/playback_engine.dart';
 import '../../domain/cache/cache_target_planner.dart';
 import '../../domain/queue/play_queue.dart';
 import '../../domain/queue/queue_persistence.dart';
@@ -51,7 +51,7 @@ final playerControllerProvider =
 
 class PlayerController extends StateNotifier<PlayerState>
     implements PlaybackCommands {
-  final AudioPlayerService _audioService;
+  final PlaybackEngine _audioService;
   final ApiService _apiService;
   final TrackRepository _trackRepo;
   final PlaybackCacheTargets _cacheTargets;
@@ -118,17 +118,16 @@ class PlayerController extends StateNotifier<PlayerState>
       onCacheTargets: () {
         _updateCacheTargets();
       },
-      onResolveFailure: (failure) =>
-          state = state.copyWith(error: failure),
+      onResolveFailure: (failure) => state = state.copyWith(error: failure),
     );
     _persistence = createQueuePersistence(
       queueRepository: () => _ref.read(queueRepositoryProvider),
       trackRepository: _trackRepo,
       queueSnapshot: () => _queue.snapshot(),
-      currentPositionMs: () => _audioService.player.position.inMilliseconds,
+      currentPositionMs: () => _audioService.position.inMilliseconds,
     );
     _initStreams();
-    // Wire audio focus check to AudioPlayerService
+    // Wire audio focus check to the playback engine
     _audioService.setAudioFocusCheck(() {
       final settings = _ref.read(appSettingsProvider).value;
       return settings?.audioFocusPause ?? true;
@@ -292,38 +291,34 @@ class PlayerController extends StateNotifier<PlayerState>
   }
 
   void _initStreams() {
-    _subscriptions.add(_audioService.player.playingStream.listen((playing) {
+    _subscriptions.add(_audioService.playingStream.listen((playing) {
       state = state.copyWith(isPlaying: playing);
     }));
 
-    _subscriptions
-        .add(_audioService.player.playerStateStream.listen((playerState) {
+    _subscriptions.add(_audioService.playerStateStream.listen((playerState) {
       // Premium: LoopOne sudah ditangani just_audio LoopMode.one — jangan restart manual
       // LoopOff completed → biarkan pause, jangan seek0+play (bug sebelumnya)
       if (playerState.processingState == ProcessingState.completed &&
           state.loopMode == RepeatMode.one &&
-          _audioService.player.position == Duration.zero) {
-        _audioService.player.seek(Duration.zero);
-        _audioService.player.play();
+          _audioService.position == Duration.zero) {
+        _audioService.seek(Duration.zero);
+        _audioService.play();
       }
     }));
 
-    _subscriptions.add(_audioService.player.playbackEventStream
-        .listen((event) {}, onError: (Object e, StackTrace stackTrace) {
+    _subscriptions.add(_audioService.playbackEventStream.listen((event) {},
+        onError: (Object e, StackTrace stackTrace) {
       _handlePlaybackError(e);
     }));
 
-    _subscriptions.add(_audioService.player.loopModeStream.listen((mode) {
+    _subscriptions.add(_audioService.loopModeStream.listen((mode) {
       state = state.copyWith(loopMode: _repeatFromLoop(mode));
     }));
 
-    // We manage shuffle manually
-    // _audioService.player.shuffleModeEnabledStream.listen((enabled) {
-    //   state = state.copyWith(isShuffleEnabled: enabled);
-    // });
+    // We manage shuffle manually: the queue owns shuffle state.
 
-    _subscriptions.add(
-        _audioService.player.sequenceStateStream.listen((sequenceState) async {
+    _subscriptions
+        .add(_audioService.sequenceStateStream.listen((sequenceState) async {
       if (sequenceState == null) return;
       final currentSource = sequenceState.currentSource;
       if (currentSource == null) return;
@@ -381,9 +376,9 @@ class PlayerController extends StateNotifier<PlayerState>
           // Keep queue in sync
           _queue.replaceCurrent(fresh);
           _syncQueueState();
-          await _audioService.player.setAudioSource(source);
+          await _audioService.setAudioSource(source);
           if (!_isCurrentSession(sessionId)) return;
-          await _audioService.player.play();
+          await _audioService.play();
           state = state.clearError();
           return;
         }
@@ -554,8 +549,9 @@ class PlayerController extends StateNotifier<PlayerState>
     _syncWindowAnchor();
 
     // Rebuild upcoming window if inserted within player window
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
-    final withinWindow = result.insertIndex >= _upcoming.windowStartQueueIndex &&
+    final playlistLen = _audioService.sequenceLength;
+    final withinWindow = result.insertIndex >=
+            _upcoming.windowStartQueueIndex &&
         result.insertIndex < _upcoming.windowStartQueueIndex + playlistLen + 3;
     if (withinWindow) {
       await _rebuildUpcoming();
@@ -635,8 +631,8 @@ class PlayerController extends StateNotifier<PlayerState>
   /// Live progress streams exposed for the progress providers. [PlayerState]
   /// intentionally does not carry position ticks: only widgets that render
   /// progress should rebuild.
-  Stream<Duration> get positionStream => _audioService.player.positionStream;
-  Stream<Duration?> get durationStream => _audioService.player.durationStream;
+  Stream<Duration> get positionStream => _audioService.positionStream;
+  Stream<Duration?> get durationStream => _audioService.durationStream;
 
   Future<void> play() async => await _audioService.play();
   Future<void> pause() async => await _audioService.pause();
@@ -663,14 +659,14 @@ class PlayerController extends StateNotifier<PlayerState>
     final raw = _ref.read(appSettingsProvider).value?.crossfadeSeconds ?? 0;
     final crossfade = raw.clamp(0, 12);
     _log.d(
-        'playNext crossfade=$crossfade (raw $raw) queueIdx=${_queue.currentIndex} len=${_queue.length} hasNext=${_audioService.player.hasNext}');
+        'playNext crossfade=$crossfade (raw $raw) queueIdx=${_queue.currentIndex} len=${_queue.length} hasNext=${_audioService.hasNext}');
     // Premium queue-aware: jangan andalkan player.hasNext saja (setelah restore player hanya punya current)
     if (_queue.currentIndex < _queue.length - 1) {
-      if (_audioService.player.hasNext) {
+      if (_audioService.hasNext) {
         if (crossfade > 0) {
           await _audioService.crossfadeToNext(crossfade);
         } else {
-          await _audioService.player.seekToNext();
+          await _audioService.seekToNext();
         }
       } else {
         // Player window belum ada next (habis restore) → skip via queue
@@ -681,17 +677,17 @@ class PlayerController extends StateNotifier<PlayerState>
     // End of queue
     if (_queue.isNotEmpty) {
       await _fetchAndAppendAutoQueue();
-      if (_audioService.player.hasNext) {
+      if (_audioService.hasNext) {
         if (crossfade > 0) {
           await _audioService.crossfadeToNext(crossfade);
         } else {
-          await _audioService.player.seekToNext();
+          await _audioService.seekToNext();
         }
       } else if (_queue.currentIndex < _queue.length - 1) {
         // AutoQueue baru menambah queue
         await skipToQueueItem(_queue.currentIndex + 1);
       } else {
-        await _audioService.player.seek(Duration.zero);
+        await _audioService.seek(Duration.zero);
       }
     }
   }
@@ -700,25 +696,25 @@ class PlayerController extends StateNotifier<PlayerState>
     final raw = _ref.read(appSettingsProvider).value?.crossfadeSeconds ?? 0;
     final crossfade = raw.clamp(0, 12);
     _log.d(
-        'playPrevious crossfade=$crossfade queueIdx=${_queue.currentIndex} hasPrev=${_audioService.player.hasPrevious}');
-    if (_audioService.player.position.inSeconds > 3) {
-      await _audioService.player.seek(Duration.zero);
+        'playPrevious crossfade=$crossfade queueIdx=${_queue.currentIndex} hasPrev=${_audioService.hasPrevious}');
+    if (_audioService.position.inSeconds > 3) {
+      await _audioService.seek(Duration.zero);
       return;
     }
     // Premium queue-aware: hasPrevious di player hanya true jika window ada prev
     if (_queue.currentIndex > 0) {
-      if (_audioService.player.hasPrevious) {
+      if (_audioService.hasPrevious) {
         if (crossfade > 0) {
           await _audioService.crossfadeToPrevious(crossfade);
         } else {
-          await _audioService.player.seekToPrevious();
+          await _audioService.seekToPrevious();
         }
       } else {
         // Setelah restore player cuma punya current → pakai queue
         await skipToQueueItem(_queue.currentIndex - 1);
       }
     } else {
-      await _audioService.player.seek(Duration.zero);
+      await _audioService.seek(Duration.zero);
     }
   }
 
@@ -867,7 +863,7 @@ class PlayerController extends StateNotifier<PlayerState>
     // Player's ConcatenatingAudioSource only holds current + 2 ahead.
     // If reordered indices are within player's window, a direct move keeps hasNext true instantly.
     // Otherwise, rebuild upcoming via clear+re-resolve.
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
+    final playlistLen = _audioService.sequenceLength;
     final playlistOldIndex = result.fromIndex - _upcoming.windowStartQueueIndex;
     final playlistNewIndex = result.toIndex - _upcoming.windowStartQueueIndex;
     final withinWindow = playlistOldIndex >= 0 &&
@@ -928,9 +924,9 @@ class PlayerController extends StateNotifier<PlayerState>
     // Player only holds a window around current — remove directly when the
     // entry is in that window (including entries before current, so a deleted
     // track cannot be replayed via Previous); otherwise rebuild.
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
+    final playlistLen = _audioService.sequenceLength;
     final playlistIndex = index - _upcoming.windowStartQueueIndex;
-    final playerIndex = _audioService.player.currentIndex;
+    final playerIndex = _audioService.currentIndex;
     final withinWindow = playerIndex != null &&
         playlistIndex >= 0 &&
         playlistIndex < playlistLen &&
@@ -951,7 +947,7 @@ class PlayerController extends StateNotifier<PlayerState>
   Future<void> saveQueueState() async {
     await _persistence.saveNow(
       snapshot: _queue.snapshot(),
-      currentPositionMs: _audioService.player.position.inMilliseconds,
+      currentPositionMs: _audioService.position.inMilliseconds,
     );
   }
 
