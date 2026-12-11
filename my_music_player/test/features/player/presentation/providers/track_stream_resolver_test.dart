@@ -11,6 +11,7 @@ import 'fakes.dart';
 class _TypedApiService extends FakeApiService {
   ResolvedStream result =
       const ResolvedStream(streamUrl: 'https://example.test/fresh');
+  Object? error;
   int streamCalls = 0;
 
   @override
@@ -20,6 +21,7 @@ class _TypedApiService extends FakeApiService {
     String quality = 'medium',
   }) async {
     streamCalls++;
+    if (error != null) throw error!;
     return result;
   }
 }
@@ -100,6 +102,68 @@ void main() {
     expect(resolution.track?.bitrateKbps, isNull);
     expect(resolution.track?.fileSizeBytes, isNull);
     expect(resolution.track?.streamUrlExpiresAt, isNull);
+  });
+
+  group('preRefresh', () {
+    test('applies updated URL/expiry via callback, headers not stored',
+        () async {
+      api.result = ResolvedStream(
+        streamUrl: 'https://example.test/refreshed',
+        expiresAt: DateTime.utc(2031, 2, 3, 4, 5, 6),
+        format: 'should-not-apply',
+        bitrateKbps: 999,
+        fileSizeBytes: 999,
+        headers: const {'User-Agent': 'must-not-store'},
+      );
+      Track? applied;
+
+      await resolver.preRefresh(
+        _track(),
+        quality: 'medium',
+        isCurrent: () => true,
+        onRefreshed: (refreshed) => applied = refreshed,
+      );
+
+      expect(api.streamCalls, 1);
+      expect(applied?.sourceId, 'v1');
+      expect(applied?.streamUrl, 'https://example.test/refreshed');
+      expect(applied?.streamUrlExpiresAt, DateTime.utc(2031, 2, 3, 4, 5, 6));
+      // Only URL/expiry are refreshed; the rest of the track is untouched.
+      expect(applied?.audioFormat, 'opus');
+      expect(applied?.bitrateKbps, 96);
+      expect(applied?.fileSizeBytes, 111);
+      // Quirk preserved: pre-refresh never stored the fresh headers.
+      expect(resolver.headersFor('v1'), isNull);
+    });
+
+    test('stale session applies nothing', () async {
+      var callbackCalls = 0;
+
+      await resolver.preRefresh(
+        _track(),
+        quality: 'medium',
+        isCurrent: () => false,
+        onRefreshed: (_) => callbackCalls++,
+      );
+
+      expect(api.streamCalls, 1);
+      expect(callbackCalls, 0);
+    });
+
+    test('error is swallowed and applies nothing', () async {
+      api.error = Exception('resolve failed');
+      var callbackCalls = 0;
+
+      await resolver.preRefresh(
+        _track(),
+        quality: 'medium',
+        isCurrent: () => true,
+        onRefreshed: (_) => callbackCalls++,
+      );
+
+      expect(api.streamCalls, 1);
+      expect(callbackCalls, 0);
+    });
   });
 
   group('expired stream classification', () {
