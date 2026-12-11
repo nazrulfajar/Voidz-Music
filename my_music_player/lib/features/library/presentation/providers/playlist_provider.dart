@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/providers/device_songs_provider.dart';
+import '../../../../shared/providers/library_revision_provider.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../../domain/repositories/playlist_repository.dart';
@@ -10,6 +11,7 @@ import 'downloaded_provider.dart';
 import 'playlist_detail_provider.dart';
 
 final allPlaylistsProvider = FutureProvider<List<Playlist>>((ref) async {
+  ref.watch(libraryRevisionProvider);
   final repo = ref.watch(playlistRepositoryProvider);
 
   final virtuals = [
