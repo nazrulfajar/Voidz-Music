@@ -12,7 +12,7 @@ import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart'
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/di/settings_providers.dart';
 import 'package:my_music_player/features/settings/domain/repositories/settings_repository.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
@@ -188,7 +188,7 @@ void main() {
       final container = ProviderContainer(overrides: [
         trackRepositoryProvider.overrideWithValue(repo),
         appSettingsProvider.overrideWith(
-          (ref) => Stream.value(AppSettingsModel()),
+          (ref) => Stream.value(const AppSettings()),
         ),
         settingsRepositoryProvider.overrideWithValue(
           _MockSettingsRepository(),
@@ -236,7 +236,7 @@ void main() {
         const SettingsScreen(),
         overrides: [
           appSettingsProvider.overrideWith(
-            (ref) => Stream.value(AppSettingsModel()),
+            (ref) => Stream.value(const AppSettings()),
           ),
           cacheStatsProvider.overrideWith(
             (ref) async => const CacheStats(

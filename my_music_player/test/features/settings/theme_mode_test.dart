@@ -25,6 +25,7 @@ import '../../helpers/pump_app.dart';
 
 void main() {
   setUpAll(() {
+    registerFallbackValue(const AppSettings());
     registerFallbackValue(AppSettingsModel());
   });
 
@@ -112,7 +113,7 @@ void main() {
           overrides: [
             appSettingsProvider.overrideWith(
               (ref) => Stream.value(
-                AppSettingsModel()..appThemeMode = mode,
+                AppSettings(appThemeMode: mode),
               ),
             ),
           ],
@@ -186,7 +187,7 @@ void main() {
           overrides: [
             appSettingsProvider.overrideWith(
               (ref) => Stream.value(
-                AppSettingsModel()..appThemeMode = mode,
+                AppSettings(appThemeMode: mode),
               ),
             ),
             cacheStatsProvider.overrideWith(
