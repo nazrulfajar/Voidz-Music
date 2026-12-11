@@ -19,6 +19,8 @@ import '../../domain/queue/play_queue.dart';
 
 import '../../../../core/network/api_service.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
+import '../../../../shared/providers/library_revision_provider.dart';
+import '../../../../shared/providers/play_history_revision_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 
 import '../../../cache/data/datasources/cache_download_service.dart';
@@ -26,10 +28,7 @@ import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
-import '../../../library/presentation/providers/playlist_provider.dart';
-import '../../../library/presentation/providers/playlist_detail_provider.dart';
 import '../../../library/di/library_providers.dart';
-import '../../../home/presentation/providers/home_provider.dart';
 import 'auto_queue_appender.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
@@ -107,10 +106,8 @@ class PlayerController extends StateNotifier<PlayerState>
         (await plRepo.addToPlayHistory(sourceId)).orThrow();
       },
       invalidateConsumers: () {
-        _ref.invalidate(allPlaylistsProvider);
-        _ref.invalidate(playlistTracksProvider);
-        _ref.invalidate(recentlyPlayedProvider);
-        _ref.invalidate(quickPicksProvider);
+        _ref.read(libraryRevisionProvider.notifier).state++;
+        _ref.read(playHistoryRevisionProvider.notifier).state++;
       },
       isDisposed: () => _disposed,
     );
@@ -1015,9 +1012,8 @@ class PlayerController extends StateNotifier<PlayerState>
       return;
     }
 
-    // Invalidate library providers so Liked Songs playlist UI updates
-    _ref.invalidate(allPlaylistsProvider);
-    _ref.invalidate(playlistTracksProvider);
+    // Signal library consumers so the Liked Songs playlist UI updates.
+    _ref.read(libraryRevisionProvider.notifier).state++;
   }
 
   /// Premium: swipe down mini-player dismiss — stop + clear queue & state + cancel sleep timer
