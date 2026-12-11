@@ -64,7 +64,7 @@ void main() {
         overrides: [
           appSettingsProvider.overrideWith(
             (ref) => Stream.value(
-              AppSettingsModel()..appThemeMode = AppThemeMode.light,
+              const AppSettings(appThemeMode: AppThemeMode.light),
             ),
           ),
         ],
