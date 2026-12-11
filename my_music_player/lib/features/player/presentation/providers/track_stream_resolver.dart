@@ -101,13 +101,18 @@ class TrackStreamResolver {
     return true;
   }
 
+  static bool _isCancellation(Object error) =>
+      error is DioException && CancelToken.isCancel(error);
+
   /// Fire-and-forget refresh of an about-to-expire URL.
   ///
   /// Resolves a fresh stream, drops the result when [isCurrent] is false
   /// (the session that launched it ended or the controller disposed), and
   /// otherwise hands [onRefreshed] a copy of [track] carrying only the new
-  /// URL and expiry. Fresh headers are deliberately not stored, and errors
-  /// are swallowed: the still-usable current URL remains the fallback.
+  /// URL and expiry. Fresh headers are deliberately not stored.
+  /// Non-cancellation errors are logged and swallowed: the still-usable
+  /// current URL remains the fallback. Cancellation is rethrown unchanged
+  /// so the caller's fire-and-forget boundary can log it explicitly.
   Future<void> preRefresh(
     Track track, {
     required String quality,
@@ -125,8 +130,9 @@ class TrackStreamResolver {
         streamUrl: fresh.streamUrl,
         streamUrlExpiresAt: fresh.expiresAt,
       ));
-    } catch (_) {
-      // Fire-and-forget: a failed pre-refresh must never surface.
+    } catch (e) {
+      if (_isCancellation(e)) rethrow;
+      _log.d('preRefresh failed for ${track.sourceId}: $e');
     }
   }
 
@@ -240,6 +246,7 @@ class TrackStreamResolver {
       }
       return StreamResolution.resolved(updatedTrack, headers: headers);
     } catch (e) {
+      if (_isCancellation(e)) rethrow;
       _log.d('Resolve error: $e');
       return const StreamResolution.none();
     }

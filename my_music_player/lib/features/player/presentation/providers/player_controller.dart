@@ -554,25 +554,33 @@ class PlayerController extends StateNotifier<PlayerState>
     );
     if (resolution.needsPreRefresh) {
       final sessionId = _queueSessionId;
-      _streamResolver.preRefresh(
-        track,
-        quality: prefQuality.name,
-        isCurrent: () => !_isStale(sessionId),
-        onRefreshed: (refreshed) {
-          final idx = _queue.indexOfSourceId(refreshed.sourceId);
-          if (idx == -1) return;
-          final queued = _queue.trackAt(idx);
-          if (queued == null) return;
-          _queue.replaceAt(
-            idx,
-            queued.copyWith(
-              streamUrl: refreshed.streamUrl,
-              streamUrlExpiresAt: refreshed.streamUrlExpiresAt,
-            ),
+      // Fire-and-forget boundary: preRefresh rethrows only cancellation;
+      // log it here explicitly instead of leaving it unhandled or silent.
+      () async {
+        try {
+          await _streamResolver.preRefresh(
+            track,
+            quality: prefQuality.name,
+            isCurrent: () => !_isStale(sessionId),
+            onRefreshed: (refreshed) {
+              final idx = _queue.indexOfSourceId(refreshed.sourceId);
+              if (idx == -1) return;
+              final queued = _queue.trackAt(idx);
+              if (queued == null) return;
+              _queue.replaceAt(
+                idx,
+                queued.copyWith(
+                  streamUrl: refreshed.streamUrl,
+                  streamUrlExpiresAt: refreshed.streamUrlExpiresAt,
+                ),
+              );
+              _syncQueueState();
+            },
           );
-          _syncQueueState();
-        },
-      );
+        } catch (e) {
+          _log.d('preRefresh cancelled: $e');
+        }
+      }();
     }
     return resolution.track;
   }
