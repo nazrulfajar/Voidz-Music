@@ -6,13 +6,10 @@ import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import 'fakes.dart';
 
-/// Answers only the typed entry point; the legacy map entry fails loudly
-/// so a caller still on `resolve()` cannot pass by accident.
 class _TypedApiService extends FakeApiService {
   ResolvedStream result =
       const ResolvedStream(streamUrl: 'https://example.test/fresh');
   int streamCalls = 0;
-  int legacyCalls = 0;
 
   @override
   Future<ResolvedStream> resolveStream(
@@ -24,15 +21,6 @@ class _TypedApiService extends FakeApiService {
     return result;
   }
 
-  @override
-  Future<Map<String, dynamic>> resolve(
-    String sourceId, {
-    String source = 'youtube',
-    String quality = 'medium',
-  }) async {
-    legacyCalls++;
-    throw StateError('legacy resolve must not be used by TrackStreamResolver');
-  }
 }
 
 Track _track() => const Track(
@@ -77,7 +65,6 @@ void main() {
     final resolution = await resolveTrack();
 
     expect(api.streamCalls, 1);
-    expect(api.legacyCalls, 0);
     expect(resolution.track?.streamUrl, 'https://example.test/fresh');
     expect(resolution.track?.streamUrlExpiresAt,
         DateTime.utc(2030, 1, 2, 3, 4, 5));
@@ -102,7 +89,6 @@ void main() {
     final resolution = await resolveTrack();
 
     expect(api.streamCalls, 2);
-    expect(api.legacyCalls, 0);
     expect(resolution.headers, isNull);
     // Previously known headers survive a header-less re-resolve.
     expect(resolver.headersFor('v1'), {'User-Agent': 'typed-agent'});

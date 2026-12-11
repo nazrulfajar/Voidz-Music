@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
@@ -21,17 +22,17 @@ import 'fakes.dart';
 
 class _StubApiService extends FakeApiService {
   @override
-  Future<Map<String, dynamic>> resolve(
+  Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
   }) async {
-    return {
-      'stream_url': 'https://stream.example/$sourceId?q=$quality',
-      'format': 'opus',
-      'file_size_bytes': 300000,
-      'headers': {'User-Agent': 'stub-agent'},
-    };
+    return ResolvedStream(
+      streamUrl: 'https://stream.example/$sourceId?q=$quality',
+      format: 'opus',
+      fileSizeBytes: 300000,
+      headers: const {'User-Agent': 'stub-agent'},
+    );
   }
 }
 

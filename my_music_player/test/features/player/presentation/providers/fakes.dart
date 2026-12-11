@@ -451,17 +451,14 @@ class FakeApiService extends Mock implements ApiService {
   @override
   Future<List<UpNextTrack>> getUpNext(String videoId) async => const [];
 
-  // Mirrors the production additive adapter: subclasses that only override
-  // the legacy [resolve] keep feeding [resolveStream] until Wave C.
+  // Plain fake with no resolve stub; subclasses override resolveStream.
   @override
   Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
   }) async =>
-      ResolvedStream.fromJson(
-        await resolve(sourceId, source: source, quality: quality),
-      );
+      throw const FormatException('Invalid resolved stream');
 }
 
 class FakeTrackRepository implements TrackRepository {
