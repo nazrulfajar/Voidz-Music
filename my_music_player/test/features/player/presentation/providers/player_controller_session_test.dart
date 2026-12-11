@@ -49,13 +49,6 @@ class PendingResolve {
   PendingResolve(this.sourceId, this.completer);
 
   final String sourceId;
-  final Completer<Map<String, dynamic>> completer;
-}
-
-class PendingTypedResolve {
-  PendingTypedResolve(this.sourceId, this.completer);
-
-  final String sourceId;
   final Completer<ResolvedStream> completer;
 }
 
@@ -63,12 +56,6 @@ class PendingTypedResolve {
 /// completion order is controlled instead of hoped for.
 class ControllableApiService extends FakeApiService {
   final List<PendingResolve> pending = [];
-  final List<PendingTypedResolve> typedPending = [];
-
-  /// When true, only [resolveStream] answers; the legacy [resolve] fails
-  /// loudly so a caller still on the map entry cannot pass by accident.
-  bool typedOnly = false;
-  int legacyCalls = 0;
 
   @override
   Future<ResolvedStream> resolveStream(
@@ -76,50 +63,24 @@ class ControllableApiService extends FakeApiService {
     String source = 'youtube',
     String quality = 'medium',
   }) {
-    if (!typedOnly) {
-      return super.resolveStream(
-        sourceId,
-        source: source,
-        quality: quality,
-      );
-    }
     final completer = Completer<ResolvedStream>();
-    typedPending.add(PendingTypedResolve(sourceId, completer));
-    return completer.future;
-  }
-
-  @override
-  Future<Map<String, dynamic>> resolve(
-    String sourceId, {
-    String source = 'youtube',
-    String quality = 'medium',
-  }) {
-    legacyCalls++;
-    if (typedOnly) {
-      return Future.error(
-        StateError('legacy resolve must not be used in typed mode'),
-      );
-    }
-    final completer = Completer<Map<String, dynamic>>();
     pending.add(PendingResolve(sourceId, completer));
     return completer.future;
   }
 
   int typedPendingCount(String sourceId) {
-    return typedPending
-        .where((p) => p.sourceId == sourceId && !p.completer.isCompleted)
-        .length;
+    return pendingCount(sourceId);
   }
 
   void completeTyped(String sourceId, ResolvedStream stream) {
-    final p = typedPending.lastWhere(
+    final p = pending.lastWhere(
       (p) => p.sourceId == sourceId && !p.completer.isCompleted,
     );
     p.completer.complete(stream);
   }
 
   void failTyped(String sourceId, [Object? error]) {
-    final p = typedPending.lastWhere(
+    final p = pending.lastWhere(
       (p) => p.sourceId == sourceId && !p.completer.isCompleted,
     );
     p.completer.completeError(error ?? Exception('resolve failed'));
@@ -135,9 +96,11 @@ class ControllableApiService extends FakeApiService {
     final p = pending.lastWhere(
       (p) => p.sourceId == sourceId && !p.completer.isCompleted,
     );
-    p.completer.complete({
-      'stream_url': streamUrl ?? 'https://stream.example/$sourceId',
-    });
+    p.completer.complete(
+      ResolvedStream(
+        streamUrl: streamUrl ?? 'https://stream.example/$sourceId',
+      ),
+    );
   }
 
   void fail(String sourceId) {
@@ -231,10 +194,9 @@ void main() {
       ..updatedAt = DateTime(2026, 1, 1);
   }
 
-  /// Plays [id] through the typed-only fake: the initial resolve answers
-  /// [ResolvedStream] with fixed metadata and stored headers.
+  /// Plays [id]: the initial resolve answers [ResolvedStream] with fixed
+  /// metadata and stored headers.
   Future<void> playTypedRemote(String id) async {
-    api.typedOnly = true;
     final play = controller.playTrack(_remoteTrack(id));
     await pumpEventQueue();
     api.completeTyped(
@@ -250,8 +212,6 @@ void main() {
     );
     await play;
     await pumpEventQueue();
-    expect(api.legacyCalls, 0,
-        reason: 'typed mode must never fall back to legacy resolve');
   }
 
   Track expiringTrack(String id) => _remoteTrack(id).copyWith(
@@ -502,7 +462,6 @@ void main() {
       expect(controller.state.currentTrack?.bitrateKbps, 96);
       expect(controller.state.currentTrack?.fileSizeBytes, 111);
       expect(controller.getHeaders('r'), {'User-Agent': 'fresh-agent'});
-      expect(api.legacyCalls, 0);
     });
 
     test('absent headers and expiry stay null and keep stored headers',
@@ -528,7 +487,6 @@ void main() {
       expect(controller.state.currentTrack?.bitrateKbps, 96);
       expect(controller.state.currentTrack?.fileSizeBytes, 111);
       expect(controller.getHeaders('r'), {'User-Agent': 'initial-agent'});
-      expect(api.legacyCalls, 0);
     });
 
     test('empty typed stream url returns null and rewrites nothing', () async {
@@ -550,7 +508,6 @@ void main() {
       expect(controller.state.currentTrack?.streamUrl,
           'https://stream.example/r-initial');
       expect(controller.getHeaders('r'), {'User-Agent': 'initial-agent'});
-      expect(api.legacyCalls, 0);
     });
 
     test('a stale session drops the typed re-resolve', () async {
@@ -577,7 +534,6 @@ void main() {
       expect(controller.state.currentTrack?.streamUrl,
           'https://stream.example/r-initial');
       expect(controller.getHeaders('r'), {'User-Agent': 'initial-agent'});
-      expect(api.legacyCalls, 0);
     });
 
     test('a cancelled typed re-resolve returns null and rewrites nothing',
@@ -600,14 +556,12 @@ void main() {
       expect(controller.state.currentTrack?.streamUrl,
           'https://stream.example/r-initial');
       expect(controller.getHeaders('r'), {'User-Agent': 'initial-agent'});
-      expect(api.legacyCalls, 0);
     });
   });
 
   group('pre-refresh typed resolve', () {
     test('uses resolveStream typed fields and ignores headers/metadata',
         () async {
-      api.typedOnly = true;
       await controller.playTrack(expiringTrack('p'));
       await pumpEventQueue();
 
@@ -634,16 +588,14 @@ void main() {
           controller.state.currentTrack?.streamUrl, 'https://fresh.example/p');
       expect(controller.state.currentTrack?.streamUrlExpiresAt, freshExpiry);
       // This site only rewrites url+expiry: metadata stays, and its typed
-      // headers were never stored (legacy site ignored them too).
+      // headers were never stored at this site.
       expect(controller.state.currentTrack?.audioFormat, 'opus');
       expect(controller.state.currentTrack?.bitrateKbps, 96);
       expect(controller.state.currentTrack?.fileSizeBytes, 111);
       expect(controller.getHeaders('p'), isNull);
-      expect(api.legacyCalls, 0);
     });
 
     test('a stale session drops the pre-refresh', () async {
-      api.typedOnly = true;
       await controller.playTrack(expiringTrack('p'));
       await pumpEventQueue();
       expect(api.typedPendingCount('p'), 1);
@@ -661,12 +613,10 @@ void main() {
       await pumpEventQueue();
 
       expect(controller.state.currentTrack?.streamUrl, contains('VISIONOS'));
-      expect(api.legacyCalls, 0);
     });
 
     test('a failed pre-refresh is swallowed and keeps the current url',
         () async {
-      api.typedOnly = true;
       await controller.playTrack(expiringTrack('p'));
       await pumpEventQueue();
       expect(api.typedPendingCount('p'), 1);
@@ -675,7 +625,6 @@ void main() {
       await pumpEventQueue();
 
       expect(controller.state.currentTrack?.streamUrl, contains('VISIONOS'));
-      expect(api.legacyCalls, 0);
     });
   });
 
@@ -699,7 +648,11 @@ void main() {
       final appendCalls = audio.appendToPlaylistCalls;
 
       oldResolve.completer
-          .complete({'stream_url': 'https://stream.example/old'});
+          .complete(
+            const ResolvedStream(
+              streamUrl: 'https://stream.example/old',
+            ),
+          );
       await pumpEventQueue();
 
       expect(audio.appendToPlaylistCalls, appendCalls,

@@ -140,11 +140,8 @@ class ApiService {
     }
   }
 
-  /// Legacy map payload. Kept for existing callers and fake overrides.
-  ///
-  /// Wave B: migrate the production callers to [resolveStream].
-  /// Wave C: delete this and make the resolver return [ResolvedStream].
-  Future<Map<String, dynamic>> resolve(
+  /// Resolves a stream into a typed [ResolvedStream].
+  Future<ResolvedStream> resolveStream(
     String sourceId, {
     String source = 'youtube',
     String quality = 'medium',
@@ -153,37 +150,12 @@ class ApiService {
       throw ResolverFailure('Resolve belum tersedia untuk $source');
     }
     try {
-      final data = await _resolver.resolve(sourceId, quality: quality);
-      final streamUrl = data['stream_url'];
-      if (streamUrl is! String || streamUrl.isEmpty) {
+      final stream = await _resolver.resolve(sourceId, quality: quality);
+      if (stream.streamUrl.isEmpty) {
         throw const ResolverFailure('stream_url kosong');
       }
-      return data;
+      return stream;
     } catch (error) {
-      throw _mapped(
-        error,
-        context: 'Gagal resolve stream YouTube',
-        resolver: true,
-      );
-    }
-  }
-
-  /// Resolves a stream and parses the legacy payload once into a
-  /// [ResolvedStream].
-  ///
-  /// Reuses [resolve] dispatch (not the resolver directly) so existing
-  /// overrides of [resolve] keep working until Wave C deletes it.
-  Future<ResolvedStream> resolveStream(
-    String sourceId, {
-    String source = 'youtube',
-    String quality = 'medium',
-  }) async {
-    try {
-      final data = await resolve(sourceId, source: source, quality: quality);
-      return ResolvedStream.fromJson(data);
-    } catch (error) {
-      // Idempotent for errors already mapped by resolve: Failure and
-      // cancellation pass through _mapped unchanged.
       throw _mapped(
         error,
         context: 'Gagal resolve stream YouTube',
