@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,8 +67,6 @@ class PlayerController extends StateNotifier<PlayerState>
   late final PlayHistoryRecorder _historyRecorder;
   late final AutoQueueAppender _autoQueueAppender;
   int _consecutiveResolveFailures = 0;
-  String? _last403TrackId;
-  DateTime? _last403RestartAt;
 
   /// Set once the provider/container owning this controller is disposed.
   ///
@@ -361,57 +358,37 @@ class PlayerController extends StateNotifier<PlayerState>
     _log.d('Playback event error: $error');
     final sessionId = _queueSessionId;
     final current = state.currentTrack;
-    if (current != null && _isExpiredStreamError(error)) {
-      // Allow one recovery per track per two minutes to avoid a restart
-      // loop when the fresh URL is still capped or the network is flaky.
-      final canRetry = _last403TrackId != current.sourceId ||
-          _last403RestartAt == null ||
-          DateTime.now().difference(_last403RestartAt!) >
-              const Duration(minutes: 2);
-      if (canRetry) {
-        _last403TrackId = current.sourceId;
-        _last403RestartAt = DateTime.now();
-        try {
-          final fresh = await _resolveTrack(current);
+    if (current != null &&
+        _streamResolver.isExpiredStreamError(error) &&
+        _streamResolver.claimExpiredStreamRetry(current.sourceId)) {
+      try {
+        final fresh = await _resolveTrack(current);
+        if (!_isCurrentSession(sessionId)) return;
+        if (state.currentTrack?.sourceId != current.sourceId) return;
+        if (fresh != null && fresh.streamUrl != null) {
+          // Re-create source with fresh URL — premium: full MediaItem
+          final isLocal = fresh.isCached && fresh.localAudioPath != null;
+          final uri = isLocal ? fresh.localAudioPath! : fresh.streamUrl!;
+          final source = _audioService.createAudioSourceFromTrack(uri, fresh,
+              headers: _streamResolver.headersFor(fresh.sourceId),
+              isLocal: isLocal);
+          // Keep queue in sync
+          _queue.replaceCurrent(fresh);
+          _syncQueueState();
+          await _audioService.player.setAudioSource(source);
           if (!_isCurrentSession(sessionId)) return;
-          if (state.currentTrack?.sourceId != current.sourceId) return;
-          if (fresh != null && fresh.streamUrl != null) {
-            // Re-create source with fresh URL — premium: full MediaItem
-            final isLocal = fresh.isCached && fresh.localAudioPath != null;
-            final uri = isLocal ? fresh.localAudioPath! : fresh.streamUrl!;
-            final source = _audioService.createAudioSourceFromTrack(uri, fresh,
-                headers: _streamResolver.headersFor(fresh.sourceId),
-                isLocal: isLocal);
-            // Keep queue in sync
-            _queue.replaceCurrent(fresh);
-            _syncQueueState();
-            await _audioService.player.setAudioSource(source);
-            if (!_isCurrentSession(sessionId)) return;
-            await _audioService.player.play();
-            state = state.clearError();
-            return;
-          }
-        } catch (e) {
-          _log.d('Session recovery failed: $e');
+          await _audioService.player.play();
+          state = state.clearError();
+          return;
         }
+      } catch (e) {
+        _log.d('Session recovery failed: $e');
       }
     }
     if (!_isCurrentSession(sessionId)) return;
     state = state.copyWith(
       error: const NetworkFailure('playback stream failed'),
     );
-  }
-
-  /// Whether [error] means the stream URL expired (HTTP 403).
-  ///
-  /// Typed sources win: just_audio reports a [PlayerException] carrying a
-  /// numeric code, and network failures arrive as a [DioException] with a
-  /// response status. The string match is the documented last resort for
-  /// wrapped platform errors that lose their type.
-  bool _isExpiredStreamError(Object error) {
-    if (error is PlayerException) return error.code == 403;
-    if (error is DioException) return error.response?.statusCode == 403;
-    return error.toString().contains('403');
   }
 
   void _scheduleSaveQueue() {

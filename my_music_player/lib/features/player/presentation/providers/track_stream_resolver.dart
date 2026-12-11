@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:logger/logger.dart';
 
 import '../../../../core/constants/enums.dart';
@@ -37,19 +39,29 @@ class StreamResolution {
 /// It holds no Ref and no session: the controller passes the preferred
 /// quality, the online check, and its own staleness guard. [isStale] is
 /// checked exactly where the controller used to check its disposed flag.
+///
+/// It also owns expired-stream recovery policy: which errors mean the
+/// stream URL expired, and how often a recovery may be claimed. The
+/// controller still owns applying a recovered stream to queue and audio
+/// and fencing every await with its session.
 class TrackStreamResolver {
   TrackStreamResolver({
     required ApiService apiService,
     required TrackRepository trackRepository,
     Logger? logger,
+    DateTime Function()? now,
   })  : _apiService = apiService,
         _trackRepository = trackRepository,
-        _log = logger ?? Logger();
+        _log = logger ?? Logger(),
+        _now = now ?? DateTime.now;
 
   final ApiService _apiService;
   final TrackRepository _trackRepository;
   final Logger _log;
+  final DateTime Function() _now;
   final Map<String, Map<String, String>> _headers = {};
+  String? _last403TrackId;
+  DateTime? _last403RestartAt;
 
   Map<String, String>? headersFor(String sourceId) => _headers[sourceId];
 
@@ -59,6 +71,34 @@ class TrackStreamResolver {
     } else {
       _headers[sourceId] = headers;
     }
+  }
+
+  /// Whether [error] means the stream URL expired (HTTP 403).
+  ///
+  /// Typed sources win: just_audio reports a [PlayerException] carrying a
+  /// numeric code, and network failures arrive as a [DioException] with a
+  /// response status. The string match is the documented last resort for
+  /// wrapped platform errors that lose their type.
+  bool isExpiredStreamError(Object error) {
+    if (error is PlayerException) return error.code == 403;
+    if (error is DioException) return error.response?.statusCode == 403;
+    return error.toString().contains('403');
+  }
+
+  /// Claims the one expired-stream recovery allowed for [sourceId].
+  ///
+  /// Only the last claimed track is remembered, so A/B/A may claim again
+  /// immediately. For the same track a new claim needs a restart stamp
+  /// strictly more than two minutes old. A successful claim restamps
+  /// before the caller resolves anything, exactly as the controller did.
+  bool claimExpiredStreamRetry(String sourceId) {
+    final canRetry = _last403TrackId != sourceId ||
+        _last403RestartAt == null ||
+        _now().difference(_last403RestartAt!) > const Duration(minutes: 2);
+    if (!canRetry) return false;
+    _last403TrackId = sourceId;
+    _last403RestartAt = _now();
+    return true;
   }
 
   Future<StreamResolution> resolve(
