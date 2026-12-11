@@ -15,7 +15,7 @@ import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/providers/cache_revision_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
 import '../player/presentation/providers/fakes.dart';
@@ -167,7 +167,7 @@ void main() {
             return (_) => {'User-Agent': 'seam-agent'};
           }),
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         _downloadServiceProvider.overrideWith(
           (ref) => CacheDownloadService(

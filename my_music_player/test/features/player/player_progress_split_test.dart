@@ -13,7 +13,7 @@ import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_progress_provider.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 
@@ -88,7 +88,7 @@ void main() {
               .overrideWithValue(FakePlaylistRepository()),
           connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
           appSettingsProvider.overrideWith(
-            (ref) => const Stream<AppSettingsModel>.empty(),
+            (ref) => const Stream<AppSettings>.empty(),
           ),
         ],
       );
@@ -130,7 +130,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith(
               (ref) => _ProbePlayerController(ref, audio, _state()),
@@ -168,7 +168,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith((ref) {
               controller = _ProbePlayerController(ref, audio, _state());
