@@ -18,8 +18,8 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../cache/presentation/providers/cache_stats_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/providers/device_songs_provider.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/downloaded_provider.dart';
 import '../providers/playlist_provider.dart';
@@ -397,9 +397,8 @@ class LibraryScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadius.xl),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => ref
-              .read(playerControllerProvider.notifier)
-              .playTrack(track, queue: queue),
+          onTap: () =>
+              ref.read(playbackCommandsProvider).playTrack(track, queue: queue),
           borderRadius: BorderRadius.circular(AppRadius.xl),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 72),
