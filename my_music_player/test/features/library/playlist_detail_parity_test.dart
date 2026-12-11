@@ -15,6 +15,7 @@ import 'package:my_music_player/features/library/presentation/screens/playlist_d
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -135,6 +136,7 @@ Future<_Harness> _pumpDetail(
       playerControllerProvider.overrideWith(
         (ref) => _RecordingPlayerController(ref, playerState ?? PlayerState()),
       ),
+      ...playbackSeamOverrides,
     ],
   );
   addTearDown(container.dispose);
