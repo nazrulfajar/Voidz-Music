@@ -40,6 +40,15 @@ abstract class PlaybackCacheTargets {
   void setTargetTracks(List<Track> targets);
 }
 
+/// Records one played track into play history by its source id.
+///
+/// Narrow on purpose: the player controller's history recorder only
+/// needs this one call, not the whole playlist repository. The
+/// composition root binds [playHistorySinkProvider] to the existing
+/// library playlist repository, so there is still a single history
+/// owner and no second repository.
+typedef PlayHistorySink = Future<void> Function(String sourceId);
+
 /// Read-only playback state for features outside the player.
 ///
 /// Unbound by default, like `trackRepositoryProvider`: the composition
@@ -82,6 +91,19 @@ final playbackCommandsProvider = Provider<PlaybackCommands>((ref) {
 final playbackCacheTargetsProvider = Provider<PlaybackCacheTargets>((ref) {
   throw UnimplementedError(
     'playbackCacheTargetsProvider must be overridden in the '
+    'composition root',
+  );
+});
+
+/// The [PlayHistorySink] bound by the composition root; see
+/// [playbackStateProvider].
+///
+/// Unbound by default. The composition root overrides it bound to the
+/// one existing library playlist repository's `addToPlayHistory`, so
+/// the player controller never depends on the library feature.
+final playHistorySinkProvider = Provider<PlayHistorySink>((ref) {
+  throw UnimplementedError(
+    'playHistorySinkProvider must be overridden in the '
     'composition root',
   );
 });

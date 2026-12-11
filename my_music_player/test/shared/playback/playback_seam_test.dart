@@ -1,6 +1,9 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
     hide PlayerState;
 import 'package:my_music_player/features/player/presentation/providers/player_progress_provider.dart';
@@ -10,6 +13,16 @@ import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/playback/player_state.dart';
 
 import '../../features/player/presentation/providers/fakes.dart';
+
+class _RecordingPlaylistRepository extends FakePlaylistRepository {
+  final recordedSourceIds = <String>[];
+
+  @override
+  Future<Either<Failure, void>> addToPlayHistory(String trackSourceId) async {
+    recordedSourceIds.add(trackSourceId);
+    return const Right(null);
+  }
+}
 
 Track _track(String id) {
   return Track(
@@ -239,6 +252,21 @@ void main() {
       );
     });
 
+    test('history sink seam delegates once with the source id', () async {
+      final playlistRepo = _RecordingPlaylistRepository();
+      final bare = ProviderContainer(
+        overrides: [
+          playlistRepositoryProvider.overrideWithValue(playlistRepo),
+          ...playbackSeamOverrides,
+        ],
+      );
+      addTearDown(bare.dispose);
+
+      await bare.read(playHistorySinkProvider)('source-1');
+
+      expect(playlistRepo.recordedSourceIds, ['source-1']);
+    });
+
     test('seam providers stay unbound without production overrides', () {
       final bare = ProviderContainer();
       addTearDown(bare.dispose);
@@ -256,6 +284,10 @@ void main() {
       );
       expect(
         () => bare.read(playbackProgressProvider),
+        throwsA(isA<UnimplementedError>()),
+      );
+      expect(
+        () => bare.read(playHistorySinkProvider),
         throwsA(isA<UnimplementedError>()),
       );
     });

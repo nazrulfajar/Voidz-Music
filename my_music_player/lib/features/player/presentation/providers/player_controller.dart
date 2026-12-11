@@ -30,7 +30,6 @@ import '../../../../shared/providers/track_repository_provider.dart';
 import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
-import '../../../library/di/library_providers.dart';
 import 'auto_queue_appender.dart';
 import 'upcoming_window.dart';
 import 'play_history_recorder.dart';
@@ -97,8 +96,7 @@ class PlayerController extends StateNotifier<PlayerState>
     _historyRecorder = PlayHistoryRecorder(
       trackRepository: _trackRepo,
       addToHistory: (sourceId) async {
-        final plRepo = _ref.read(playlistRepositoryProvider);
-        (await plRepo.addToPlayHistory(sourceId)).orThrow();
+        await _ref.read(playHistorySinkProvider)(sourceId);
       },
       invalidateConsumers: () {
         _ref.read(libraryRevisionProvider.notifier).state++;

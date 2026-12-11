@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
+import 'package:my_music_player/core/errors/repository_guard.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
@@ -61,6 +62,7 @@ class CountingTrackRepository extends FakeTrackRepository {
 
 class CountingPlaylistRepository extends FakePlaylistRepository {
   bool failAddToHistory = false;
+  String? lastHistorySourceId;
   int allPlaylistsCalls = 0;
   int likedCalls = 0;
   List<Track> liked = [];
@@ -70,6 +72,7 @@ class CountingPlaylistRepository extends FakePlaylistRepository {
     String trackSourceId,
   ) async {
     addToPlayHistoryCalls++;
+    lastHistorySourceId = trackSourceId;
     if (failAddToHistory) {
       return const Left(CacheFailure('history write failed'));
     }
@@ -139,6 +142,11 @@ void main() {
         playbackCacheTargetsProvider.overrideWithValue(cacheService),
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
+        playHistorySinkProvider.overrideWithValue(
+          (sourceId) async {
+            (await playlistRepo.addToPlayHistory(sourceId)).orThrow();
+          },
+        ),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
         appSettingsProvider.overrideWith(
           (ref) => const Stream<AppSettingsModel>.empty(),
@@ -220,6 +228,7 @@ void main() {
     await controller.playTrack(_localTrack('t'));
 
     expect(playlistRepo.addToPlayHistoryCalls, 1);
+    expect(playlistRepo.lastHistorySourceId, 't');
     expect(container.read(playHistoryRevisionProvider), 1);
     expect(container.read(libraryRevisionProvider), 1);
     await expectAllConsumersRefreshed(before);
