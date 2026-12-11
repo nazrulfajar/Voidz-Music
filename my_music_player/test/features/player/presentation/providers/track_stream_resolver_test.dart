@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/features/player/presentation/providers/track_stream_resolver.dart';
@@ -20,7 +22,6 @@ class _TypedApiService extends FakeApiService {
     streamCalls++;
     return result;
   }
-
 }
 
 Track _track() => const Track(
@@ -99,5 +100,93 @@ void main() {
     expect(resolution.track?.bitrateKbps, isNull);
     expect(resolution.track?.fileSizeBytes, isNull);
     expect(resolution.track?.streamUrlExpiresAt, isNull);
+  });
+
+  group('expired stream classification', () {
+    DioException dioError(int? statusCode, {String? message}) {
+      final options = RequestOptions(path: '/stream');
+      return DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        message: message,
+        response: statusCode == null
+            ? null
+            : Response<dynamic>(
+                requestOptions: options, statusCode: statusCode),
+      );
+    }
+
+    test('typed PlayerException code wins over its message', () {
+      expect(resolver.isExpiredStreamError(PlayerException(403, 'expired')),
+          isTrue);
+      expect(
+        resolver.isExpiredStreamError(PlayerException(500, '403 in message')),
+        isFalse,
+        reason: 'a typed non-403 code must not fall back to the string match',
+      );
+    });
+
+    test('typed Dio status wins over its message', () {
+      expect(resolver.isExpiredStreamError(dioError(403)), isTrue);
+      expect(
+        resolver.isExpiredStreamError(dioError(500, message: '403')),
+        isFalse,
+        reason: 'a typed non-403 status must not fall back to the string match',
+      );
+      expect(
+        resolver.isExpiredStreamError(dioError(null, message: '403')),
+        isFalse,
+        reason: 'a typed Dio error without a response is not expired',
+      );
+    });
+
+    test('wrapped errors fall back to a 403 string match', () {
+      expect(
+        resolver.isExpiredStreamError(Exception('403 response from stream')),
+        isTrue,
+      );
+      expect(resolver.isExpiredStreamError(Exception('network gone')), isFalse);
+    });
+  });
+
+  group('expired stream retry window', () {
+    late DateTime now;
+
+    TrackStreamResolver policyResolver() => TrackStreamResolver(
+          apiService: api,
+          trackRepository: repo,
+          now: () => now,
+        );
+
+    setUp(() => now = DateTime.utc(2026, 1, 1, 12));
+
+    test('one claim per track, restamped by the claim itself', () {
+      final policy = policyResolver();
+      expect(policy.claimExpiredStreamRetry('a'), isTrue);
+      expect(policy.claimExpiredStreamRetry('a'), isFalse);
+    });
+
+    test('retry is allowed only strictly after two minutes', () {
+      final policy = policyResolver();
+      expect(policy.claimExpiredStreamRetry('a'), isTrue);
+
+      now = now.add(const Duration(minutes: 2));
+      expect(policy.claimExpiredStreamRetry('a'), isFalse,
+          reason: 'exactly two minutes is not beyond the window');
+
+      now = now.add(const Duration(milliseconds: 1));
+      expect(policy.claimExpiredStreamRetry('a'), isTrue);
+      expect(policy.claimExpiredStreamRetry('a'), isFalse,
+          reason: 'the allowed retry restamps the window');
+    });
+
+    test('only the last track is remembered (A/B/A)', () {
+      final policy = policyResolver();
+      expect(policy.claimExpiredStreamRetry('a'), isTrue);
+      expect(policy.claimExpiredStreamRetry('b'), isTrue);
+      expect(policy.claimExpiredStreamRetry('a'), isTrue,
+          reason: 'single-slot policy forgets a once B took the slot');
+      expect(policy.claimExpiredStreamRetry('a'), isFalse);
+    });
   });
 }
