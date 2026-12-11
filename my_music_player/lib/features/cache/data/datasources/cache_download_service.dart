@@ -15,6 +15,7 @@ import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/providers/cache_revision_provider.dart';
 import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../di/cache_providers.dart' show cacheManagerProvider;
 import '../../domain/usecases/cache_manager.dart';
 import 'thumbnail_artwork_store.dart';
 

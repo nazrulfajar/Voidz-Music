@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
-import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
@@ -21,12 +21,11 @@ import 'package:my_music_player/main.dart' show cacheMaintenanceOverride;
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/domain/repositories/cache_maintenance.dart';
 import 'package:my_music_player/shared/providers/cache_maintenance_provider.dart';
+import 'package:my_music_player/shared/providers/cache_revision_provider.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
-
-class _MockRef extends Mock implements Ref {}
 
 class _MockSettingsRepository extends Mock implements SettingsRepository {}
 
@@ -92,34 +91,59 @@ Future<File> _writeFile(Directory dir, String name) async {
 
 void main() {
   group('SettingsController.clearCache', () {
-    late _MockRef ref;
     late _FakeCacheMaintenance maintenance;
+    late ProviderContainer container;
     late SettingsController controller;
+    var downloadedBuilds = 0;
 
     setUp(() {
-      ref = _MockRef();
       maintenance = _FakeCacheMaintenance();
-      when(() => ref.read(cacheMaintenanceProvider)).thenReturn(maintenance);
-      controller = SettingsController(ref, _MockSettingsRepository());
+      downloadedBuilds = 0;
+      container = ProviderContainer(overrides: [
+        cacheMaintenanceProvider.overrideWithValue(maintenance),
+        settingsRepositoryProvider.overrideWithValue(
+          _MockSettingsRepository(),
+        ),
+        // Mirrors the real downloaded provider, which watches the
+        // shared cache revision to recompute after each cache write.
+        downloadedTracksProvider.overrideWith((ref) {
+          ref.watch(cacheRevisionProvider);
+          downloadedBuilds++;
+          return const <Track>[];
+        }),
+      ]);
+      addTearDown(container.dispose);
+      controller = container.read(settingsControllerProvider);
     });
 
-    test('success calls typed clear and refreshes downloaded tracks', () async {
+    test('success bumps cache revision and refreshes downloaded tracks',
+        () async {
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 1);
+      expect(container.read(cacheRevisionProvider), 0);
+
       final result = await controller.clearCache();
 
       expect(maintenance.clearCalls, 1);
       expect(result, isA<Right<Failure, void>>());
-      verify(() => ref.invalidate(downloadedTracksProvider)).called(1);
+      expect(container.read(cacheRevisionProvider), 1);
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 2);
     });
 
     test('failure returns same failure and does not refresh', () async {
       const failure = CacheFailure('database closed');
       maintenance.clearResult = const Left(failure);
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 1);
 
       final result = await controller.clearCache();
 
       expect(maintenance.clearCalls, 1);
       expect(result.fold((f) => f, (_) => null), same(failure));
-      verifyNever(() => ref.invalidate(downloadedTracksProvider));
+      expect(container.read(cacheRevisionProvider), 0);
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 1);
     });
 
     test('cancellation propagates unchanged and does not refresh', () async {
@@ -128,9 +152,13 @@ void main() {
         type: DioExceptionType.cancel,
       );
       maintenance.error = cancel;
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 1);
 
       await expectLater(controller.clearCache(), throwsA(same(cancel)));
-      verifyNever(() => ref.invalidate(downloadedTracksProvider));
+      expect(container.read(cacheRevisionProvider), 0);
+      await container.read(downloadedTracksProvider.future);
+      expect(downloadedBuilds, 1);
     });
   });
 
@@ -166,6 +194,7 @@ void main() {
           _MockSettingsRepository(),
         ),
         downloadedTracksProvider.overrideWith((ref) async {
+          ref.watch(cacheRevisionProvider);
           downloadedBuilds++;
           return const <Track>[];
         }),
@@ -189,6 +218,7 @@ void main() {
       expect(await pinned.exists(), isTrue);
       expect(repo.tracks['pinned']?.isCached, isTrue);
       expect(await local.exists(), isTrue);
+      expect(container.read(cacheRevisionProvider), 1);
 
       await container.read(downloadedTracksProvider.future);
       expect(downloadedBuilds, 2);

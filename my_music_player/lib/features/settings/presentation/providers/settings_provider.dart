@@ -6,9 +6,9 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../../library/presentation/providers/downloaded_provider.dart';
 import '../../../../shared/providers/app_settings_provider.dart';
 import '../../../../shared/providers/cache_maintenance_provider.dart';
+import '../../../../shared/providers/cache_revision_provider.dart';
 import '../../di/settings_providers.dart';
 import '../../domain/repositories/settings_repository.dart';
 
@@ -99,7 +99,10 @@ class SettingsController {
     final result =
         await _ref.read(cacheMaintenanceProvider).clearUnpinnedCache();
     _record(result);
-    result.fold((_) {}, (_) => _ref.invalidate(downloadedTracksProvider));
+    result.fold(
+      (_) {},
+      (_) => _ref.read(cacheRevisionProvider.notifier).state++,
+    );
     return result;
   }
 }

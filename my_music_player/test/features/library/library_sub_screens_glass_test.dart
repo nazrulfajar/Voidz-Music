@@ -13,6 +13,8 @@ import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart'
+    show cacheManagerProvider;
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
@@ -88,6 +90,7 @@ void main() {
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
     CacheManager? cacheManager,
+    Stream<AppSettingsModel>? appSettingsStream,
     void Function()? onDownloadedBuild,
   }) {
     return [
@@ -102,7 +105,7 @@ void main() {
       cacheMaintenanceOverride,
       playlistRepositoryProvider.overrideWithValue(repo),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => appSettingsStream ?? Stream.value(AppSettingsModel()),
       ),
       deviceSongsProvider.overrideWith((ref) async => device),
       downloadedTracksProvider.overrideWith((ref) {
@@ -227,6 +230,37 @@ void main() {
       findsNothing,
     );
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('downloaded quota follows the live app-settings snapshot',
+      (tester) async {
+    final settings = StreamController<AppSettingsModel>();
+    addTearDown(settings.close);
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [_track('a', cached: true)],
+        appSettingsStream: settings.stream,
+      ),
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // No settings value yet: the canonical AppSettings default quota.
+    expect(find.text('2.0 MB / 1 GB'), findsOneWidget);
+
+    settings.add(AppSettingsModel()..maxCacheSizeBytes = 100 * 1024 * 1024);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('2.0 MB / 100.0 MB'), findsOneWidget);
+
+    settings.add(AppSettingsModel()..maxCacheSizeBytes = 50 * 1024 * 1024);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('2.0 MB / 50.0 MB'), findsOneWidget);
   });
 
   testWidgets('downloaded app bar is transparent with a unified back button',

@@ -9,8 +9,6 @@ import '../../../../shared/domain/repositories/cache_maintenance.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
 import '../cache_file_probe.dart';
 
-export '../../di/cache_providers.dart' show cacheManagerProvider;
-
 /// Cache budget used before settings finish loading.
 const int defaultMaxCacheSizeBytes = 1024 * 1024 * 1024;
 
