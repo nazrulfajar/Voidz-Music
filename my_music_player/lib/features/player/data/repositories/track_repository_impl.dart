@@ -8,10 +8,6 @@ import '../../../../shared/data/models/track_model.dart';
 import '../../../../shared/data/datasources/local_audio_datasource.dart';
 import '../../../../shared/data/mappers/track_mapper.dart';
 
-// Compatibility re-export for importers that wave A may not touch
-// (blocked by files owned by another session); remove in wave B.
-export '../../di/player_providers.dart' show trackRepositoryProvider;
-
 /// Merges local cache metadata from [existing] into [incoming].
 ///
 /// A network track (a resolve or a search result) knows nothing about a local

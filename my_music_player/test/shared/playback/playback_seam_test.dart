@@ -4,8 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/library/di/library_providers.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
-    hide PlayerState;
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_progress_provider.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/domain/entities/track.dart';

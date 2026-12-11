@@ -5,7 +5,7 @@ import 'package:isar/isar.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
-import '../../domain/entities/app_settings.dart';
+import '../../../../shared/domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 import '../models/app_settings_model.dart';
 

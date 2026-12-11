@@ -7,16 +7,17 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
+import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
 import 'package:my_music_player/core/network/youtube_resolver_service.dart';
 
 class _FakeMusic extends YoutubeMusicService {
   Object? searchError;
   Object? albumError;
-  List<Map<String, dynamic>> searchResult = const [];
+  List<SearchBrowseResult> searchResult = const [];
 
   @override
-  Future<List<Map<String, dynamic>>> search(
+  Future<List<SearchBrowseResult>> search(
     String query, {
     String filter = 'top',
     int limit = 20,
@@ -26,9 +27,9 @@ class _FakeMusic extends YoutubeMusicService {
   }
 
   @override
-  Future<Map<String, dynamic>> getAlbum(String browseId) async {
+  Future<AlbumDetailsDto> getAlbum(String browseId) async {
     if (albumError != null) throw albumError!;
-    return {'browse_id': browseId};
+    return AlbumDetailsDto(browseId: browseId, title: 'Album');
   }
 
   @override
@@ -138,17 +139,16 @@ void main() {
   group('searchArtistsOrAlbums', () {
     test('parses artists in order into typed results', () async {
       music.searchResult = const [
-        {
-          'result_type': 'artist',
-          'browse_id': 'UC-first',
-          'name': 'First Artist',
-          'subscribers': '1M subscribers',
-        },
-        {
-          'result_type': 'artist',
-          'browse_id': 'UC-second',
-          'name': 'Second Artist',
-        },
+        SearchArtistResult(
+          ArtistSummaryDto(
+            browseId: 'UC-first',
+            name: 'First Artist',
+            subscribers: '1M subscribers',
+          ),
+        ),
+        SearchArtistResult(
+          ArtistSummaryDto(browseId: 'UC-second', name: 'Second Artist'),
+        ),
       ];
 
       final results = await api.searchArtistsOrAlbums('q', 'artists');
@@ -168,26 +168,29 @@ void main() {
 
     test('top dispatch preserves mixed order and count', () async {
       music.searchResult = const [
-        {
-          'result_type': 'album',
-          'browse_id': 'MPRE-album',
-          'title': 'Discovery',
-          'artist': 'Daft Punk',
-          'year': '2001',
-        },
-        {
-          'result_type': 'song',
-          'source_id': 'vid1',
-          'title': 'One More Time',
-          'artist': 'Daft Punk',
-          'duration_ms': 200000,
-        },
-        {
-          'result_type': 'playlist',
-          'browse_id': 'VL-list',
-          'title': 'Mix',
-          'author': 'YouTube Music',
-        },
+        SearchAlbumResult(
+          AlbumSummaryDto(
+            browseId: 'MPRE-album',
+            title: 'Discovery',
+            artist: 'Daft Punk',
+            year: '2001',
+          ),
+        ),
+        SearchSongResult(
+          TrackSearchResult(
+            sourceId: 'vid1',
+            title: 'One More Time',
+            artist: 'Daft Punk',
+            durationMs: 200000,
+          ),
+        ),
+        SearchPlaylistResult(
+          PlaylistSummaryDto(
+            browseId: 'VL-list',
+            title: 'Mix',
+            author: 'YouTube Music',
+          ),
+        ),
       ];
 
       final results = await api.searchArtistsOrAlbums('q', 'top');
@@ -210,17 +213,13 @@ void main() {
     test('a malformed entry keeps its slot as an unparseable placeholder',
         () async {
       music.searchResult = const [
-        {
-          'result_type': 'artist',
-          'browse_id': 'UC-ok',
-          'name': 'OK Artist',
-        },
-        {'result_type': 'artist', 'name': 'Missing ID'},
-        {
-          'result_type': 'artist',
-          'browse_id': 'UC-ok-2',
-          'name': 'Also OK',
-        },
+        SearchArtistResult(
+          ArtistSummaryDto(browseId: 'UC-ok', name: 'OK Artist'),
+        ),
+        SearchUnparseableResult(),
+        SearchArtistResult(
+          ArtistSummaryDto(browseId: 'UC-ok-2', name: 'Also OK'),
+        ),
       ];
 
       final results = await api.searchArtistsOrAlbums('q', 'artists');
@@ -324,18 +323,18 @@ void main() {
         ),
       );
     });
-
   });
 
   test('successful search still returns tracks', () async {
-    music.searchResult = [
-      {
-        'source_id': 'vid1',
-        'title': 'Song',
-        'artist': 'Artist',
-        'duration_ms': 1000,
-        'source': 'youtube',
-      },
+    music.searchResult = const [
+      SearchSongResult(
+        TrackSearchResult(
+          sourceId: 'vid1',
+          title: 'Song',
+          artist: 'Artist',
+          durationMs: 1000,
+        ),
+      ),
     ];
 
     final tracks = await api.search('q');

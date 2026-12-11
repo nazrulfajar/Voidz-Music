@@ -16,11 +16,13 @@ import 'package:my_music_player/features/home/presentation/providers/mood_mix_pr
 import 'package:my_music_player/features/home/presentation/screens/daily_mix_screen.dart';
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/repositories/track_repository.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/playback/playback_providers.dart';

@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'player_controller.dart';
+import '../../../../shared/playback/player_state.dart';
 
-export '../../../../shared/playback/player_state.dart' show PlayerProgress;
+import 'player_controller.dart';
 
 /// Live playback position, kept out of [PlayerState].
 ///

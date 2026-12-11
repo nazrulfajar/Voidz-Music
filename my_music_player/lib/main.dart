@@ -37,7 +37,9 @@ import 'features/player/data/models/queue_item_model.dart';
 import 'features/settings/data/models/app_settings_model.dart';
 import 'core/errors/repository_guard.dart';
 import 'features/settings/di/settings_providers.dart';
-import 'features/settings/presentation/providers/settings_provider.dart';
+import 'features/settings/presentation/providers/settings_provider.dart'
+    show themeModeProvider;
+import 'shared/providers/app_settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
 import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';

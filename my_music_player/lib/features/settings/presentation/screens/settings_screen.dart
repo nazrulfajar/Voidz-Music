@@ -19,6 +19,7 @@ import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/providers/cache_stats_provider.dart';
 import '../providers/settings_provider.dart';
+import '../../../../shared/providers/app_settings_provider.dart';
 
 /// Settings screen laid out as PLAYBACK, DOWNLOADS, APPEARANCE, ABOUT
 /// (`docs/DESIGN_SYSTEM.md` §6.6, screen 17).

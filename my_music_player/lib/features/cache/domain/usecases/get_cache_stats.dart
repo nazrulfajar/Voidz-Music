@@ -4,7 +4,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/domain/repositories/track_repository.dart';
 import '../cache_file_probe.dart';
-import '../entities/cache_stats.dart';
+import '../../../../shared/domain/entities/cache_stats.dart';
 
 /// Computes [CacheStats] from the track repository and the live quota.
 /// A repository failure is returned as the same [Failure]; thrown

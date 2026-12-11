@@ -10,35 +10,37 @@ import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/domain/repositories/playlist_repository.dart';
+import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/player/domain/audio/playback_engine.dart';
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
+import 'package:my_music_player/shared/domain/repositories/track_repository.dart';
 
 class FakeIndexedAudioSource extends Mock implements IndexedAudioSource {}
 
-/// In-memory `AudioPlayer` for controller tests. It mirrors only the window
-/// state that `PlayerController` reads: sequence length/index and streams.
-class FakeAudioPlayer extends Mock implements AudioPlayer {
+/// In-memory semantic player for controller tests. It mirrors only the
+/// window state that `PlayerController` reads, spoken in domain terms
+/// (repeat modes, sequence snapshots, completion) — no just_audio types.
+class FakeAudioPlayer {
   final _playing = StreamController<bool>.broadcast();
-  final _playerState = StreamController<PlayerState>.broadcast();
-  final _playbackEvent = StreamController<PlaybackEvent>.broadcast();
+  final _completed = StreamController<void>.broadcast();
+  final _playbackEvent = StreamController<void>.broadcast();
   final _position = StreamController<Duration>.broadcast();
   final _duration = StreamController<Duration?>.broadcast();
-  final _loopMode = StreamController<LoopMode>.broadcast();
-  final _sequenceState = StreamController<SequenceState?>.broadcast();
+  final _repeatMode = StreamController<RepeatMode>.broadcast();
+  final _sequenceSnapshot =
+      StreamController<PlaybackSequenceSnapshot?>.broadcast();
   final _currentIndex = StreamController<int?>.broadcast();
 
-  List<IndexedAudioSource>? _sequence;
+  List<FakeIndexedAudioSource>? _sequence;
   int? _currentIndexValue;
   bool _playingValue = false;
   Duration _positionValue = Duration.zero;
   Duration? _durationValue;
-  LoopMode _loopModeValue = LoopMode.off;
   double _volumeValue = 1.0;
-  ProcessingState _processingState = ProcessingState.idle;
   int seekToNextCalls = 0;
   int seekToPreviousCalls = 0;
   int seekCalls = 0;
@@ -46,72 +48,38 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   int setAudioSourceCalls = 0;
   int playCalls = 0;
 
-  @override
   Stream<bool> get playingStream => _playing.stream;
-
-  @override
-  Stream<PlayerState> get playerStateStream => _playerState.stream;
-
-  @override
-  Stream<PlaybackEvent> get playbackEventStream => _playbackEvent.stream;
-
-  @override
+  Stream<void> get completedStream => _completed.stream;
+  Stream<void> get playbackEventStream => _playbackEvent.stream;
   Stream<Duration> get positionStream => _position.stream;
-
-  @override
   Stream<Duration?> get durationStream => _duration.stream;
-
-  @override
-  Stream<LoopMode> get loopModeStream => _loopMode.stream;
-
-  @override
-  LoopMode get loopMode => _loopModeValue;
-
-  @override
-  Stream<SequenceState?> get sequenceStateStream => _sequenceState.stream;
-
-  @override
+  Stream<RepeatMode> get repeatModeStream => _repeatMode.stream;
+  Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
+      _sequenceSnapshot.stream;
   Stream<int?> get currentIndexStream => _currentIndex.stream;
 
-  @override
-  List<IndexedAudioSource>? get sequence => _sequence;
-
-  @override
+  List<FakeIndexedAudioSource>? get sequence => _sequence;
   int? get currentIndex => _currentIndexValue;
-
-  @override
   bool get playing => _playingValue;
 
-  @override
-  PlayerState get playerState => PlayerState(_playingValue, _processingState);
+  void emitCompleted() => _completed.add(null);
 
-  void setProcessingState(ProcessingState state) {
-    _processingState = state;
-    _playerState.add(PlayerState(_playingValue, state));
-  }
-
-  @override
   Duration get position => _positionValue;
-
-  @override
   Duration? get duration => _durationValue;
 
-  @override
   bool get hasNext =>
       _currentIndexValue != null &&
       _sequence != null &&
       _currentIndexValue! + 1 < _sequence!.length;
 
-  @override
   bool get hasPrevious => (_currentIndexValue ?? 0) > 0;
 
-  @override
   double get volume => _volumeValue;
 
   int get sequenceLength => _sequence?.length ?? 0;
 
   void setSequenceLength(int length, {int initialIndex = 0}) {
-    _sequence = List<IndexedAudioSource>.generate(
+    _sequence = List<FakeIndexedAudioSource>.generate(
       length,
       (_) => FakeIndexedAudioSource(),
       growable: true,
@@ -169,12 +137,10 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     _playing.add(playing);
   }
 
-  void setLoopModeValue(LoopMode mode) {
-    _loopModeValue = mode;
-    _loopMode.add(mode);
+  void setRepeatModeValue(RepeatMode mode) {
+    _repeatMode.add(mode);
   }
 
-  @override
   Future<void> seekToNext() async {
     seekToNextCalls++;
     final index = _currentIndexValue;
@@ -184,7 +150,6 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     }
   }
 
-  @override
   Future<void> seekToPrevious() async {
     seekToPreviousCalls++;
     final index = _currentIndexValue;
@@ -194,25 +159,17 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     }
   }
 
-  @override
   Future<void> seek(Duration? position, {int? index}) async {
     seekCalls++;
     _positionValue = position ?? Duration.zero;
     _position.add(_positionValue);
   }
 
-  @override
-  Future<Duration?> setAudioSource(
-    AudioSource source, {
-    bool preload = true,
-    int? initialIndex,
-    Duration? initialPosition,
-  }) async {
+  Future<Duration?> setAudioSource(AudioSource source) async {
     setAudioSourceCalls++;
     return null;
   }
 
-  @override
   Future<void> play() async {
     playCalls++;
     _playingValue = true;
@@ -220,15 +177,15 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   }
 
   /// Pushes an error through the playback event stream, like a real
-  /// ExoPlayer/AVPlayer failure would.
+  /// engine failure would.
   void emitPlaybackError(Object error) {
     _playbackEvent.addError(error);
   }
 
-  /// Pushes a sequence state through the sequence stream, like the
-  /// engine reporting its current window position.
-  void emitSequenceState(SequenceState? state) {
-    _sequenceState.add(state);
+  /// Pushes a sequence snapshot, like the engine reporting its current
+  /// window position.
+  void emitSequenceSnapshot(PlaybackSequenceSnapshot? snapshot) {
+    _sequenceSnapshot.add(snapshot);
   }
 
   /// Pushes a duration through the duration stream, like the engine
@@ -238,16 +195,8 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
     _duration.add(duration);
   }
 
-  @override
-  Future<void> setLoopMode(LoopMode mode) async => setLoopModeValue(mode);
-
-  @override
-  Future<void> setShuffleModeEnabled(bool enabled) async {}
-
-  @override
   Future<void> setVolume(double volume) async => _volumeValue = volume;
 
-  @override
   Future<void> pause() async {
     pauseCalls++;
     _playingValue = false;
@@ -256,12 +205,12 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
 
   Future<void> disposeFake() async {
     await _playing.close();
-    await _playerState.close();
+    await _completed.close();
     await _playbackEvent.close();
     await _position.close();
     await _duration.close();
-    await _loopMode.close();
-    await _sequenceState.close();
+    await _repeatMode.close();
+    await _sequenceSnapshot.close();
     await _currentIndex.close();
   }
 }
@@ -282,7 +231,7 @@ class FakeAudioPlayerService implements AudioPlayerService {
   int removeFromPlaylistCalls = 0;
   int crossfadeToNextCalls = 0;
   int crossfadeToPreviousCalls = 0;
-  LoopMode lastRepeatMode = LoopMode.off;
+  RepeatMode lastRepeatMode = RepeatMode.off;
   bool? lastShuffleMode;
   bool? lastIsLocal;
   final List<Track> appendedTracks = [];
@@ -294,9 +243,7 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Stream<int?> get currentIndexStream => player.currentIndexStream;
 
   @override
-  Stream<void> get playbackCompletedStream => player.playerStateStream
-      .where((state) => state.processingState == ProcessingState.completed)
-      .map((_) {});
+  Stream<void> get playbackCompletedStream => player.completedStream;
   // PlaybackEngine seam: forward to the in-memory player, exactly as
   // the real service forwards to just_audio.
   @override
@@ -315,16 +262,14 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Stream<bool> get playingStream => player.playingStream;
 
   @override
-  Stream<PlayerState> get playerStateStream => player.playerStateStream;
+  Stream<void> get playbackEventStream => player.playbackEventStream;
 
   @override
-  Stream<PlaybackEvent> get playbackEventStream => player.playbackEventStream;
+  Stream<RepeatMode> get repeatModeStream => player.repeatModeStream;
 
   @override
-  Stream<LoopMode> get loopModeStream => player.loopModeStream;
-
-  @override
-  Stream<SequenceState?> get sequenceStateStream => player.sequenceStateStream;
+  Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
+      player.sequenceSnapshotStream;
 
   @override
   Stream<Duration> get positionStream => player.positionStream;
@@ -339,8 +284,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> seekToPrevious() => player.seekToPrevious();
 
   @override
-  Future<Duration?> setAudioSource(AudioSource source) =>
-      player.setAudioSource(source);
+  Future<void> setAudioSource(PlaybackSourceHandle source) async {
+    await player.setAudioSource(source.source as AudioSource);
+  }
 
   @override
   void setAudioFocusCheck(bool Function() check) {
@@ -358,35 +304,19 @@ class FakeAudioPlayerService implements AudioPlayerService {
   }
 
   @override
-  AudioSource createAudioSourceFromTrack(
-    String url,
-    dynamic track, {
+  PlaybackSourceHandle createAudioSourceForTrack(
+    Track track, {
     Map<String, String>? headers,
-    bool isLocal = false,
   }) {
+    final isLocal = track.isCached && track.localAudioPath != null;
     lastIsLocal = isLocal;
-    return AudioSource.uri(Uri.parse(url));
-  }
-
-  @override
-  AudioSource createAudioSource(
-    String url, {
-    required String id,
-    required String title,
-    String? artist,
-    String? album,
-    String? artUri,
-    Duration? duration,
-    Map<String, String>? headers,
-    bool isLocal = false,
-  }) {
-    lastIsLocal = isLocal;
-    return AudioSource.uri(Uri.parse(url));
+    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
+    return PlaybackSourceHandle(AudioSource.uri(Uri.parse(uri)));
   }
 
   @override
   Future<void> startPlaylist(
-    List<AudioSource> sources, {
+    List<PlaybackSourceHandle> sources, {
     int initialIndex = 0,
   }) async {
     startPlaylistCalls++;
@@ -410,16 +340,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
     Track track, {
     Map<String, String>? headers,
   }) async {
-    final isLocal = track.isCached && track.localAudioPath != null;
-    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
-    final source = createAudioSourceFromTrack(
-      uri,
-      track,
-      headers: headers,
-      isLocal: isLocal,
-    );
+    final source = createAudioSourceForTrack(track, headers: headers);
     appendedTracks.add(track);
-    await appendToPlaylist(source);
+    await appendToPlaylist(source.source as AudioSource);
   }
 
   @override
@@ -465,9 +388,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> seek(Duration position) async => player.seek(position);
 
   @override
-  Future<void> setRepeatMode(LoopMode mode) async {
+  Future<void> setRepeatMode(RepeatMode mode) async {
     lastRepeatMode = mode;
-    await player.setLoopMode(mode);
+    player.setRepeatModeValue(mode);
   }
 
   @override

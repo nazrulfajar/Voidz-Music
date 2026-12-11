@@ -1,18 +1,44 @@
-import 'package:just_audio/just_audio.dart';
-
+import '../../../../core/constants/enums.dart';
+import '../../../../shared/domain/entities/track.dart';
 import 'window_audio_port.dart';
+
+/// Opaque handle for a playback source created by the adapter.
+///
+/// Presentation passes handles back to [PlaybackEngine] methods and never
+/// inspects [source] (a just_audio AudioSource in production); creating a
+/// source from a track (URL choice, proxy headers, media item) stays
+/// inside the adapter.
+class PlaybackSourceHandle {
+  const PlaybackSourceHandle(this.source);
+
+  /// Adapter-owned payload. Callers outside the adapter must not read it.
+  final Object source;
+}
+
+/// Semantic snapshot of the player's current sequence position.
+///
+/// [currentSourceId] is the media-item id of the current source, or null
+/// when there is no current source or its tag carries no media item.
+class PlaybackSequenceSnapshot {
+  const PlaybackSequenceSnapshot({
+    required this.currentSourceId,
+    required this.currentIndex,
+    required this.length,
+  });
+
+  final String? currentSourceId;
+  final int currentIndex;
+  final int length;
+}
 
 /// Playback engine seam between presentation and the just_audio owner.
 ///
-/// Contains only the surface presentation actually uses: transport,
-/// playlist-window mutation, source creation for an already-resolved
-/// track, and the engine streams/getters the controller observes.
-/// Presentation depends on this port instead of the data-layer
-/// AudioPlayerService implementation and never reaches through
-/// '.player'. One adapter (AudioPlayerService) is production; the
-/// in-memory fake in tests is the second. The narrow WindowAudioPort
-/// surface (sequence length/index, append resolved track) is inherited
-/// unchanged for the upcoming window.
+/// Semantic surface only: domain repeat modes, a sequence snapshot, and
+/// opaque source handles. LoopMode and media-item translation happen in
+/// the data adapter (AudioPlayerService), never in presentation.
+/// One adapter (AudioPlayerService) is production; the in-memory fake in
+/// tests is the second. The narrow WindowAudioPort surface (sequence
+/// length/index, append resolved track) is inherited unchanged.
 abstract class PlaybackEngine extends WindowAudioPort {
   // State observed by the controller / sleep timer.
   Duration get position;
@@ -20,10 +46,16 @@ abstract class PlaybackEngine extends WindowAudioPort {
   bool get hasNext;
   bool get hasPrevious;
   Stream<bool> get playingStream;
-  Stream<PlayerState> get playerStateStream;
-  Stream<PlaybackEvent> get playbackEventStream;
-  Stream<LoopMode> get loopModeStream;
-  Stream<SequenceState?> get sequenceStateStream;
+
+  /// Repeat-mode changes as domain [RepeatMode]s (adapter translates).
+  Stream<RepeatMode> get repeatModeStream;
+
+  /// Playback events as void: presentation ignores values and only
+  /// receives errors, forwarded unchanged from the engine stream.
+  Stream<void> get playbackEventStream;
+
+  /// Sequence position snapshots (adapter translates media-item tags).
+  Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream;
   Stream<Duration> get positionStream;
   Stream<Duration?> get durationStream;
   Stream<void> get playbackCompletedStream;
@@ -39,17 +71,17 @@ abstract class PlaybackEngine extends WindowAudioPort {
   Future<void> seek(Duration position);
   Future<void> seekToNext();
   Future<void> seekToPrevious();
-  Future<Duration?> setAudioSource(AudioSource source);
 
-  // Playlist window and source creation.
-  AudioSource createAudioSourceFromTrack(
-    String url,
-    dynamic track, {
+  // Source creation and playlist window. Sources are opaque handles;
+  // the adapter derives the URI (local file vs stream), proxy headers,
+  // and media item from the already-resolved [Track].
+  PlaybackSourceHandle createAudioSourceForTrack(
+    Track track, {
     Map<String, String>? headers,
-    bool isLocal = false,
   });
+  Future<void> setAudioSource(PlaybackSourceHandle source);
   Future<void> startPlaylist(
-    List<AudioSource> sources, {
+    List<PlaybackSourceHandle> sources, {
     int initialIndex = 0,
   });
   Future<void> clearUpcoming();
@@ -57,5 +89,5 @@ abstract class PlaybackEngine extends WindowAudioPort {
   Future<void> removeFromPlaylist(int index);
   Future<void> crossfadeToNext(int seconds);
   Future<void> crossfadeToPrevious(int seconds);
-  Future<void> setRepeatMode(LoopMode mode);
+  Future<void> setRepeatMode(RepeatMode mode);
 }

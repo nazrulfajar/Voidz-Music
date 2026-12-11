@@ -14,7 +14,7 @@ import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 
 import 'fakes.dart';
 
@@ -91,11 +91,8 @@ void main() {
         playlistRepositoryProvider.overrideWithValue(FakePlaylistRepository()),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
         appSettingsProvider.overrideWith(
-          (ref) => Stream.value(
-            AppSettingsModel()
-              ..autoCacheEnabled = true
-              ..wifiOnlyDownload = false,
-          ),
+          (ref) => Stream.value(const AppSettings(
+              autoCacheEnabled: true, wifiOnlyDownload: false)),
         ),
       ],
     );

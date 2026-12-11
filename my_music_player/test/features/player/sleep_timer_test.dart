@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/presentation/providers/sleep_timer_provider.dart';
 import 'package:my_music_player/features/player/presentation/widgets/sleep_timer_sheet.dart';
@@ -146,7 +145,7 @@ void main() {
     notifier.startEndOfTrack();
     expect(container.read(sleepTimerProvider).mode, SleepTimerMode.endOfTrack);
 
-    audio.player.setProcessingState(ProcessingState.completed);
+    audio.player.emitCompleted();
     await pumpEventQueue();
 
     expect(audio.player.pauseCalls, 1);
@@ -172,7 +171,7 @@ void main() {
     notifier.startEndOfTrack();
     notifier.stopTimer();
 
-    audio.player.setProcessingState(ProcessingState.completed);
+    audio.player.emitCompleted();
     await pumpEventQueue();
 
     expect(audio.player.pauseCalls, 0);

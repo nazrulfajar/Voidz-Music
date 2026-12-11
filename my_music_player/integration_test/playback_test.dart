@@ -13,13 +13,13 @@ import 'package:my_music_player/features/cache/data/datasources/cache_download_s
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/widgets/mini_player.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -88,7 +88,7 @@ void main() {
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
         appSettingsProvider.overrideWith(
-          (ref) => Stream.value(AppSettingsModel()),
+          (ref) => Stream.value(const AppSettings()),
         ),
       ],
     );

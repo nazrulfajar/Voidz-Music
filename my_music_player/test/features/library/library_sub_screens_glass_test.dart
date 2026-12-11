@@ -28,11 +28,11 @@ import 'package:my_music_player/features/library/presentation/screens/playlists_
 import 'package:my_music_player/features/library/presentation/screens/recently_played_screen.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/device_songs_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/main.dart'
     show cacheMaintenanceOverride, playbackSeamOverrides;
@@ -90,7 +90,7 @@ void main() {
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
     CacheManager? cacheManager,
-    Stream<AppSettingsModel>? appSettingsStream,
+    Stream<AppSettings>? appSettingsStream,
     void Function()? onDownloadedBuild,
   }) {
     return [
@@ -105,7 +105,7 @@ void main() {
       cacheMaintenanceOverride,
       playlistRepositoryProvider.overrideWithValue(repo),
       appSettingsProvider.overrideWith(
-        (ref) => appSettingsStream ?? Stream.value(AppSettingsModel()),
+        (ref) => appSettingsStream ?? Stream.value(const AppSettings()),
       ),
       deviceSongsProvider.overrideWith((ref) async => device),
       downloadedTracksProvider.overrideWith((ref) {
@@ -234,7 +234,7 @@ void main() {
 
   testWidgets('downloaded quota follows the live app-settings snapshot',
       (tester) async {
-    final settings = StreamController<AppSettingsModel>();
+    final settings = StreamController<AppSettings>();
     addTearDown(settings.close);
 
     await pumpScreen(
@@ -252,12 +252,12 @@ void main() {
     // No settings value yet: the canonical AppSettings default quota.
     expect(find.text('2.0 MB / 1 GB'), findsOneWidget);
 
-    settings.add(AppSettingsModel()..maxCacheSizeBytes = 100 * 1024 * 1024);
+    settings.add(const AppSettings(maxCacheSizeBytes: 100 * 1024 * 1024));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('2.0 MB / 100.0 MB'), findsOneWidget);
 
-    settings.add(AppSettingsModel()..maxCacheSizeBytes = 50 * 1024 * 1024);
+    settings.add(const AppSettings(maxCacheSizeBytes: 50 * 1024 * 1024));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('2.0 MB / 50.0 MB'), findsOneWidget);

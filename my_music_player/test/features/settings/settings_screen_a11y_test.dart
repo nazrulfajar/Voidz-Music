@@ -7,15 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
-import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
-import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
+import 'package:my_music_player/shared/domain/entities/cache_stats.dart';
+import 'package:my_music_player/shared/providers/cache_stats_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap_period.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';
 import 'package:my_music_player/features/recap/presentation/screens/recap_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart'
+    show SettingsController, settingsControllerProvider;
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/glass_background.dart';
@@ -28,14 +30,14 @@ class _FakeSettingsController extends Fake implements SettingsController {}
 class _TogglingSettingsController extends Fake implements SettingsController {
   _TogglingSettingsController(this.model, this.updates);
 
-  final AppSettingsModel model;
-  final StreamController<AppSettingsModel> updates;
+  AppSettings model;
+  final StreamController<AppSettings> updates;
   bool? resumeOnStartup;
 
   @override
   Future<void> toggleResumeOnStartup(bool enabled) async {
     resumeOnStartup = enabled;
-    model.resumeOnStartup = enabled;
+    model = AppSettings(resumeOnStartup: enabled);
     updates.add(model);
   }
 }
@@ -51,7 +53,7 @@ void main() {
       ProviderScope(
         overrides: [
           appSettingsProvider.overrideWith(
-            (ref) => Stream.value(AppSettingsModel()),
+            (ref) => Stream.value(const AppSettings()),
           ),
           cacheStatsProvider.overrideWith(
             (ref) async => const CacheStats(
@@ -234,8 +236,8 @@ void main() {
     testWidgets('boolean rows expose visible switches with toggled semantics',
         (tester) async {
       final semantics = tester.ensureSemantics();
-      final model = AppSettingsModel();
-      final updates = StreamController<AppSettingsModel>.broadcast();
+      const model = AppSettings();
+      final updates = StreamController<AppSettings>.broadcast();
       addTearDown(updates.close);
       final toggling = _TogglingSettingsController(model, updates);
 

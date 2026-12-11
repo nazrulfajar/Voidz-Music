@@ -9,12 +9,6 @@ import '../domain/audio/playback_engine.dart';
 import '../domain/queue/play_queue_snapshot.dart';
 import '../domain/queue/queue_persistence.dart';
 
-// Temporary forwarding: the single provider identity is owned by
-// shared/providers. Remaining consumers migrate in the next wave; this
-// re-export keeps their provider identity unchanged until then.
-export '../../../shared/providers/track_repository_provider.dart'
-    show trackRepositoryProvider;
-
 /// Dependency-injection surface for the player feature.
 ///
 /// Presentation imports this module, never the implementation files.

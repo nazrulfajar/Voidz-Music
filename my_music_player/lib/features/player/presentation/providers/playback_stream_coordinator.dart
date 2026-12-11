@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';
 
 import '../../../../core/constants/enums.dart';
@@ -58,24 +56,14 @@ class PlaybackStreamCoordinator {
   final Logger _log;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
-  /// Exact name-based mapping between the engine loop mode and the
-  /// domain repeat mode; an unknown name falls back to off.
-  static RepeatMode _repeatFromLoop(LoopMode mode) {
-    return RepeatMode.values.firstWhere(
-      (value) => value.name == mode.name,
-      orElse: () => RepeatMode.off,
-    );
-  }
-
   void _subscribe() {
     _subscriptions.add(_audio.playingStream.listen(_onPlaying));
 
-    _subscriptions.add(_audio.playerStateStream.listen((playerState) {
+    _subscriptions.add(_audio.playbackCompletedStream.listen((_) {
       // Loop one is normally handled by the engine's own loop mode;
       // only a completed event at position zero restarts manually.
       // Loop off completed stays paused, with no seek0+play.
-      if (playerState.processingState == ProcessingState.completed &&
-          _currentRepeatMode() == RepeatMode.one &&
+      if (_currentRepeatMode() == RepeatMode.one &&
           _audio.position == Duration.zero) {
         _audio.seek(Duration.zero);
         _audio.play();
@@ -87,20 +75,16 @@ class PlaybackStreamCoordinator {
       _onPlaybackError(e);
     }));
 
-    _subscriptions.add(_audio.loopModeStream.listen((mode) {
-      _onRepeatMode(_repeatFromLoop(mode));
-    }));
+    _subscriptions.add(_audio.repeatModeStream.listen(_onRepeatMode));
 
     // We manage shuffle manually: the queue owns shuffle state.
-    _subscriptions.add(_audio.sequenceStateStream.listen((sequenceState) async {
-      if (sequenceState == null) return;
-      final currentSource = sequenceState.currentSource;
-      if (currentSource == null) return;
+    _subscriptions.add(_audio.sequenceSnapshotStream.listen((snapshot) async {
+      if (snapshot == null) return;
+      final sourceId = snapshot.currentSourceId;
+      if (sourceId == null) return;
 
-      final tag = currentSource.tag;
-      if (tag is MediaItem) {
+      {
         final queue = _currentQueue();
-        final sourceId = tag.id;
         final index = queue.indexOfSourceId(sourceId);
 
         if (index != -1 && index != queue.currentIndex) {

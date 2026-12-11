@@ -12,15 +12,6 @@ import '../../../../shared/providers/cache_revision_provider.dart';
 import '../../di/settings_providers.dart';
 import '../../domain/repositories/settings_repository.dart';
 
-// Temporary forwarding: the single read-only settings provider
-// identity is owned by shared/providers and bound by the composition
-// root to the one typed repository watch stream. This re-export
-// keeps the identity available at this legacy path (Cache/Player
-// consumers) until they migrate in the next wave; the write
-// controller below stays private to this feature.
-export '../../../../shared/providers/app_settings_provider.dart'
-    show appSettingsProvider;
-
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
 final themeModeProvider = Provider<ThemeMode>((ref) {
   final settings = ref.watch(appSettingsProvider).valueOrNull;

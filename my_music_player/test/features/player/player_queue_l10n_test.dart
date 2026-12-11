@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
 import 'package:my_music_player/features/player/presentation/widgets/sleep_timer_sheet.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -59,7 +61,7 @@ Future<void> _pumpPlayer(
     ProviderScope(
       overrides: [
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref, _playerState()),
@@ -81,7 +83,7 @@ Future<void> _pumpQueue(
     ProviderScope(
       overrides: [
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref, _playerState()),

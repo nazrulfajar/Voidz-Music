@@ -42,12 +42,15 @@ Future<void> migrateCacheIfNeeded(Isar isar) async {
         if (!await newFile.exists()) {
           try {
             await f.rename(newPath);
-          } catch (_) {
+          } catch (e) {
+            appLogger.d('Cache migration rename failed for $name: $e');
             try {
               await f.copy(newPath);
               await f.delete();
-            } catch (_) {
+            } catch (copyError) {
               // Keep the old file when neither move nor copy works.
+              appLogger.d(
+                  'Cache migration copy/delete failed for $name: $copyError');
             }
           }
         }

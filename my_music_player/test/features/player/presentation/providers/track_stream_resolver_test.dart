@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart' show PlayerException;
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/resolved_stream.dart';
 import 'package:my_music_player/features/player/presentation/providers/track_stream_resolver.dart';
+import 'package:logger/logger.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import 'fakes.dart';
@@ -36,6 +37,19 @@ Track _track() => const Track(
       bitrateKbps: 96,
       fileSizeBytes: 111,
     );
+
+DioException _cancelled() => DioException(
+      requestOptions: RequestOptions(path: '/stream'),
+      type: DioExceptionType.cancel,
+      message: 'cancelled',
+    );
+
+class _CaptureOutput extends LogOutput {
+  final lines = <String>[];
+
+  @override
+  void output(OutputEvent event) => lines.addAll(event.lines);
+}
 
 void main() {
   late _TypedApiService api;
@@ -163,6 +177,63 @@ void main() {
 
       expect(api.streamCalls, 1);
       expect(callbackCalls, 0);
+    });
+
+    test('non-cancellation failure is logged, never silent', () async {
+      final output = _CaptureOutput();
+      final logging = TrackStreamResolver(
+        apiService: api,
+        trackRepository: repo,
+        logger: Logger(
+          printer: SimplePrinter(printTime: false),
+          output: output,
+        ),
+      );
+      api.error = Exception('resolve failed');
+
+      await logging.preRefresh(
+        _track(),
+        quality: 'medium',
+        isCurrent: () => true,
+        onRefreshed: (_) {},
+      );
+
+      expect(output.lines.join('\n'), contains('v1'));
+      expect(output.lines.join('\n'), contains('resolve failed'));
+    });
+
+    test('cancellation is rethrown to the caller boundary', () async {
+      final cancel = _cancelled();
+      api.error = cancel;
+
+      await expectLater(
+        resolver.preRefresh(
+          _track(),
+          quality: 'medium',
+          isCurrent: () => true,
+          onRefreshed: (_) {},
+        ),
+        throwsA(same(cancel)),
+      );
+    });
+  });
+
+  group('resolve cancellation', () {
+    test('Dio cancellation is rethrown unchanged, not turned into none',
+        () async {
+      final cancel = _cancelled();
+      api.error = cancel;
+
+      await expectLater(resolveTrack(), throwsA(same(cancel)));
+    });
+
+    test('non-cancellation failure still resolves to none', () async {
+      api.error = Exception('boom');
+
+      final resolution = await resolveTrack();
+
+      expect(resolution.track, isNull);
+      expect(resolution.needsPreRefresh, isFalse);
     });
   });
 

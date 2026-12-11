@@ -17,6 +17,9 @@ typedef AddToPlaylistLauncher = void Function(
   List<Track>? tracks,
 });
 
-/// Unbound by default; see [AddToPlaylistLauncher].
+/// Unbound by default; see [AddToPlaylistLauncher]. Optional-capability
+/// policy: a null launcher means callers hide the entry entirely, and
+/// production must bind one (the composition root in main.dart does);
+/// unbound is only for isolated widget harnesses.
 final addToPlaylistLauncherProvider =
     Provider<AddToPlaylistLauncher?>((ref) => null);
