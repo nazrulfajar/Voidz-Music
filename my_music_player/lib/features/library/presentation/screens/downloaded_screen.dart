@@ -6,6 +6,7 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/providers/cache_maintenance_provider.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -23,6 +24,7 @@ class DownloadedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final downloadedTracks = ref.watch(downloadedTracksProvider);
     final cacheManager = ref.watch(cacheManagerProvider);
+    final cacheMaintenance = ref.watch(cacheMaintenanceProvider);
     final playerState = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
     final t = AppColors.of(context);
@@ -198,10 +200,26 @@ class DownloadedScreen extends ConsumerWidget {
                                           color: t.textSecondary,
                                         ),
                                         onPressed: () async {
-                                          await cacheManager
-                                              .removeTrackFromCache(track);
-                                          ref.invalidate(
-                                            downloadedTracksProvider,
+                                          final result = await cacheMaintenance
+                                              .removeCachedTrack(track);
+                                          if (!context.mounted) return;
+                                          result.fold(
+                                            (failure) => ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  l10n.libraryActionError,
+                                                ),
+                                              ),
+                                            ),
+                                            (removed) {
+                                              if (removed) {
+                                                ref.invalidate(
+                                                  downloadedTracksProvider,
+                                                );
+                                              }
+                                            },
                                           );
                                         },
                                       ),
