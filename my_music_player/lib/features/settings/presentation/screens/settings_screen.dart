@@ -541,15 +541,20 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed ?? false) {
-      await controller.clearCache();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      final result = await controller.clearCache();
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      result.fold(
+        (failure) => messenger.showSnackBar(
+          SnackBar(content: Text(l10n.settingsCacheClearFailed)),
+        ),
+        (_) => messenger.showSnackBar(
           SnackBar(
             content: Text(l10n.settingsCacheCleared),
             backgroundColor: tokens.raised,
           ),
-        );
-      }
+        ),
+      );
     }
   }
 

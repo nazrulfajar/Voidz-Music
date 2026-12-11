@@ -14,6 +14,7 @@ import 'core/utils/app_logger.dart';
 import 'shared/widgets/app_chrome.dart';
 import 'shared/widgets/app_empty_state.dart';
 import 'shared/providers/add_to_playlist_provider.dart';
+import 'shared/providers/cache_maintenance_provider.dart';
 import 'shared/providers/track_repository_provider.dart';
 import 'shared/providers/cache_stats_provider.dart';
 import 'shared/playback/playback_providers.dart';
@@ -133,6 +134,16 @@ final silentLyricsPrefetchOverride =
 /// cancellation propagates untouched. The shared provider identity
 /// itself stays write-free; settings writes remain on the settings
 /// feature's private controller.
+/// Production binding for the shared cache-maintenance seam.
+///
+/// Delegates to the one existing `cacheManagerProvider`, so typed
+/// external callers (settings clear-all, downloaded-row removal) act on
+/// the identical manager the cache feature evicts with — no second
+/// manager, and the shared provider identity stays feature-free.
+final cacheMaintenanceOverride = cacheMaintenanceProvider.overrideWith(
+  (ref) => ref.watch(cacheManagerProvider),
+);
+
 final appSettingsOverride = appSettingsProvider.overrideWith((ref) {
   return ref
       .watch(settingsRepositoryProvider)
@@ -297,6 +308,7 @@ Future<void> main() async {
         ...playbackSeamOverrides,
         silentLyricsPrefetchOverride,
         appSettingsOverride,
+        cacheMaintenanceOverride,
         cacheStatsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),

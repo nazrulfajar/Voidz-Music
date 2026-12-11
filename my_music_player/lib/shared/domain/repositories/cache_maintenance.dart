@@ -8,10 +8,10 @@ import '../entities/track.dart';
 ///
 /// Deliberately narrower than the cache feature's manager: quota
 /// eviction stays inside the cache feature. The manager implements
-/// this interface, so there is no second manager; existing callers
-/// keep using the manager's Future<bool> removal until they migrate
-/// in the next wave. The composition root binds this interface in
-/// that wave; no provider is declared here yet.
+/// this interface, so there is no second manager; external callers use
+/// this typed contract through `cacheMaintenanceProvider`, bound by
+/// the composition root to the one manager. The manager's
+/// Future<bool> removal remains only for internal eviction.
 ///
 /// A repository failure is returned as the same [Failure]; thrown
 /// cancellation propagates untouched.

@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
@@ -30,7 +32,8 @@ import 'package:my_music_player/features/player/presentation/providers/device_so
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
-import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/main.dart'
+    show cacheMaintenanceOverride, playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
@@ -85,6 +88,7 @@ void main() {
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
     CacheManager? cacheManager,
+    void Function()? onDownloadedBuild,
   }) {
     return [
       audioPlayerServiceProvider.overrideWithValue(audio),
@@ -95,14 +99,16 @@ void main() {
       ),
       queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
       ...playbackSeamOverrides,
+      cacheMaintenanceOverride,
       playlistRepositoryProvider.overrideWithValue(repo),
       appSettingsProvider.overrideWith(
         (ref) => Stream.value(AppSettingsModel()),
       ),
       deviceSongsProvider.overrideWith((ref) async => device),
-      downloadedTracksProvider.overrideWith(
-        (ref) => pendingDownloaded ?? Future.value(downloaded),
-      ),
+      downloadedTracksProvider.overrideWith((ref) {
+        onDownloadedBuild?.call();
+        return pendingDownloaded ?? Future.value(downloaded);
+      }),
       allPlaylistsProvider.overrideWith((ref) async => playlists),
       playlistTracksProvider.overrideWith(
         (ref, playlist) async => playlistTracks,
@@ -302,7 +308,8 @@ void main() {
     final track = _track('a', cached: true);
     final cache = _MockCacheManager();
     when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
-    when(() => cache.removeTrackFromCache(track)).thenAnswer((_) async => true);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(true));
 
     await pumpScreen(
       tester,
@@ -322,7 +329,95 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
 
-    verify(() => cache.removeTrackFromCache(track)).called(1);
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    verifyNever(() => cache.removeTrackFromCache(track));
+  });
+
+  testWidgets('downloaded removal refreshes only after typed success',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(true));
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    verifyNever(() => cache.removeTrackFromCache(track));
+    expect(builds, greaterThan(1));
+    expect(find.textContaining('update your library'), findsNothing);
+  });
+
+  testWidgets('downloaded removal failure keeps the row and shows error',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track)).thenAnswer(
+      (_) async => const Left(CacheFailure('database unavailable')),
+    );
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    expect(builds, 1);
+    expect(find.textContaining('update your library'), findsOneWidget);
+  });
+
+  testWidgets('downloaded removal not-removed result does not refresh',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(false));
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    expect(builds, 1);
+    expect(find.textContaining('update your library'), findsNothing);
   });
 
   testWidgets('playlists cards are frosted and never blur', (tester) async {

@@ -154,6 +154,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsCacheCleared => 'Cache dihapus';
 
   @override
+  String get settingsCacheClearFailed => 'Gagal menghapus cache. Coba lagi.';
+
+  @override
   String get settingsSectionAppearance => 'Tampilan';
 
   @override
