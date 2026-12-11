@@ -1,10 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart' show LoopMode;
-
+import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_service.dart';
 import '../../../../core/providers/connectivity_provider.dart';
@@ -844,14 +843,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ),
           IconButton(
             icon: Icon(
-              playerState.loopMode == LoopMode.one
+              playerState.loopMode == RepeatMode.one
                   ? Icons.repeat_one
                   : Icons.repeat,
               size: 21,
-              semanticLabel: playerState.loopMode == LoopMode.one
+              semanticLabel: playerState.loopMode == RepeatMode.one
                   ? l10n.playerRepeatOne
                   : l10n.playerRepeat,
-              color: playerState.loopMode != LoopMode.off
+              color: playerState.loopMode != RepeatMode.off
                   ? tokens.textPrimary
                   : tokens.textInactive,
             ),
