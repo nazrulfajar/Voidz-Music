@@ -19,7 +19,6 @@ import 'package:my_music_player/features/library/data/repositories/playlist_repo
 import 'package:my_music_player/features/library/presentation/screens/device_songs_screen.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/shared/widgets/app_artwork.dart';
