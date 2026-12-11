@@ -15,6 +15,7 @@ import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/playback/player_state.dart';
 import '../providers/player_controller.dart';
 import '../widgets/player_artwork.dart';
 import '../widgets/player_header.dart';

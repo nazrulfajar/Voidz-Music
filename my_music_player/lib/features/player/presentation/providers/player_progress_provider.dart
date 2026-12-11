@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/playback/player_state.dart';
+
 import 'player_controller.dart';
 
 export '../../../../shared/playback/player_state.dart' show PlayerProgress;

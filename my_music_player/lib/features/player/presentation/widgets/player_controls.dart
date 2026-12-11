@@ -8,6 +8,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/playback/player_state.dart';
 import '../providers/player_controller.dart';
 import 'player_layout.dart';
 

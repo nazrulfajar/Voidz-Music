@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/constants/enums.dart';
 import '../../../../core/errors/failures.dart';
-import '../entities/app_settings.dart';
+import '../../../../shared/domain/entities/app_settings.dart';
 
 /// Domain contract for reading and changing the singleton app settings.
 ///

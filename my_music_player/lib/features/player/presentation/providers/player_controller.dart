@@ -33,11 +33,9 @@ import 'restore_window.dart';
 import 'upcoming_window.dart';
 import 'play_history_recorder.dart';
 import 'playback_stream_coordinator.dart';
-import 'player_state.dart';
+import '../../../../shared/playback/player_state.dart';
 import 'track_stream_resolver.dart';
 import 'sleep_timer_provider.dart';
-
-export 'player_state.dart';
 
 final playerControllerProvider =
     StateNotifierProvider<PlayerController, PlayerState>((ref) {
