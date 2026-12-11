@@ -18,7 +18,7 @@ import 'package:my_music_player/features/player/data/repositories/queue_reposito
 import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
@@ -86,7 +86,7 @@ List<Override> _overrides({
     queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
     playlistRepositoryProvider.overrideWithValue(FakePlaylistRepository()),
     appSettingsProvider.overrideWith(
-      (ref) => Stream.value(AppSettingsModel()),
+      (ref) => Stream.value(const AppSettings()),
     ),
     connectivityProvider.overrideWith((ref) => Stream.value(true)),
     allPlaylistsProvider.overrideWith((ref) async => playlists),

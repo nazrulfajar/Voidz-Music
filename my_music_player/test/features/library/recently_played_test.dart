@@ -19,7 +19,7 @@ import 'package:my_music_player/features/player/data/repositories/track_reposito
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
 import 'package:my_music_player/main.dart' show playbackSeamOverrides;
@@ -72,7 +72,7 @@ void main() {
         ...playbackSeamOverrides,
         playlistRepositoryProvider.overrideWithValue(repo),
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         recentlyPlayedNowProvider.overrideWithValue(DateTime(2026, 11, 2, 12)),
         ...extra,

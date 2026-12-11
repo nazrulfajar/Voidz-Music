@@ -30,7 +30,7 @@ import 'package:my_music_player/features/library/presentation/widgets/device_son
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/app_track_options_sheet.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
 
 import '../../helpers/pump_app.dart';
@@ -181,7 +181,7 @@ void main() {
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         ...playbackSeamOverrides,
         appSettingsProvider.overrideWith(
-          (ref) => const Stream<AppSettingsModel>.empty(),
+          (ref) => const Stream<AppSettings>.empty(),
         ),
         deviceSongsProvider.overrideWith((ref) async => _tracks),
         albumDetailsProvider.overrideWith((ref, id) async => _album),
