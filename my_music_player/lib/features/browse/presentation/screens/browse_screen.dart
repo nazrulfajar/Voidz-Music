@@ -9,6 +9,7 @@ import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -17,7 +18,6 @@ import '../../../../shared/widgets/browse_source_card.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import '../providers/browse_provider.dart';
 
 /// Browse hub (design frame 11), adapted to the on-device YouTube Music
@@ -117,7 +117,7 @@ class BrowseScreen extends ConsumerWidget {
                                 Duration(milliseconds: track.durationMs),
                               ),
                               onTap: () => ref
-                                  .read(playerControllerProvider.notifier)
+                                  .read(playbackCommandsProvider)
                                   .playTrack(track, queue: tracks),
                             ),
                         ],
