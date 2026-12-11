@@ -33,6 +33,7 @@ import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../library/di/library_providers.dart';
 import 'auto_queue_appender.dart';
+import 'upcoming_window.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
 import 'track_stream_resolver.dart';
@@ -59,9 +60,6 @@ class PlayerController extends StateNotifier<PlayerState>
   final Ref _ref;
 
   PlayQueue _queue = PlayQueue();
-  int _windowStartQueueIndex = 0;
-  bool _isResolvingNext = false;
-  bool _isFetchingUpNext = false;
   int _queueSessionId = 0;
   late final TrackStreamResolver _streamResolver;
   final Logger _log = Logger();
@@ -69,7 +67,7 @@ class PlayerController extends StateNotifier<PlayerState>
   final List<StreamSubscription> _subscriptions = [];
   late final PlayHistoryRecorder _historyRecorder;
   late final AutoQueueAppender _autoQueueAppender;
-  int _consecutiveResolveFailures = 0;
+  late final UpcomingWindow _upcoming;
 
   /// Set once the provider/container owning this controller is disposed.
   ///
@@ -84,9 +82,7 @@ class PlayerController extends StateNotifier<PlayerState>
   /// Flags and failure counters reset together with the session change.
   int _beginSession() {
     _queueSessionId++;
-    _isResolvingNext = false;
-    _isFetchingUpNext = false;
-    _consecutiveResolveFailures = 0;
+    _upcoming.resetSession();
     return _queueSessionId;
   }
 
@@ -115,6 +111,18 @@ class PlayerController extends StateNotifier<PlayerState>
     _streamResolver = TrackStreamResolver(
       apiService: _apiService,
       trackRepository: _trackRepo,
+    );
+    _upcoming = UpcomingWindow(
+      audio: _audioService,
+      autoQueueAppender: _autoQueueAppender,
+      resolveTrack: _resolveTrack,
+      headersFor: (sourceId) => _streamResolver.headersFor(sourceId),
+      onQueueChanged: _syncQueueState,
+      onCacheTargets: () {
+        _updateCacheTargets();
+      },
+      onResolveFailure: (failure) =>
+          state = state.copyWith(error: failure),
     );
     _persistence = createQueuePersistence(
       queueRepository: () => _ref.read(queueRepositoryProvider),
@@ -225,7 +233,7 @@ class PlayerController extends StateNotifier<PlayerState>
   Future<void> _stopPlayerWindow() async {
     // Invalidate in-flight work first: a late resolve must not restart audio.
     final sessionId = _beginSession();
-    _windowStartQueueIndex = 0;
+    _upcoming.resetAnchor();
     try {
       await _audioService.stop();
       if (!_isCurrentSession(sessionId)) return;
@@ -235,16 +243,7 @@ class PlayerController extends StateNotifier<PlayerState>
     }
   }
 
-  void _syncWindowAnchor() {
-    if (_queue.currentIndex < 0) {
-      _windowStartQueueIndex = 0;
-      return;
-    }
-    final playerIndex = _audioService.player.currentIndex ?? 0;
-    // Anchor can be negative when the player still holds a previous track that
-    // is no longer before current in the queue (e.g. after shuffle ON).
-    _windowStartQueueIndex = _queue.currentIndex - playerIndex;
-  }
+  void _syncWindowAnchor() => _upcoming.syncAnchor(_queue);
 
   LoopMode _loopModeFromRepeat(RepeatMode mode) {
     return LoopMode.values.firstWhere(
@@ -465,7 +464,7 @@ class PlayerController extends StateNotifier<PlayerState>
     try {
       await _audioService.startPlaylist([source]);
       if (!_isCurrentSession(sessionId)) return;
-      _windowStartQueueIndex = _queue.currentIndex;
+      _upcoming.anchorAtCurrent(_queue);
       await _audioService.play();
     } catch (e) {
       if (!_isCurrentSession(sessionId)) return;
@@ -536,152 +535,13 @@ class PlayerController extends StateNotifier<PlayerState>
     _cacheDownloadService.setTargetTracks(targets);
   }
 
-  bool _needsResolve = false;
-
-  Future<void> _resolveAndAppendNextTrack() async {
-    if (_disposed) return;
-    if (_queue.currentIndex < 0) return;
-    _needsResolve = true;
-    if (_isResolvingNext) return;
-    _isResolvingNext = true;
-
-    try {
-      while (_needsResolve) {
-        _needsResolve = false;
-        final int sessionId = _queueSessionId;
-
-        while (true) {
-          if (_isStale(sessionId)) break;
-
-          final int currentPlaylistLen =
-              _audioService.player.sequence?.length ?? 0;
-          final int playerIndex = _audioService.player.currentIndex ?? 0;
-
-          // Keep exactly 2 tracks ahead to ensure the 'Next' button in notifications works reliably
-          if (currentPlaylistLen > playerIndex + 2) {
-            break;
-          }
-          if (_queue.repeatMode == RepeatMode.all) {
-            final userQueueTracks = _queue.userTracks;
-
-            if (userQueueTracks.isNotEmpty) {
-              final ahead = currentPlaylistLen - playerIndex;
-              final nextUserIndex = _queue.nextUserIndex(ahead: ahead);
-              if (nextUserIndex == -1) break;
-              final nextUserTrack = userQueueTracks[nextUserIndex];
-
-              final resolvedTrack = await _resolveTrack(nextUserTrack);
-              if (_isStale(sessionId)) break;
-
-              if (resolvedTrack != null) {
-                _consecutiveResolveFailures = 0;
-                _queue.replaceBySourceId(
-                  resolvedTrack.sourceId,
-                  resolvedTrack,
-                );
-
-                final isLocal = resolvedTrack.isCached &&
-                    resolvedTrack.localAudioPath != null;
-                final uri = isLocal
-                    ? resolvedTrack.localAudioPath!
-                    : resolvedTrack.streamUrl!;
-
-                final source = _audioService.createAudioSourceFromTrack(
-                    uri, resolvedTrack,
-                    headers: _streamResolver.headersFor(resolvedTrack.sourceId),
-                    isLocal: isLocal);
-                await _audioService.appendToPlaylist(source);
-                if (_isStale(sessionId)) break;
-                _updateCacheTargets();
-                continue; // check again
-              } else {
-                _consecutiveResolveFailures++;
-                _log.d(
-                    'Resolve failed (repeat-all) $_consecutiveResolveFailures/3');
-                if (_consecutiveResolveFailures < 3) {
-                  await Future.delayed(const Duration(seconds: 2));
-                  if (_isStale(sessionId)) break;
-                  continue;
-                } else {
-                  state = state.copyWith(
-                    error: const ResolverFailure(
-                      '3 tracks failed to resolve',
-                    ),
-                  );
-                  break;
-                }
-              }
-            } else {
-              break;
-            }
-          } else {
-            // ── NORMAL / NO-REPEAT MODE ──
-            final int nextIndex = _windowStartQueueIndex + currentPlaylistLen;
-            if (nextIndex >= _queue.length) {
-              await _fetchAndAppendAutoQueue();
-              if (_isStale(sessionId)) break;
-            } else if (_queue.length - nextIndex <= 2) {
-              _fetchAndAppendAutoQueue(); // fire and forget
-            }
-
-            if (nextIndex >= _queue.length) {
-              _updateCacheTargets();
-              break;
-            }
-
-            final nextTrack = _queue.trackAt(nextIndex);
-            if (nextTrack == null) {
-              _updateCacheTargets();
-              break;
-            }
-            final resolvedTrack = await _resolveTrack(nextTrack);
-            if (_isStale(sessionId)) break;
-
-            if (resolvedTrack != null) {
-              _consecutiveResolveFailures = 0;
-              _queue.replaceAt(nextIndex, resolvedTrack);
-              final isLocal = resolvedTrack.isCached &&
-                  resolvedTrack.localAudioPath != null;
-              final uri = isLocal
-                  ? resolvedTrack.localAudioPath!
-                  : resolvedTrack.streamUrl!;
-
-              final source = _audioService.createAudioSourceFromTrack(
-                  uri, resolvedTrack,
-                  headers: _streamResolver.headersFor(resolvedTrack.sourceId),
-                  isLocal: isLocal);
-              await _audioService.appendToPlaylist(source);
-              if (_isStale(sessionId)) break;
-              _updateCacheTargets();
-              continue; // check again
-            } else {
-              _consecutiveResolveFailures++;
-              _log.d(
-                  'Resolve failed for next track $nextIndex ($_consecutiveResolveFailures/3)');
-              if (_consecutiveResolveFailures < 3) {
-                // Skip this unplayable track and try next after 2s
-                _queue.removeAt(nextIndex);
-                _syncQueueState();
-                await Future.delayed(const Duration(seconds: 2));
-                if (_isStale(sessionId)) break;
-                continue;
-              } else {
-                state = state.copyWith(
-                  error: const ResolverFailure(
-                    '3 tracks failed to resolve',
-                  ),
-                );
-                break;
-              }
-            }
-          }
-        }
-      }
-    } catch (e) {
-      _log.d('Exception in _resolveAndAppendNextTrack: $e');
-    } finally {
-      _isResolvingNext = false;
-    }
+  Future<void> _resolveAndAppendNextTrack() {
+    return _upcoming.resolveAndAppendNext(
+      queue: _queue,
+      sessionIdOf: () => _queueSessionId,
+      isStale: _isStale,
+      isDisposed: () => _disposed,
+    );
   }
 
   /// Premium: Add to Queue / Play Next — konsisten tanpa replace current
@@ -698,8 +558,8 @@ class PlayerController extends StateNotifier<PlayerState>
 
     // Rebuild upcoming window if inserted within player window
     final playlistLen = _audioService.player.sequence?.length ?? 0;
-    final withinWindow = result.insertIndex >= _windowStartQueueIndex &&
-        result.insertIndex < _windowStartQueueIndex + playlistLen + 3;
+    final withinWindow = result.insertIndex >= _upcoming.windowStartQueueIndex &&
+        result.insertIndex < _upcoming.windowStartQueueIndex + playlistLen + 3;
     if (withinWindow) {
       await _rebuildUpcoming();
     }
@@ -720,41 +580,13 @@ class PlayerController extends StateNotifier<PlayerState>
     _scheduleSaveQueue();
   }
 
-  Future<void> _fetchAndAppendAutoQueue() async {
-    if (_disposed) return;
-    if (_isFetchingUpNext) return;
-    if (_queue.isEmpty) return;
-    // Premium tradeoff #5: Shuffle ON → auto-queue OFF (Spotify)
-    if (_queue.shuffleEnabled) return;
-
-    final sessionId = _queueSessionId;
-    _isFetchingUpNext = true;
-    try {
-      // Use the very last track in the queue as the seed to generate
-      // infinite recommendations.
-      final seedTrack = _queue.lastTrack;
-      if (seedTrack == null) return;
-
-      final added = await _autoQueueAppender.appendNext(
-        seedSourceId: seedTrack.sourceId,
-        existingIds: () => _queue.sourceIds,
-        isStale: () => _isStale(sessionId),
-        appendAuto: _queue.appendAuto,
-        onQueueChanged: _syncQueueState,
-      );
-      // The resolve loop may have given up while this fetch was in flight.
-      // Ask for another pass, but only for the same live session and only
-      // when the fetch actually grew the queue (an empty fetch would loop).
-      if (added && !_isStale(sessionId)) {
-        _resolveAndAppendNextTrack();
-      }
-    } finally {
-      // Only the owning session may clear the flag: a newer fetch may already
-      // have set it for a different queue.
-      if (_isCurrentSession(sessionId)) {
-        _isFetchingUpNext = false;
-      }
-    }
+  Future<void> _fetchAndAppendAutoQueue() {
+    return _upcoming.fetchAndAppendAutoQueue(
+      queue: _queue,
+      sessionIdOf: () => _queueSessionId,
+      isStale: _isStale,
+      isDisposed: () => _disposed,
+    );
   }
 
   Future<Track?> _resolveTrack(Track track) async {
@@ -930,7 +762,7 @@ class PlayerController extends StateNotifier<PlayerState>
     try {
       await _audioService.startPlaylist([source]);
       if (!_isCurrentSession(sessionId)) return;
-      _windowStartQueueIndex = _queue.currentIndex;
+      _upcoming.anchorAtCurrent(_queue);
       await _audioService.play();
     } catch (e) {
       if (!_isCurrentSession(sessionId)) return;
@@ -1019,7 +851,7 @@ class PlayerController extends StateNotifier<PlayerState>
       _log.d('Sleep timer cancel failed: $e');
     }
     _queue.clear();
-    _windowStartQueueIndex = 0;
+    _upcoming.resetAnchor();
     _clearPlayerState();
     // clear persisted queue
     try {
@@ -1039,8 +871,8 @@ class PlayerController extends StateNotifier<PlayerState>
     // If reordered indices are within player's window, a direct move keeps hasNext true instantly.
     // Otherwise, rebuild upcoming via clear+re-resolve.
     final playlistLen = _audioService.player.sequence?.length ?? 0;
-    final playlistOldIndex = result.fromIndex - _windowStartQueueIndex;
-    final playlistNewIndex = result.toIndex - _windowStartQueueIndex;
+    final playlistOldIndex = result.fromIndex - _upcoming.windowStartQueueIndex;
+    final playlistNewIndex = result.toIndex - _upcoming.windowStartQueueIndex;
     final withinWindow = playlistOldIndex >= 0 &&
         playlistNewIndex >= 0 &&
         playlistOldIndex < playlistLen &&
@@ -1072,7 +904,7 @@ class PlayerController extends StateNotifier<PlayerState>
           _log.w('Player stop failed while clearing queue', error: e);
         }
         _beginSession();
-        _windowStartQueueIndex = 0;
+        _upcoming.resetAnchor();
         _clearPlayerState();
         try {
           await _persistence.clearPersisted();
@@ -1100,7 +932,7 @@ class PlayerController extends StateNotifier<PlayerState>
     // entry is in that window (including entries before current, so a deleted
     // track cannot be replayed via Previous); otherwise rebuild.
     final playlistLen = _audioService.player.sequence?.length ?? 0;
-    final playlistIndex = index - _windowStartQueueIndex;
+    final playlistIndex = index - _upcoming.windowStartQueueIndex;
     final playerIndex = _audioService.player.currentIndex;
     final withinWindow = playerIndex != null &&
         playlistIndex >= 0 &&
@@ -1215,7 +1047,7 @@ class PlayerController extends StateNotifier<PlayerState>
             isLocal: isLocal);
         await _audioService.startPlaylist([source]);
         if (!_isCurrentSession(sessionId)) return;
-        _windowStartQueueIndex = _queue.currentIndex;
+        _upcoming.anchorAtCurrent(_queue);
         if (loaded.currentPositionMs > 0) {
           await _audioService
               .seek(Duration(milliseconds: loaded.currentPositionMs));

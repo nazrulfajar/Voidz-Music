@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../../../../core/network/local_proxy_server.dart';
+import '../../../../shared/domain/entities/track.dart';
+import '../../domain/audio/window_audio_port.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/atomic_file_download.dart';
 import '../../../../core/utils/cache_dir_helper.dart';
@@ -14,7 +16,7 @@ import 'volume_fade_controller.dart';
 // (blocked by files owned by another session); remove in wave B.
 export '../../di/player_providers.dart' show audioPlayerServiceProvider;
 
-class AudioPlayerService {
+class AudioPlayerService implements WindowAudioPort {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)
   static String? transparentArtPath;
   final AudioPlayer _player;
@@ -125,6 +127,31 @@ class AudioPlayerService {
     if (_playlist != null) {
       await _playlist!.add(source);
     }
+  }
+
+  /// Window-audio port: the sequence the upcoming window reads.
+  @override
+  int get sequenceLength => _player.sequence?.length ?? 0;
+
+  @override
+  int get sequenceIndex => _player.currentIndex ?? 0;
+
+  /// Creates the source for an already-resolved track with the original
+  /// local/stream + headers choice, then appends it to the sequence.
+  @override
+  Future<void> appendResolvedTrack(
+    Track track, {
+    Map<String, String>? headers,
+  }) async {
+    final isLocal = track.isCached && track.localAudioPath != null;
+    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
+    final source = createAudioSourceFromTrack(
+      uri,
+      track,
+      headers: headers,
+      isLocal: isLocal,
+    );
+    await appendToPlaylist(source);
   }
 
   Future<void> clearUpcoming() async {
