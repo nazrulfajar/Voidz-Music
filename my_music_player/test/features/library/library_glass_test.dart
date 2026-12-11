@@ -20,6 +20,7 @@ import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
 
 import '../../helpers/pump_app.dart';
@@ -96,6 +97,7 @@ List<Override> _overrides({
     devicePermissionStatusProvider.overrideWith(
       (ref) async => DevicePermissionStatus.granted,
     ),
+    ...playbackSeamOverrides,
     cacheStatsProvider.overrideWith(
       (ref) async => CacheStats(
         totalCachedTracks: device.isEmpty ? 0 : 1,
