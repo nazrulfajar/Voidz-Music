@@ -5,6 +5,7 @@ import '../../../shared/domain/repositories/track_repository.dart';
 import '../data/datasources/audio_player_service.dart';
 import '../data/repositories/queue_persistence_impl.dart';
 import '../data/repositories/queue_repository.dart';
+import '../domain/audio/playback_engine.dart';
 import '../domain/queue/play_queue_snapshot.dart';
 import '../domain/queue/queue_persistence.dart';
 
@@ -18,7 +19,7 @@ export '../../../shared/providers/track_repository_provider.dart'
 ///
 /// Presentation imports this module, never the implementation files.
 
-final audioPlayerServiceProvider = Provider<AudioPlayerService>((ref) {
+final audioPlayerServiceProvider = Provider<PlaybackEngine>((ref) {
   final service = AudioPlayerService();
   ref.onDispose(() => service.dispose());
   return service;

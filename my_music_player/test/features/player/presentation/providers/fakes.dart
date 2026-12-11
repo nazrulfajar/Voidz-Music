@@ -263,7 +263,6 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
 /// Fake service that keeps the just_audio window in memory. No platform
 /// channels, files, or network are touched.
 class FakeAudioPlayerService implements AudioPlayerService {
-  @override
   final FakeAudioPlayer player = FakeAudioPlayer();
 
   int initCalls = 0;

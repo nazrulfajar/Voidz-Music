@@ -259,9 +259,16 @@ import 'plain.dart';
   });
 
   test('no new cross-feature edges beyond the pinned baseline', () {
-    final edges = _crossFeatureEdges();
+    // The scan must really walk lib/: zero edges is a valid result now
+    // that the last cross-feature edges are gone, so guard on the
+    // scanned files instead of on the edge count.
+    final scanned = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'));
+    expect(scanned.length, greaterThan(100), reason: 'scan must find lib/');
 
-    expect(edges.length, greaterThan(0), reason: 'scan must find lib/');
+    final edges = _crossFeatureEdges();
     expect(
       _newEdges(edges, _baselineEdges),
       isEmpty,

@@ -45,8 +45,6 @@ class AudioPlayerService implements PlaybackEngine {
           ),
         );
 
-  AudioPlayer get player => _player;
-
   Stream<int?> get currentIndexStream => _player.currentIndexStream;
 
   /// Emits whenever playback reaches the end of the current track.
