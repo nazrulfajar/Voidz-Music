@@ -12,8 +12,6 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/providers/add_to_playlist_provider.dart';
-import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
@@ -21,41 +19,12 @@ import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
+import '../widgets/player_artwork.dart';
+import '../widgets/player_header.dart';
+import '../widgets/player_layout.dart';
 import '../widgets/player_seek_bar.dart';
 import '../widgets/queue_view.dart';
 import '../widgets/sleep_timer_sheet.dart';
-
-/// Responsive geometry for the player (`docs/DESIGN_SYSTEM.md` §4.4/§6.2).
-class _PlayerLayout {
-  const _PlayerLayout._();
-
-  /// Landscape width at which artwork and controls sit side by side.
-  static const double twoPaneMinWidth = 600.0;
-
-  static const double artworkMin = 160.0;
-  static const double artworkMax = 312.0;
-  static const double landscapeArtworkMax = 288.0;
-
-  /// Vertical space reserved for header, metadata, seek and transport.
-  ///
-  /// At 360×640 this leaves 190dp for the artwork, keeping transport above
-  /// the fold. Taller viewports grow up to [artworkMax].
-  static const double artworkReservedHeight = 450.0;
-
-  static const double horizontalInset = 16.0;
-  static const double metadataInset = 24.0;
-  static const double twoPaneInset = 24.0;
-  static const double playButtonSize = 76.0;
-
-  /// Decorative glass halo painted outside the 76dp play target. The layout
-  /// box stays 76dp so TASK-039 geometry is unchanged.
-  static const double playHaloSize = playButtonSize + 8;
-  static const double secondaryControlSize = 48.0;
-
-  /// Five transport controls must fit without shrinking a touch target.
-  static const double controlsMinWidth =
-      playButtonSize + secondaryControlSize * 4;
-}
 
 class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({
@@ -81,12 +50,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   GlassQuality get _headerQuality => widget.glassQuality == GlassQuality.blurred
       ? GlassQuality.frosted
       : widget.glassQuality;
-
-  Duration _motion(BuildContext context, int milliseconds) {
-    return MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : Duration(milliseconds: milliseconds);
-  }
 
   // Premium: push canonical detail without closing player, no tab-switch hack.
   // Player stays in stack so back returns to Now Playing (Spotify/Apple behavior).
@@ -270,7 +233,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final useTwoPane =
-                    constraints.maxWidth >= _PlayerLayout.twoPaneMinWidth &&
+                    constraints.maxWidth >= PlayerLayout.twoPaneMinWidth &&
                         constraints.maxWidth > constraints.maxHeight;
 
                 if (useTwoPane) {
@@ -312,12 +275,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            _PlayerLayout.horizontalInset,
+            PlayerLayout.horizontalInset,
             AppSpacing.md,
-            _PlayerLayout.horizontalInset,
+            PlayerLayout.horizontalInset,
             0,
           ),
-          child: _buildHeader(context, track, tokens),
+          child: PlayerHeader(
+            track: track,
+            tokens: tokens,
+            headerQuality: _headerQuality,
+            onAlbumTap: () => _navigateToAlbum(
+              context,
+              ref,
+              track.album!,
+              track.artist,
+            ),
+          ),
         ),
         Expanded(
           child: LayoutBuilder(
@@ -325,7 +298,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               return SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: _PlayerLayout.metadataInset,
+                  horizontal: PlayerLayout.metadataInset,
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
@@ -336,13 +309,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: AppSpacing.space3),
-                      Center(child: _buildArtwork(track, artworkSize)),
+                      Center(
+                        child: PlayerArtwork(
+                          track: track,
+                          size: artworkSize,
+                          onDoubleTap: () => ref
+                              .read(playerControllerProvider.notifier)
+                              .toggleLike(),
+                        ),
+                      ),
                       SizedBox(
                         height:
                             spacious ? AppSpacing.space10 : AppSpacing.space4,
                       ),
-                      if (_hasQuality(track)) ...[
-                        Center(child: _buildQualityBadge(track, tokens)),
+                      if (PlayerQualityBadge.hasQuality(track)) ...[
+                        Center(
+                            child: PlayerQualityBadge(
+                                track: track, tokens: tokens)),
                         const SizedBox(height: AppSpacing.space4),
                       ],
                       _buildTitleRow(context, track, tokens),
@@ -362,9 +345,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            _PlayerLayout.horizontalInset,
+            PlayerLayout.horizontalInset,
             0,
-            _PlayerLayout.horizontalInset,
+            PlayerLayout.horizontalInset,
             spacious ? AppSpacing.space3 : AppSpacing.space2,
           ),
           child: Column(
@@ -392,29 +375,39 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        _PlayerLayout.twoPaneInset,
+        PlayerLayout.twoPaneInset,
         AppSpacing.md,
-        _PlayerLayout.twoPaneInset,
+        PlayerLayout.twoPaneInset,
         AppSpacing.md,
       ),
       child: Column(
         children: [
-          _buildHeader(context, track, tokens),
+          PlayerHeader(
+            track: track,
+            tokens: tokens,
+            headerQuality: _headerQuality,
+            onAlbumTap: () => _navigateToAlbum(
+              context,
+              ref,
+              track.album!,
+              track.artist,
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: LayoutBuilder(
               builder: (context, bodyConstraints) {
                 final widthBudget = bodyConstraints.maxWidth -
-                    _PlayerLayout.controlsMinWidth -
+                    PlayerLayout.controlsMinWidth -
                     AppSpacing.space6;
                 final artworkSize = math
                     .min(
                       math.min(bodyConstraints.maxHeight, widthBudget),
-                      _PlayerLayout.landscapeArtworkMax,
+                      PlayerLayout.landscapeArtworkMax,
                     )
                     .clamp(
-                      _PlayerLayout.artworkMin,
-                      _PlayerLayout.landscapeArtworkMax,
+                      PlayerLayout.artworkMin,
+                      PlayerLayout.landscapeArtworkMax,
                     );
 
                 return Row(
@@ -422,7 +415,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   children: [
                     SizedBox(
                       width: artworkSize,
-                      child: Center(child: _buildArtwork(track, artworkSize)),
+                      child: Center(
+                        child: PlayerArtwork(
+                          track: track,
+                          size: artworkSize,
+                          onDoubleTap: () => ref
+                              .read(playerControllerProvider.notifier)
+                              .toggleLike(),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.space6),
                     Expanded(
@@ -474,219 +475,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   double _portraitArtworkSize(BoxConstraints constraints) {
-    final widthCap = constraints.maxWidth - _PlayerLayout.metadataInset * 2;
+    final widthCap = constraints.maxWidth - PlayerLayout.metadataInset * 2;
     final heightBudget =
-        constraints.maxHeight - _PlayerLayout.artworkReservedHeight;
+        constraints.maxHeight - PlayerLayout.artworkReservedHeight;
     final size = math.min(widthCap, heightBudget);
-    return size.clamp(_PlayerLayout.artworkMin, _PlayerLayout.artworkMax);
-  }
-
-  bool _hasQuality(Track track) =>
-      (track.audioFormat?.trim().isNotEmpty ?? false) ||
-      (track.bitrateKbps ?? 0) > 0;
-
-  /// 48dp chrome button for PlayerBack/PlayerMore/PlayerLike.
-  Widget _buildGlassIconButton({
-    required Key key,
-    required IconData icon,
-    required String semanticLabel,
-    required VoidCallback onPressed,
-    double iconSize = 20,
-  }) {
-    const size = _PlayerLayout.secondaryControlSize;
-    return SizedBox(
-      key: key,
-      width: size,
-      height: size,
-      child: GlassSurface.chrome(
-        quality: _headerQuality,
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        child: AppIconButton(
-          icon: icon,
-          semanticLabel: semanticLabel,
-          onPressed: onPressed,
-          iconSize: iconSize,
-          size: size,
-          filled: false,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(
-    BuildContext context,
-    Track track,
-    AppColorTokens tokens,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return Row(
-      children: [
-        _buildGlassIconButton(
-          key: const Key('player-back-glass'),
-          icon: Icons.keyboard_arrow_down_rounded,
-          semanticLabel: l10n.playerClose,
-          onPressed: () => context.pop(),
-          iconSize: 22,
-        ),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l10n.playerPlayingFrom,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: tokens.textSecondary,
-                      letterSpacing: 1.2,
-                    ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                track.source.name.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
-          ),
-        ),
-        MenuAnchor(
-          style: MenuStyle(
-            backgroundColor: WidgetStatePropertyAll(tokens.panel),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-            ),
-          ),
-          menuChildren: [
-            MenuItemButton(
-              onPressed: () => showSleepTimerSheet(context),
-              child: Text(
-                l10n.playerSleepTimer,
-                style: TextStyle(color: tokens.textPrimary),
-              ),
-            ),
-            MenuItemButton(
-              onPressed: () => ref
-                  .read(addToPlaylistLauncherProvider)
-                  ?.call(context, track: track),
-              child: Text(
-                l10n.playlistAddSheetTitle,
-                style: TextStyle(color: tokens.textPrimary),
-              ),
-            ),
-            if (track.album?.isNotEmpty ?? false)
-              MenuItemButton(
-                onPressed: () => _navigateToAlbum(
-                  context,
-                  ref,
-                  track.album!,
-                  track.artist,
-                ),
-                child: Text(
-                  track.album!,
-                  style: TextStyle(color: tokens.textPrimary),
-                ),
-              ),
-          ],
-          builder: (context, controller, child) {
-            return _buildGlassIconButton(
-              key: const Key('player-more-glass'),
-              icon: Icons.more_horiz,
-              semanticLabel: l10n.commonMoreOptions,
-              iconSize: 20,
-              onPressed: () {
-                if (controller.isOpen) {
-                  controller.close();
-                } else {
-                  controller.open();
-                }
-              },
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildArtwork(Track track, double size) {
-    return Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: OverflowBox(
-              minWidth: size + AppSpacing.space12,
-              maxWidth: size + AppSpacing.space12,
-              minHeight: size + AppSpacing.space12,
-              maxHeight: size + AppSpacing.space12,
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.space2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppGlass.of(context).chrome.border),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppGlass.of(context).chrome.border,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        AnimatedSwitcher(
-          duration: _motion(context, 300),
-          switchInCurve: Curves.easeOut,
-          switchOutCurve: Curves.easeIn,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.96, end: 1).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: DoubleTapArtwork(
-            key: ValueKey('player-artwork-${track.sourceId}'),
-            track: track,
-            size: size,
-            onDoubleTap: () {
-              ref.read(playerControllerProvider.notifier).toggleLike();
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQualityBadge(Track track, AppColorTokens tokens) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 27),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space4,
-        vertical: AppSpacing.space1,
-      ),
-      decoration: BoxDecoration(
-        color: tokens.background,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: tokens.qualityOutline),
-      ),
-      child: Text(
-        [
-          if ((track.bitrateKbps ?? 0) > 0) '${track.bitrateKbps} kbps',
-          if (track.audioFormat?.trim().isNotEmpty ?? false)
-            track.audioFormat!.trim().toUpperCase(),
-        ].join(' · '),
-        style: Theme.of(context).textTheme.labelSmall,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
+    return size.clamp(PlayerLayout.artworkMin, PlayerLayout.artworkMax);
   }
 
   Widget _buildTitleRow(
@@ -700,7 +493,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       children: [
         Expanded(
           child: AnimatedSwitcher(
-            duration: _motion(context, 300),
+            duration: playerMotion(context, 300),
             transitionBuilder: (child, animation) {
               return FadeTransition(
                 opacity: animation,
@@ -749,11 +542,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ),
         ),
         const SizedBox(width: AppSpacing.md),
-        _buildGlassIconButton(
-          key: const Key('player-like-glass'),
+        PlayerGlassIconButton(
+          iconKey: const Key('player-like-glass'),
           icon: track.isLiked ? Icons.favorite : Icons.favorite_border,
           semanticLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
           iconSize: 21,
+          quality: _headerQuality,
           onPressed: () {
             ref.read(playerControllerProvider.notifier).toggleLike();
           },
@@ -885,20 +679,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       onTap: toggle,
       child: ExcludeSemantics(
         child: SizedBox(
-          width: _PlayerLayout.playButtonSize,
-          height: _PlayerLayout.playButtonSize,
+          width: PlayerLayout.playButtonSize,
+          height: PlayerLayout.playButtonSize,
           child: Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,
             children: [
               OverflowBox(
-                minWidth: _PlayerLayout.playHaloSize,
-                maxWidth: _PlayerLayout.playHaloSize,
-                minHeight: _PlayerLayout.playHaloSize,
-                maxHeight: _PlayerLayout.playHaloSize,
+                minWidth: PlayerLayout.playHaloSize,
+                maxWidth: PlayerLayout.playHaloSize,
+                minHeight: PlayerLayout.playHaloSize,
+                maxHeight: PlayerLayout.playHaloSize,
                 child: AnimatedScale(
                   scale: isPlaying ? 1 : 0.94,
-                  duration: _motion(context, 300),
+                  duration: playerMotion(context, 300),
                   curve: Curves.easeOut,
                   child: GlassSurface.chrome(
                     key: const Key('player-play-halo'),
@@ -908,11 +702,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
               ),
               SizedBox(
-                width: _PlayerLayout.playButtonSize,
-                height: _PlayerLayout.playButtonSize,
+                width: PlayerLayout.playButtonSize,
+                height: PlayerLayout.playButtonSize,
                 child: IconButton(
                   icon: AnimatedSwitcher(
-                    duration: _motion(context, 200),
+                    duration: playerMotion(context, 200),
                     transitionBuilder: (child, animation) {
                       return ScaleTransition(
                         scale: animation,
@@ -935,7 +729,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     backgroundColor: tokens.accent,
                     foregroundColor: tokens.onAccent,
                     fixedSize: const Size.square(
-                      _PlayerLayout.playButtonSize,
+                      PlayerLayout.playButtonSize,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
@@ -1128,132 +922,6 @@ class _DockItem extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class DoubleTapArtwork extends StatefulWidget {
-  const DoubleTapArtwork({
-    super.key,
-    required this.track,
-    required this.size,
-    required this.onDoubleTap,
-  });
-
-  final Track track;
-  final double size;
-  final VoidCallback onDoubleTap;
-
-  @override
-  State<DoubleTapArtwork> createState() => _DoubleTapArtworkState();
-}
-
-class _DoubleTapArtworkState extends State<DoubleTapArtwork>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _opacityAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-
-    _scaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 1.2)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 50,
-      ),
-      TweenSequenceItem(
-        tween:
-            Tween(begin: 1.2, end: 1.0).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 20,
-      ),
-      TweenSequenceItem(
-        tween:
-            Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 30,
-      ),
-    ]).animate(_controller);
-
-    _opacityAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween:
-            Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 20,
-      ),
-      TweenSequenceItem(tween: ConstantTween(1.0), weight: 50),
-      TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 30,
-      ),
-    ]).animate(_controller);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _handleDoubleTap() {
-    widget.onDoubleTap();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      // Reduced motion: the like still happens, the 600ms heart overlay
-      // does not animate.
-      _controller.value = 0;
-      return;
-    }
-    _controller.forward(from: 0.0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppColors.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Semantics(
-      image: true,
-      label: l10n.playerArtworkSemantics(widget.track.title),
-      child: ExcludeSemantics(
-        child: GestureDetector(
-          onDoubleTap: _handleDoubleTap,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              AppArtwork(
-                localPath: widget.track.localThumbnailPath,
-                imageUrl: widget.track.thumbnailUrl,
-                size: widget.size,
-                radius: AppRadius.x4xl,
-                border: true,
-              ),
-              // Heart Animation Overlay
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  if (_controller.isDismissed) return const SizedBox.shrink();
-                  return Transform.scale(
-                    scale: _scaleAnimation.value,
-                    child: Opacity(
-                      opacity: _opacityAnimation.value,
-                      child: Icon(
-                        Icons.favorite,
-                        color: t.textPrimary,
-                        size: 120,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
           ),
         ),
       ),
