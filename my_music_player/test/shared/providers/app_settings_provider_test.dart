@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/settings/di/settings_providers.dart';
-import 'package:my_music_player/features/settings/domain/entities/app_settings.dart'
+import 'package:my_music_player/shared/domain/entities/app_settings.dart'
     as legacy_entity;
 import 'package:my_music_player/features/settings/domain/repositories/settings_repository.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart'
