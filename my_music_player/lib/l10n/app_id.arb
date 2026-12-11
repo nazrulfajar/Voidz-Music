@@ -39,6 +39,7 @@
   "settingsClearCacheBody": "Semua track unduhan yang tidak disematkan akan dihapus.",
   "settingsClearCacheConfirm": "HAPUS",
   "settingsCacheCleared": "Cache dihapus",
+  "settingsCacheClearFailed": "Gagal menghapus cache. Coba lagi.",
   "settingsSectionAppearance": "Tampilan",
   "settingsTheme": "Tema",
   "settingsThemeSystem": "Sistem",
