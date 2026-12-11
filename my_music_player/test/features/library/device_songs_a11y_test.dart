@@ -14,7 +14,7 @@ import 'package:my_music_player/features/browse/presentation/providers/browse_pr
 import 'package:my_music_player/features/browse/presentation/screens/album_screen.dart';
 import 'package:my_music_player/features/browse/presentation/screens/artist_screen.dart';
 import 'package:my_music_player/features/browse/presentation/screens/playlist_screen.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/library/presentation/screens/device_songs_screen.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';

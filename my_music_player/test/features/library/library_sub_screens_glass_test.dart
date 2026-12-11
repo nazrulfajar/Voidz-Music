@@ -12,9 +12,8 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart'
-    show cacheManagerProvider;
+    show cacheManagerProvider, cacheDownloadServiceProvider;
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
