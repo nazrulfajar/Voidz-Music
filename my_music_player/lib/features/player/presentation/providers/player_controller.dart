@@ -31,6 +31,7 @@ import '../../domain/cache/cache_policy.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import 'auto_queue_appender.dart';
+import 'restore_window.dart';
 import 'upcoming_window.dart';
 import 'play_history_recorder.dart';
 import 'player_state.dart';
@@ -66,6 +67,7 @@ class PlayerController extends StateNotifier<PlayerState>
   late final PlayHistoryRecorder _historyRecorder;
   late final AutoQueueAppender _autoQueueAppender;
   late final UpcomingWindow _upcoming;
+  late final RestoreWindow _restoreWindow;
 
   /// Set once the provider/container owning this controller is disposed.
   ///
@@ -119,6 +121,11 @@ class PlayerController extends StateNotifier<PlayerState>
         _updateCacheTargets();
       },
       onResolveFailure: (failure) => state = state.copyWith(error: failure),
+    );
+    _restoreWindow = RestoreWindow(
+      audio: _audioService,
+      resolveTrack: _resolveTrack,
+      headersFor: (sourceId) => _streamResolver.headersFor(sourceId),
     );
     _persistence = createQueuePersistence(
       queueRepository: () => _ref.read(queueRepositoryProvider),
@@ -970,85 +977,35 @@ class PlayerController extends StateNotifier<PlayerState>
     await _audioService.setRepeatMode(loopMode);
     if (!_isCurrentSession(sessionId)) return;
 
-    // Build window: [prev, current, next, next2] — resolve masing-masing
-    final windowIndices = <int>[];
-    for (final d in [-1, 0, 1, 2]) {
-      final idx = _queue.currentIndex + d;
-      if (idx >= 0 && idx < _queue.length) windowIndices.add(idx);
-    }
-    final windowSources = <AudioSource>[];
-    int initialIndexInWindow = 0;
-    for (final idx in windowIndices) {
-      var t = _queue.trackAt(idx);
-      if (t == null) continue;
-      // Resolve hanya jika belum ada streamUrl dan bukan cached
-      if (idx == _queue.currentIndex || !t.isCached) {
-        final resolved = await _resolveTrack(t);
-        if (!_isCurrentSession(sessionId)) return;
-        if (resolved != null) {
-          t = resolved;
-          _queue.replaceAt(idx, t);
-        }
-      }
-      final isLocal = t.isCached && t.localAudioPath != null;
-      final uri = isLocal ? t.localAudioPath! : (t.streamUrl ?? '');
-      if (uri.isEmpty) continue;
-      // Skip jika streamUrl belum resolve dan bukan cached (mis offline)
-      if (!isLocal && (t.streamUrl == null || t.streamUrl!.isEmpty)) continue;
-      final src = _audioService.createAudioSourceFromTrack(uri, t,
-          headers: _streamResolver.headersFor(t.sourceId), isLocal: isLocal);
-      windowSources.add(src);
-      if (idx == _queue.currentIndex) {
-        initialIndexInWindow = windowSources.length - 1;
-      }
-    }
-
+    // Build the restore window (prev/current/next/next2, or the
+    // single-current fallback). The builder fences every resolve
+    // against this session and applies resolved tracks to the queue;
+    // a null result (stale session or empty fallback) applies nothing.
+    final built = await _restoreWindow.build(
+      queue: _queue,
+      isCurrent: () => _isCurrentSession(sessionId),
+    );
+    if (built == null) return;
     if (!_isCurrentSession(sessionId)) return;
 
-    if (windowSources.isNotEmpty) {
-      // Update state dengan track yang sudah resolve (untuk notifikasi)
-      _syncQueueState();
-      await _audioService.startPlaylist(windowSources,
-          initialIndex: initialIndexInWindow);
-      if (!_isCurrentSession(sessionId)) return;
-      _syncWindowAnchor();
-
-      if (loaded.currentPositionMs > 0) {
-        await _audioService
-            .seek(Duration(milliseconds: loaded.currentPositionMs));
-      }
-      if (!_isCurrentSession(sessionId)) return;
-
-      _updateCacheTargets();
-      _resolveAndAppendNextTrack();
+    // Update state with the resolved tracks (for notification).
+    _syncQueueState();
+    await _audioService.startPlaylist(built.sources,
+        initialIndex: built.initialIndex);
+    if (!_isCurrentSession(sessionId)) return;
+    if (built.usedFallback) {
+      _upcoming.anchorAtCurrent(_queue);
     } else {
-      // Fallback single current jika window kosong
-      final currentTrack = _queue.currentTrack;
-      if (currentTrack == null) return;
-      final resolvedTrack = await _resolveTrack(currentTrack);
-      if (!_isCurrentSession(sessionId)) return;
-      if (resolvedTrack != null) {
-        _queue.replaceCurrent(resolvedTrack);
-        _syncQueueState();
-        final isLocal =
-            resolvedTrack.isCached && resolvedTrack.localAudioPath != null;
-        final uri =
-            isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
-        final source = _audioService.createAudioSourceFromTrack(
-            uri, resolvedTrack,
-            headers: _streamResolver.headersFor(resolvedTrack.sourceId),
-            isLocal: isLocal);
-        await _audioService.startPlaylist([source]);
-        if (!_isCurrentSession(sessionId)) return;
-        _upcoming.anchorAtCurrent(_queue);
-        if (loaded.currentPositionMs > 0) {
-          await _audioService
-              .seek(Duration(milliseconds: loaded.currentPositionMs));
-        }
-        if (!_isCurrentSession(sessionId)) return;
-        _updateCacheTargets();
-        _resolveAndAppendNextTrack();
-      }
+      _syncWindowAnchor();
     }
+
+    if (loaded.currentPositionMs > 0) {
+      await _audioService
+          .seek(Duration(milliseconds: loaded.currentPositionMs));
+    }
+    if (!_isCurrentSession(sessionId)) return;
+
+    _updateCacheTargets();
+    _resolveAndAppendNextTrack();
   }
 }
