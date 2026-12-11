@@ -7,7 +7,7 @@ import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/router/app_router.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/recently_played_provider.dart';
