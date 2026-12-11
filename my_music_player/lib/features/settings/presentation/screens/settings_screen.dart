@@ -17,7 +17,7 @@ import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_background.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../../cache/presentation/providers/cache_stats_provider.dart';
+import '../../../../shared/providers/cache_stats_provider.dart';
 import '../providers/settings_provider.dart';
 
 /// Settings screen laid out as PLAYBACK, DOWNLOADS, APPEARANCE, ABOUT
