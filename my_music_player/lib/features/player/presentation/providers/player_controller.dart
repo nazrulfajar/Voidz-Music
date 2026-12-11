@@ -553,35 +553,28 @@ class PlayerController extends StateNotifier<PlayerState>
       isStale: () => _disposed,
     );
     if (resolution.needsPreRefresh) {
-      _preRefreshStream(track, prefQuality.name);
-    }
-    return resolution.track;
-  }
-
-  /// Fire-and-forget pre-refresh for an about-to-expire URL. The result only
-  /// lands in the queue when the session that asked for it is still current.
-  void _preRefreshStream(Track track, String quality) {
-    final sessionId = _queueSessionId;
-    _apiService
-        .resolveStream(track.sourceId,
-            source: track.source.name, quality: quality)
-        .then((fresh) {
-      if (_disposed || !_isCurrentSession(sessionId)) return;
-      final idx = _queue.indexOfSourceId(track.sourceId);
-      if (idx != -1) {
-        final queued = _queue.trackAt(idx);
-        if (queued != null) {
+      final sessionId = _queueSessionId;
+      _streamResolver.preRefresh(
+        track,
+        quality: prefQuality.name,
+        isCurrent: () => !_isStale(sessionId),
+        onRefreshed: (refreshed) {
+          final idx = _queue.indexOfSourceId(refreshed.sourceId);
+          if (idx == -1) return;
+          final queued = _queue.trackAt(idx);
+          if (queued == null) return;
           _queue.replaceAt(
             idx,
             queued.copyWith(
-              streamUrl: fresh.streamUrl,
-              streamUrlExpiresAt: fresh.expiresAt,
+              streamUrl: refreshed.streamUrl,
+              streamUrlExpiresAt: refreshed.streamUrlExpiresAt,
             ),
           );
           _syncQueueState();
-        }
-      }
-    }).catchError((_) {});
+        },
+      );
+    }
+    return resolution.track;
   }
 
   Map<String, String>? getHeaders(String sourceId) {

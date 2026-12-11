@@ -101,6 +101,35 @@ class TrackStreamResolver {
     return true;
   }
 
+  /// Fire-and-forget refresh of an about-to-expire URL.
+  ///
+  /// Resolves a fresh stream, drops the result when [isCurrent] is false
+  /// (the session that launched it ended or the controller disposed), and
+  /// otherwise hands [onRefreshed] a copy of [track] carrying only the new
+  /// URL and expiry. Fresh headers are deliberately not stored, and errors
+  /// are swallowed: the still-usable current URL remains the fallback.
+  Future<void> preRefresh(
+    Track track, {
+    required String quality,
+    required bool Function() isCurrent,
+    required void Function(Track refreshed) onRefreshed,
+  }) async {
+    try {
+      final fresh = await _apiService.resolveStream(
+        track.sourceId,
+        source: track.source.name,
+        quality: quality,
+      );
+      if (!isCurrent()) return;
+      onRefreshed(track.copyWith(
+        streamUrl: fresh.streamUrl,
+        streamUrlExpiresAt: fresh.expiresAt,
+      ));
+    } catch (_) {
+      // Fire-and-forget: a failed pre-refresh must never surface.
+    }
+  }
+
   Future<StreamResolution> resolve(
     Track track, {
     required String preferredQuality,
