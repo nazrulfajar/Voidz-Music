@@ -1,5 +1,4 @@
-import 'package:just_audio/just_audio.dart';
-
+import '../../core/constants/enums.dart';
 import '../../core/errors/failures.dart';
 import '../domain/entities/track.dart';
 
@@ -21,7 +20,7 @@ class PlayerState {
 
   /// Snapshot of the media duration, see [position].
   final Duration duration;
-  final LoopMode loopMode;
+  final RepeatMode loopMode;
   final bool isShuffleEnabled;
 
   /// Typed failure behind the error surface; the UI maps it to localized copy.
@@ -39,7 +38,7 @@ class PlayerState {
     this.isPlaying = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
-    this.loopMode = LoopMode.off,
+    this.loopMode = RepeatMode.off,
     this.isShuffleEnabled = false,
     this.error,
   });
@@ -51,7 +50,7 @@ class PlayerState {
     bool? isPlaying,
     Duration? position,
     Duration? duration,
-    LoopMode? loopMode,
+    RepeatMode? loopMode,
     bool? isShuffleEnabled,
     Failure? error,
   }) {

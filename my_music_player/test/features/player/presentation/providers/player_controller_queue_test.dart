@@ -289,7 +289,7 @@ void main() {
       expect(controller.state.currentIndex, 1);
       expect(controller.state.currentTrack?.sourceId, 'a');
       expect(controller.state.isShuffleEnabled, isTrue);
-      expect(controller.state.loopMode, LoopMode.all);
+      expect(controller.state.loopMode, RepeatMode.all);
       expect(audio.startPlaylistCalls, 1);
       expect(audio.playCalls, 0);
       expect(audio.player.sequenceLength, 3);
@@ -305,6 +305,28 @@ void main() {
       );
       expect(queueRepo.lastState?.autoQueueIds, 'c');
       expect(queueRepo.lastState?.currentTrackId, 'a');
+    });
+
+    test('toggleRepeat cycles state and engine repeat together', () async {
+      await seedQueue(
+        tracks: [_track('a'), _track('b')],
+        currentId: 'a',
+      );
+      expect(controller.state.loopMode, RepeatMode.off);
+
+      await controller.toggleRepeat();
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.all);
+      expect(audio.lastRepeatMode, LoopMode.all);
+
+      await controller.toggleRepeat();
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.one);
+      expect(audio.lastRepeatMode, LoopMode.one);
+
+      audio.player.setLoopModeValue(LoopMode.off);
+      await settle();
+      expect(controller.state.loopMode, RepeatMode.off);
     });
 
     test('restores a queue with no current track without starting playback',
