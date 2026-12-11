@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/player/domain/audio/playback_engine.dart';
+import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import 'fakes.dart';
 
@@ -31,7 +32,16 @@ void main() {
     await engine.seek(const Duration(seconds: 12));
     expect(engine.position, const Duration(seconds: 12));
 
-    await engine.setAudioSource(AudioSource.uri(Uri.parse('https://s/x')));
+    final handle = engine.createAudioSourceForTrack(
+      const Track(
+        sourceId: 'x',
+        title: 'X',
+        durationMs: 1000,
+        source: TrackSource.youtube,
+        streamUrl: 'https://s/x',
+      ),
+    );
+    await engine.setAudioSource(handle);
     expect(fake.player.setAudioSourceCalls, 1);
 
     final playing = expectLater(engine.playingStream, emits(true));

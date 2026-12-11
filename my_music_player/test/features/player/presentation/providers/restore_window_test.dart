@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/features/player/domain/audio/playback_engine.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue.dart';
 import 'package:my_music_player/features/player/presentation/providers/restore_window.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
@@ -34,20 +34,14 @@ class _RecordingAudio extends FakeAudioPlayerService {
   final createdIsLocal = <bool>[];
 
   @override
-  AudioSource createAudioSourceFromTrack(
-    String url,
-    dynamic track, {
+  PlaybackSourceHandle createAudioSourceForTrack(
+    Track track, {
     Map<String, String>? headers,
-    bool isLocal = false,
   }) {
-    createdUrls.add(url);
+    final isLocal = track.isCached && track.localAudioPath != null;
+    createdUrls.add(isLocal ? track.localAudioPath! : (track.streamUrl ?? ''));
     createdIsLocal.add(isLocal);
-    return super.createAudioSourceFromTrack(
-      url,
-      track,
-      headers: headers,
-      isLocal: isLocal,
-    );
+    return super.createAudioSourceForTrack(track, headers: headers);
   }
 }
 

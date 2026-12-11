@@ -3,7 +3,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart' hide PlayerState;
 import 'package:logger/logger.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
@@ -259,13 +258,6 @@ class PlayerController extends StateNotifier<PlayerState>
 
   void _syncWindowAnchor() => _upcoming.syncAnchor(_queue);
 
-  LoopMode _loopModeFromRepeat(RepeatMode mode) {
-    return LoopMode.values.firstWhere(
-      (value) => value.name == mode.name,
-      orElse: () => LoopMode.off,
-    );
-  }
-
   Future<void> _rebuildUpcoming() async {
     try {
       await _audioService.clearUpcoming();
@@ -331,11 +323,8 @@ class PlayerController extends StateNotifier<PlayerState>
         if (state.currentTrack?.sourceId != current.sourceId) return;
         if (fresh != null && fresh.streamUrl != null) {
           // Re-create source with fresh URL — premium: full MediaItem
-          final isLocal = fresh.isCached && fresh.localAudioPath != null;
-          final uri = isLocal ? fresh.localAudioPath! : fresh.streamUrl!;
-          final source = _audioService.createAudioSourceFromTrack(uri, fresh,
-              headers: _streamResolver.headersFor(fresh.sourceId),
-              isLocal: isLocal);
+          final source = _audioService.createAudioSourceForTrack(fresh,
+              headers: _streamResolver.headersFor(fresh.sourceId));
           // Keep queue in sync
           _queue.replaceCurrent(fresh);
           _syncQueueState();
@@ -404,14 +393,8 @@ class PlayerController extends StateNotifier<PlayerState>
     _queue.replaceCurrent(resolvedTrack);
     _syncQueueState();
 
-    final isLocal =
-        resolvedTrack.isCached && resolvedTrack.localAudioPath != null;
-    final uri =
-        isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
-
-    final source = _audioService.createAudioSourceFromTrack(uri, resolvedTrack,
-        headers: _streamResolver.headersFor(resolvedTrack.sourceId),
-        isLocal: isLocal);
+    final source = _audioService.createAudioSourceForTrack(resolvedTrack,
+        headers: _streamResolver.headersFor(resolvedTrack.sourceId));
 
     try {
       await _audioService.startPlaylist([source]);
@@ -704,14 +687,8 @@ class PlayerController extends StateNotifier<PlayerState>
     _queue.replaceCurrent(resolvedTrack);
     _syncQueueState();
 
-    final isLocal =
-        resolvedTrack.isCached && resolvedTrack.localAudioPath != null;
-    final uri =
-        isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
-
-    final source = _audioService.createAudioSourceFromTrack(uri, resolvedTrack,
-        headers: _streamResolver.headersFor(resolvedTrack.sourceId),
-        isLocal: isLocal);
+    final source = _audioService.createAudioSourceForTrack(resolvedTrack,
+        headers: _streamResolver.headersFor(resolvedTrack.sourceId));
 
     try {
       await _audioService.startPlaylist([source]);
@@ -739,7 +716,7 @@ class PlayerController extends StateNotifier<PlayerState>
 
   Future<void> toggleRepeat() async {
     final nextRepeat = _queue.cycleRepeat();
-    await _audioService.setRepeatMode(_loopModeFromRepeat(nextRepeat));
+    await _audioService.setRepeatMode(nextRepeat);
     state = state.copyWith(loopMode: nextRepeat);
     _scheduleSaveQueue();
   }
@@ -927,8 +904,7 @@ class PlayerController extends StateNotifier<PlayerState>
     if (_queue.currentIndex < 0) return;
 
     // Setup player but DO NOT auto play — premium: load window prev+current+next2 agar hasPrevious/hasNext benar setelah restore
-    final loopMode = _loopModeFromRepeat(_queue.repeatMode);
-    await _audioService.setRepeatMode(loopMode);
+    await _audioService.setRepeatMode(_queue.repeatMode);
     if (!_isCurrentSession(sessionId)) return;
 
     // Build the restore window (prev/current/next/next2, or the

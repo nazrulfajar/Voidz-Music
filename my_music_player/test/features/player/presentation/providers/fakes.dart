@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dartz/dartz.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
@@ -10,7 +11,9 @@ import 'package:my_music_player/core/network/up_next_track.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/domain/repositories/playlist_repository.dart';
+import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/player/domain/audio/playback_engine.dart';
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
 import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
@@ -315,16 +318,30 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Stream<bool> get playingStream => player.playingStream;
 
   @override
-  Stream<PlayerState> get playerStateStream => player.playerStateStream;
+  Stream<void> get playbackEventStream =>
+      player.playbackEventStream.map((_) {});
+
+  static RepeatMode _repeatFromLoop(LoopMode mode) => RepeatMode.values
+      .firstWhere((v) => v.name == mode.name, orElse: () => RepeatMode.off);
+
+  static LoopMode _loopFromRepeat(RepeatMode mode) => LoopMode.values
+      .firstWhere((v) => v.name == mode.name, orElse: () => LoopMode.off);
 
   @override
-  Stream<PlaybackEvent> get playbackEventStream => player.playbackEventStream;
+  Stream<RepeatMode> get repeatModeStream =>
+      player.loopModeStream.map(_repeatFromLoop);
 
   @override
-  Stream<LoopMode> get loopModeStream => player.loopModeStream;
-
-  @override
-  Stream<SequenceState?> get sequenceStateStream => player.sequenceStateStream;
+  Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
+      player.sequenceStateStream.map((state) {
+        if (state == null) return null;
+        final tag = state.currentSource?.tag;
+        return PlaybackSequenceSnapshot(
+          currentSourceId: tag is MediaItem ? tag.id : null,
+          currentIndex: state.currentIndex,
+          length: state.sequence.length,
+        );
+      });
 
   @override
   Stream<Duration> get positionStream => player.positionStream;
@@ -339,8 +356,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> seekToPrevious() => player.seekToPrevious();
 
   @override
-  Future<Duration?> setAudioSource(AudioSource source) =>
-      player.setAudioSource(source);
+  Future<void> setAudioSource(PlaybackSourceHandle source) async {
+    await player.setAudioSource(source.source as AudioSource);
+  }
 
   @override
   void setAudioFocusCheck(bool Function() check) {
@@ -358,35 +376,19 @@ class FakeAudioPlayerService implements AudioPlayerService {
   }
 
   @override
-  AudioSource createAudioSourceFromTrack(
-    String url,
-    dynamic track, {
+  PlaybackSourceHandle createAudioSourceForTrack(
+    Track track, {
     Map<String, String>? headers,
-    bool isLocal = false,
   }) {
+    final isLocal = track.isCached && track.localAudioPath != null;
     lastIsLocal = isLocal;
-    return AudioSource.uri(Uri.parse(url));
-  }
-
-  @override
-  AudioSource createAudioSource(
-    String url, {
-    required String id,
-    required String title,
-    String? artist,
-    String? album,
-    String? artUri,
-    Duration? duration,
-    Map<String, String>? headers,
-    bool isLocal = false,
-  }) {
-    lastIsLocal = isLocal;
-    return AudioSource.uri(Uri.parse(url));
+    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
+    return PlaybackSourceHandle(AudioSource.uri(Uri.parse(uri)));
   }
 
   @override
   Future<void> startPlaylist(
-    List<AudioSource> sources, {
+    List<PlaybackSourceHandle> sources, {
     int initialIndex = 0,
   }) async {
     startPlaylistCalls++;
@@ -410,16 +412,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
     Track track, {
     Map<String, String>? headers,
   }) async {
-    final isLocal = track.isCached && track.localAudioPath != null;
-    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
-    final source = createAudioSourceFromTrack(
-      uri,
-      track,
-      headers: headers,
-      isLocal: isLocal,
-    );
+    final source = createAudioSourceForTrack(track, headers: headers);
     appendedTracks.add(track);
-    await appendToPlaylist(source);
+    await appendToPlaylist(source.source as AudioSource);
   }
 
   @override
@@ -465,9 +460,9 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> seek(Duration position) async => player.seek(position);
 
   @override
-  Future<void> setRepeatMode(LoopMode mode) async {
-    lastRepeatMode = mode;
-    await player.setLoopMode(mode);
+  Future<void> setRepeatMode(RepeatMode mode) async {
+    lastRepeatMode = _loopFromRepeat(mode);
+    await player.setLoopMode(lastRepeatMode);
   }
 
   @override

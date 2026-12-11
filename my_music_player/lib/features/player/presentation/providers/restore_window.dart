@@ -1,5 +1,3 @@
-import 'package:just_audio/just_audio.dart';
-
 import '../../../../shared/domain/entities/track.dart';
 import '../../domain/audio/playback_engine.dart';
 import '../../domain/queue/play_queue.dart';
@@ -18,7 +16,7 @@ class RestoreWindowResult {
     required this.usedFallback,
   });
 
-  final List<AudioSource> sources;
+  final List<PlaybackSourceHandle> sources;
   final int initialIndex;
   final bool usedFallback;
 }
@@ -71,7 +69,7 @@ class RestoreWindow {
       final idx = queue.currentIndex + d;
       if (idx >= 0 && idx < queue.length) windowIndices.add(idx);
     }
-    final windowSources = <AudioSource>[];
+    final windowSources = <PlaybackSourceHandle>[];
     var initialIndexInWindow = 0;
     for (final idx in windowIndices) {
       var t = queue.trackAt(idx);
@@ -92,8 +90,8 @@ class RestoreWindow {
       if (!isLocal && (t.streamUrl == null || t.streamUrl!.isEmpty)) {
         continue;
       }
-      final src = _audio.createAudioSourceFromTrack(uri, t,
-          headers: _headersFor(t.sourceId), isLocal: isLocal);
+      final src =
+          _audio.createAudioSourceForTrack(t, headers: _headersFor(t.sourceId));
       windowSources.add(src);
       if (idx == queue.currentIndex) {
         initialIndexInWindow = windowSources.length - 1;
@@ -117,12 +115,8 @@ class RestoreWindow {
     if (!isCurrent()) return null;
     if (resolvedTrack == null) return null;
     queue.replaceCurrent(resolvedTrack);
-    final isLocal =
-        resolvedTrack.isCached && resolvedTrack.localAudioPath != null;
-    final uri =
-        isLocal ? resolvedTrack.localAudioPath! : resolvedTrack.streamUrl!;
-    final source = _audio.createAudioSourceFromTrack(uri, resolvedTrack,
-        headers: _headersFor(resolvedTrack.sourceId), isLocal: isLocal);
+    final source = _audio.createAudioSourceForTrack(resolvedTrack,
+        headers: _headersFor(resolvedTrack.sourceId));
     return RestoreWindowResult(
       sources: [source],
       initialIndex: 0,

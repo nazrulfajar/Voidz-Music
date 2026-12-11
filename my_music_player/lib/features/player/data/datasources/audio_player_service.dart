@@ -4,6 +4,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import '../../../../core/constants/enums.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../domain/audio/playback_engine.dart';
@@ -72,16 +73,38 @@ class AudioPlayerService implements PlaybackEngine {
   Stream<bool> get playingStream => _player.playingStream;
 
   @override
-  Stream<PlayerState> get playerStateStream => _player.playerStateStream;
+  Stream<void> get playbackEventStream =>
+      _player.playbackEventStream.map((_) {});
+
+  static RepeatMode _repeatFromLoop(LoopMode mode) {
+    return RepeatMode.values.firstWhere(
+      (value) => value.name == mode.name,
+      orElse: () => RepeatMode.off,
+    );
+  }
+
+  static LoopMode _loopFromRepeat(RepeatMode mode) {
+    return LoopMode.values.firstWhere(
+      (value) => value.name == mode.name,
+      orElse: () => LoopMode.off,
+    );
+  }
 
   @override
-  Stream<PlaybackEvent> get playbackEventStream => _player.playbackEventStream;
+  Stream<RepeatMode> get repeatModeStream =>
+      _player.loopModeStream.map(_repeatFromLoop);
 
   @override
-  Stream<LoopMode> get loopModeStream => _player.loopModeStream;
-
-  @override
-  Stream<SequenceState?> get sequenceStateStream => _player.sequenceStateStream;
+  Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
+      _player.sequenceStateStream.map((state) {
+        if (state == null) return null;
+        final tag = state.currentSource?.tag;
+        return PlaybackSequenceSnapshot(
+          currentSourceId: tag is MediaItem ? tag.id : null,
+          currentIndex: state.currentIndex,
+          length: state.sequence.length,
+        );
+      });
 
   @override
   Stream<Duration> get positionStream => _player.positionStream;
@@ -96,8 +119,9 @@ class AudioPlayerService implements PlaybackEngine {
   Future<void> seekToPrevious() => _player.seekToPrevious();
 
   @override
-  Future<Duration?> setAudioSource(AudioSource source) =>
-      _player.setAudioSource(source);
+  Future<void> setAudioSource(PlaybackSourceHandle source) async {
+    await _player.setAudioSource(source.source as AudioSource);
+  }
 
   @override
   void setAudioFocusCheck(bool Function() check) {
@@ -153,11 +177,11 @@ class AudioPlayerService implements PlaybackEngine {
   }
 
   @override
-  Future<void> startPlaylist(List<AudioSource> sources,
+  Future<void> startPlaylist(List<PlaybackSourceHandle> sources,
       {int initialIndex = 0}) async {
     try {
       _playlist = ConcatenatingAudioSource(
-        children: sources,
+        children: sources.map((s) => s.source as AudioSource).toList(),
         useLazyPreparation: true,
         shuffleOrder: DefaultShuffleOrder(),
       );
@@ -191,7 +215,7 @@ class AudioPlayerService implements PlaybackEngine {
   }) async {
     final isLocal = track.isCached && track.localAudioPath != null;
     final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
-    final source = createAudioSourceFromTrack(
+    final source = _createAudioSourceFromTrack(
       uri,
       track,
       headers: headers,
@@ -316,17 +340,30 @@ class AudioPlayerService implements PlaybackEngine {
   }
 
   @override
-  AudioSource createAudioSourceFromTrack(String url, dynamic track,
+  PlaybackSourceHandle createAudioSourceForTrack(
+    Track track, {
+    Map<String, String>? headers,
+  }) {
+    final isLocal = track.isCached && track.localAudioPath != null;
+    final uri = isLocal ? track.localAudioPath! : track.streamUrl!;
+    return PlaybackSourceHandle(_createAudioSourceFromTrack(
+      uri,
+      track,
+      headers: headers,
+      isLocal: isLocal,
+    ));
+  }
+
+  AudioSource _createAudioSourceFromTrack(String url, Track track,
       {Map<String, String>? headers, bool isLocal = false}) {
-    final String id = track.sourceId as String;
-    final String title = track.title as String;
-    final String? artist = track.artist as String?;
-    final String? album = track.album as String?;
-    final int durationMs = (track.durationMs as int?) ?? 0;
-    final String? localThumb = track.localThumbnailPath as String?;
-    final String? remoteThumb = track.thumbnailUrl as String?;
+    final String id = track.sourceId;
+    final String title = track.title;
+    final String artist = track.artist;
+    final String? album = track.album;
+    final int durationMs = track.durationMs;
+    final String? localThumb = track.localThumbnailPath;
+    final String? remoteThumb = track.thumbnailUrl;
     Uri? art = _resolveArtUri(localPath: localThumb, remoteUrl: remoteThumb);
-    // Jika masih remote dan belum ada file lokal, trigger background cache — tanpa existsSync blok
     if (remoteThumb != null && remoteThumb.isNotEmpty) {
       final needsCache = localThumb == null || localThumb.isEmpty;
       if (needsCache && art != null && art.scheme.startsWith('http')) {
@@ -336,7 +373,7 @@ class AudioPlayerService implements PlaybackEngine {
     final mediaItem = MediaItem(
       id: id,
       title: title,
-      artist: artist ?? 'Unknown',
+      artist: artist,
       album: album,
       duration: durationMs > 0 ? Duration(milliseconds: durationMs) : null,
       artUri: art,
@@ -347,59 +384,6 @@ class AudioPlayerService implements PlaybackEngine {
       final proxiedUrl =
           LocalProxyServer.instance.addUrl(url, headers: headers, ownerId: id);
       return AudioSource.uri(Uri.parse(proxiedUrl), tag: mediaItem);
-    }
-  }
-
-  AudioSource createAudioSource(String url,
-      {required String id,
-      required String title,
-      String? artist,
-      String? album,
-      String? artUri,
-      Duration? duration,
-      Map<String, String>? headers,
-      bool isLocal = false}) {
-    Uri? art;
-    // artUri param bisa berupa local path atau remote https — pakai resolver sama
-    if (artUri != null && artUri.isNotEmpty) {
-      final t = artUri.trim();
-      if (t.startsWith('http://') || t.startsWith('https://')) {
-        try {
-          art = Uri.parse(t);
-        } catch (e) {
-          appLogger.d('Ignored invalid artwork URL for $id: $e');
-        }
-        _ensureThumbCached(id, t);
-      } else if (t.startsWith('/')) {
-        art = _resolveArtUri(localPath: t, remoteUrl: null);
-      } else {
-        art = _resolveArtUri(localPath: null, remoteUrl: t);
-      }
-    }
-    art ??= _resolveArtUri(localPath: null, remoteUrl: null);
-    final mediaItem = MediaItem(
-      id: id,
-      title: title,
-      artist: artist ?? 'Unknown',
-      album: album,
-      duration: duration,
-      artUri: art,
-    );
-
-    if (isLocal) {
-      return AudioSource.file(
-        url,
-        tag: mediaItem,
-      );
-    } else {
-      // Use our LocalProxyServer to fetch the stream, bypassing ExoPlayer's HTTP limitations!
-      final proxiedUrl =
-          LocalProxyServer.instance.addUrl(url, headers: headers, ownerId: id);
-
-      return AudioSource.uri(
-        Uri.parse(proxiedUrl),
-        tag: mediaItem,
-      );
     }
   }
 
@@ -426,8 +410,8 @@ class AudioPlayerService implements PlaybackEngine {
   Future<void> seek(Duration position) async => await _player.seek(position);
 
   @override
-  Future<void> setRepeatMode(LoopMode mode) async =>
-      await _player.setLoopMode(mode);
+  Future<void> setRepeatMode(RepeatMode mode) async =>
+      await _player.setLoopMode(_loopFromRepeat(mode));
 
   Future<void> setShuffleModeEnabled(bool enabled) async =>
       await _player.setShuffleModeEnabled(enabled);
