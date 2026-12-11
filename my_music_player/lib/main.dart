@@ -19,6 +19,7 @@ import 'shared/providers/track_repository_provider.dart';
 import 'shared/providers/cache_stats_provider.dart';
 import 'shared/playback/playback_providers.dart';
 import 'features/player/presentation/widgets/mini_player.dart';
+import 'features/library/di/library_providers.dart';
 import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'core/constants/enums.dart';
 import 'features/cache/data/datasources/cache_maintenance.dart';
@@ -87,7 +88,10 @@ Locale? resolveAppLocale(
 /// controller instance — no second notifier, no mirrored state. Progress
 /// delegates the same way to the existing `playerProgressProvider`.
 /// Cache targets delegate to the one existing cache download service,
-/// so there is still a single downloads owner.
+/// so there is still a single downloads owner. The history sink
+/// delegates to the one existing library playlist repository, folding
+/// its failure through `orThrow` exactly as the player controller did,
+/// so the recorder still logs it and bumps the history revisions.
 /// Tests that stub `playerControllerProvider` spread this list to drive
 /// the seam through their stub.
 final List<Override> playbackSeamOverrides = [
@@ -106,6 +110,12 @@ final List<Override> playbackSeamOverrides = [
   playbackCacheTargetsProvider.overrideWith(
     (ref) => ref.watch(cacheDownloadServiceProvider),
   ),
+  playHistorySinkProvider.overrideWith((ref) {
+    final playlistRepository = ref.watch(playlistRepositoryProvider);
+    return (sourceId) async {
+      (await playlistRepository.addToPlayHistory(sourceId)).orThrow();
+    };
+  }),
 ];
 
 /// Production binding for the cache feature's silent lyrics prefetch.
