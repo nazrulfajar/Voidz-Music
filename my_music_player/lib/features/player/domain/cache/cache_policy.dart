@@ -1,29 +1,15 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 /// Single source of truth untuk cache guard — dipakai hanya di player_controller.
 /// cache_download_service TIDAK lagi cek wifiOnly — serahkan ke policy ini.
+/// Platform connectivity is reduced to [isUnmetered] by the caller.
 class CachePolicy {
   bool shouldAllowDownload({
     required bool autoCacheEnabled,
     required bool wifiOnly,
-    required ConnectivityResult currentConnectivity,
+    required bool isUnmetered,
   }) {
     if (!autoCacheEnabled) return false;
     if (!wifiOnly) return true;
-    return currentConnectivity == ConnectivityResult.wifi ||
-        currentConnectivity == ConnectivityResult.ethernet;
-  }
-
-  bool shouldAllowDownloadFromResults({
-    required bool autoCacheEnabled,
-    required bool wifiOnly,
-    required List<ConnectivityResult> results,
-  }) {
-    if (!autoCacheEnabled) return false;
-    if (!wifiOnly) return true;
-    return results.contains(ConnectivityResult.wifi) ||
-        results.contains(ConnectivityResult.ethernet);
+    return isUnmetered;
   }
 
   /// Premium: jika cachedQuality lebih tinggi dari pref, jangan overwrite — stream low saja
@@ -53,5 +39,3 @@ class CachePolicy {
     return cachedQuality != null && idx(prefQuality) > idx(cachedQuality);
   }
 }
-
-final cachePolicyProvider = Provider<CachePolicy>((ref) => CachePolicy());

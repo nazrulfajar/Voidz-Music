@@ -1,17 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/features/browse/presentation/providers/browse_provider.dart';
 import 'package:my_music_player/features/browse/presentation/screens/browse_screen.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 
 import '../../helpers/pump_app.dart';
 
-class _MockPlayerController extends Mock implements PlayerController {}
+/// Records play commands issued through the shared playback seam.
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Track? playedTrack;
+  List<Track>? playedQueue;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    playedTrack = track;
+    playedQueue = queue;
+  }
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {}
+}
 
 const _oneMoreTime = Track(
   sourceId: 'yt-one-more-time',
@@ -30,17 +48,10 @@ const _getLucky = Track(
 );
 
 void main() {
-  late _MockPlayerController player;
-
-  setUpAll(() {
-    registerFallbackValue(_oneMoreTime);
-  });
+  late _RecordingPlaybackCommands commands;
 
   setUp(() {
-    player = _MockPlayerController();
-    when(() => player.state).thenReturn(PlayerState());
-    when(() => player.playTrack(any(), queue: any(named: 'queue')))
-        .thenAnswer((_) async {});
+    commands = _RecordingPlaybackCommands();
   });
 
   Future<void> pumpBrowse(
@@ -54,7 +65,7 @@ void main() {
       ProviderScope(
         overrides: [
           browseRecentlyPlayedProvider.overrideWith((ref) async => tracks),
-          playerControllerProvider.overrideWith((ref) => player),
+          playbackCommandsProvider.overrideWithValue(commands),
         ],
         child: const BrowseScreen(),
       ),
@@ -137,12 +148,8 @@ void main() {
           .tap(find.bySemanticsLabel('Play One More Time by Daft Punk'));
       await tester.pump();
 
-      verify(
-        () => player.playTrack(
-          _oneMoreTime,
-          queue: const [_oneMoreTime, _getLucky],
-        ),
-      ).called(1);
+      expect(commands.playedTrack, _oneMoreTime);
+      expect(commands.playedQueue, const [_oneMoreTime, _getLucky]);
     } finally {
       semantics.dispose();
     }
