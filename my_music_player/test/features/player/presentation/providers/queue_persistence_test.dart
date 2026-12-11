@@ -6,7 +6,8 @@ import 'package:my_music_player/features/player/data/models/queue_item_model.dar
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
 import 'package:my_music_player/features/player/domain/queue/play_entry.dart';
 import 'package:my_music_player/features/player/domain/queue/play_queue_snapshot.dart';
-import 'package:my_music_player/features/player/presentation/providers/queue_persistence.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart';
+import 'package:my_music_player/features/player/domain/queue/queue_persistence.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import 'fakes.dart';
@@ -63,7 +64,7 @@ void main() {
     trackRepo = FakeTrackRepository();
     currentSnapshot = _snapshot(['a']);
     currentPositionMs = 0;
-    persistence = QueuePersistence(
+    persistence = createQueuePersistence(
       queueRepository: () => queueRepo,
       trackRepository: trackRepo,
       queueSnapshot: () => currentSnapshot,
