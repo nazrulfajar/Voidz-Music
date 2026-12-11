@@ -4,8 +4,6 @@ import '../../../../shared/playback/player_state.dart';
 
 import 'player_controller.dart';
 
-export '../../../../shared/playback/player_state.dart' show PlayerProgress;
-
 /// Live playback position, kept out of [PlayerState].
 ///
 /// Screens that only need track metadata watch [playerControllerProvider] and
