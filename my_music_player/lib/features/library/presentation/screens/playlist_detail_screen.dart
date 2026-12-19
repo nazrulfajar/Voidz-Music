@@ -15,6 +15,7 @@ import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
+import '../../../../shared/widgets/collection_playlist_action.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
@@ -566,8 +567,18 @@ class _PlaylistDetailBody extends ConsumerWidget {
       isSystem: playlist.isSystem,
       onDelete: () => _confirmDelete(context, ref),
     );
+    // System playlists are read-only, but their current list can still be
+    // copied into a user playlist.
+    final copyAll = playlist.isSystem && canPlay
+        ? _CircleAction(
+            icon: Icons.playlist_add,
+            tooltip: l10n.browseAddToPlaylist,
+            onPressed: () => showCollectionPlaylistAction(context, tracks),
+          )
+        : null;
 
-    if (largeText) {
+    if (largeText ||
+        (copyAll != null && MediaQuery.sizeOf(context).width < 390)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -576,6 +587,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
           Row(
             children: [
               shuffle,
+              if (copyAll != null) ...[
+                const SizedBox(width: AppSpacing.space3),
+                copyAll,
+              ],
               const Spacer(),
               more,
             ],
@@ -589,6 +604,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
         playAll(),
         const SizedBox(width: AppSpacing.space3),
         shuffle,
+        if (copyAll != null) ...[
+          const SizedBox(width: AppSpacing.space3),
+          copyAll,
+        ],
         const Spacer(),
         more,
       ],

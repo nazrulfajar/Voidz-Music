@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken, DioException;
+
 import '../constants/endpoints.dart';
 
 /// Error dari YouTube Music InnerTube.
@@ -81,13 +83,21 @@ class YoutubeMusicService {
   /// Detail album berdasarkan browseId (`MPRE...`).
   Future<Map<String, dynamic>> getAlbum(String browseId) async {
     final response = await _post('browse', {'browseId': browseId});
-    return _parseAlbum(response, browseId);
+    return parseAlbumWithContinuation(
+      response,
+      browseId,
+      fetchContinuation: (token) => _post('browse', {'continuation': token}),
+    );
   }
 
   /// Detail playlist berdasarkan browseId (`VL...`).
   Future<Map<String, dynamic>> getPlaylist(String browseId) async {
     final response = await _post('browse', {'browseId': browseId});
-    return _parsePlaylist(response, browseId);
+    return parsePlaylistWithContinuation(
+      response,
+      browseId,
+      fetchContinuation: (token) => _post('browse', {'continuation': token}),
+    );
   }
 
   /// Rekomendasi lagu berikutnya untuk sebuah video.
@@ -140,6 +150,45 @@ class YoutubeMusicService {
     String browseId,
   ) =>
       _parsePlaylist(response, browseId);
+
+  /// Album parser plus continuation dari shelf track.
+  ///
+  /// [fetchContinuation] diinjeksi agar unit test bisa menguji pagination
+  /// tanpa HTTP; produksi meneruskan panggilan `browse` InnerTube.
+  Future<Map<String, dynamic>> parseAlbumWithContinuation(
+    Map<String, dynamic> response,
+    String browseId, {
+    required Future<Map<String, dynamic>> Function(String token)
+        fetchContinuation,
+  }) async {
+    final page = _parseAlbumPage(response, browseId);
+    await _appendTrackContinuations(
+      page.data,
+      firstToken: page.continuation,
+      fetch: fetchContinuation,
+      fallbackArtist: page.data['artist'] as String?,
+      fallbackAlbum: page.data['title'] as String?,
+    );
+    return page.data;
+  }
+
+  /// Playlist parser plus continuation dari shelf track.
+  Future<Map<String, dynamic>> parsePlaylistWithContinuation(
+    Map<String, dynamic> response,
+    String browseId, {
+    required Future<Map<String, dynamic>> Function(String token)
+        fetchContinuation,
+  }) async {
+    final page = _parsePlaylistPage(response, browseId);
+    await _appendTrackContinuations(
+      page.data,
+      firstToken: page.continuation,
+      fetch: fetchContinuation,
+      fallbackArtist: page.data['author'] as String?,
+      refreshTrackCount: true,
+    );
+    return page.data;
+  }
 
   List<Map<String, dynamic>> parseUpNextResponse(
     Map<String, dynamic> response,
@@ -489,7 +538,7 @@ class YoutubeMusicService {
   // Album
   // ---------------------------------------------------------------------------
 
-  Map<String, dynamic> _parseAlbum(
+  ({Map<String, dynamic> data, String? continuation}) _parseAlbumPage(
     Map<String, dynamic> response,
     String browseId,
   ) {
@@ -521,8 +570,10 @@ class YoutubeMusicService {
     final secondarySections = _listOfMaps(
       _asMap(secondary?['sectionListRenderer'])?['contents'],
     );
+    String? continuation;
     for (final section in secondarySections) {
       final shelf = _asMap(section['musicShelfRenderer']);
+      continuation ??= _shelfContinuation(shelf);
       for (final item in _listOfMaps(shelf?['contents'])) {
         final track = _parseTrackItem(
           item,
@@ -533,23 +584,32 @@ class YoutubeMusicService {
       }
     }
 
-    return {
-      'browse_id': browseId,
-      'title': title.isEmpty ? 'Unknown Album' : title,
-      if (artist != null) 'artist': artist,
-      if (year != null) 'year': year,
-      if (trackCount != null) 'track_count': trackCount,
-      if (duration != null) 'duration': duration,
-      if (thumbnail != null) 'thumbnail_url': thumbnail,
-      'tracks': tracks,
-    };
+    return (
+      data: {
+        'browse_id': browseId,
+        'title': title.isEmpty ? 'Unknown Album' : title,
+        if (artist != null) 'artist': artist,
+        if (year != null) 'year': year,
+        if (trackCount != null) 'track_count': trackCount,
+        if (duration != null) 'duration': duration,
+        if (thumbnail != null) 'thumbnail_url': thumbnail,
+        'tracks': tracks,
+      },
+      continuation: continuation,
+    );
   }
+
+  Map<String, dynamic> _parseAlbum(
+    Map<String, dynamic> response,
+    String browseId,
+  ) =>
+      _parseAlbumPage(response, browseId).data;
 
   // ---------------------------------------------------------------------------
   // Playlist
   // ---------------------------------------------------------------------------
 
-  Map<String, dynamic> _parsePlaylist(
+  ({Map<String, dynamic> data, String? continuation}) _parsePlaylistPage(
     Map<String, dynamic> response,
     String browseId,
   ) {
@@ -560,6 +620,7 @@ class YoutubeMusicService {
       _asMap(secondary?['sectionListRenderer'])?['contents'],
     );
     final shelf = _asMap(sections.firstOrNull?['musicPlaylistShelfRenderer']);
+    final continuation = _shelfContinuation(shelf);
 
     final microformat =
         _asMap(response['microformat'])?['microformatDataRenderer'];
@@ -585,15 +646,99 @@ class YoutubeMusicService {
     final thumbnail = _thumbnailUrl(_asMap(response['background'])) ??
         _thumbnailUrl(microformat);
 
-    return {
-      'browse_id': browseId,
-      'title': headerTitle ?? microTitle ?? 'Unknown Playlist',
-      if (headerAuthor != null || author != null)
-        'author': headerAuthor ?? author,
-      if (tracks.isNotEmpty) 'track_count': tracks.length,
-      if (thumbnail != null) 'thumbnail_url': thumbnail,
-      'tracks': tracks,
-    };
+    return (
+      data: {
+        'browse_id': browseId,
+        'title': headerTitle ?? microTitle ?? 'Unknown Playlist',
+        if (headerAuthor != null || author != null)
+          'author': headerAuthor ?? author,
+        if (tracks.isNotEmpty) 'track_count': tracks.length,
+        if (thumbnail != null) 'thumbnail_url': thumbnail,
+        'tracks': tracks,
+      },
+      continuation: continuation,
+    );
+  }
+
+  Map<String, dynamic> _parsePlaylist(
+    Map<String, dynamic> response,
+    String browseId,
+  ) =>
+      _parsePlaylistPage(response, browseId).data;
+
+  /// Batas aman halaman continuation untuk satu album/playlist.
+  static const int maxContinuationPages = 10;
+
+  /// Menambahkan track dari halaman continuation ke [data] secara berurutan.
+  ///
+  /// Token yang pernah dipakai tidak diulang, jumlah halaman dibatasi
+  /// [maxContinuationPages], dan kegagalan fetch berhenti dengan hasil yang
+  /// sudah tersedia. Tanpa token, perilaku sama seperti parser satu halaman.
+  Future<void> _appendTrackContinuations(
+    Map<String, dynamic> data, {
+    required String? firstToken,
+    required Future<Map<String, dynamic>> Function(String token) fetch,
+    String? fallbackArtist,
+    String? fallbackAlbum,
+    bool refreshTrackCount = false,
+  }) async {
+    final tracks = _listOfMaps(data['tracks']);
+    final seenTokens = <String>{};
+    var token = firstToken;
+    var pages = 0;
+    while (token != null && token.isNotEmpty && pages < maxContinuationPages) {
+      final current = token;
+      if (!seenTokens.add(current)) break;
+      Map<String, dynamic> response;
+      try {
+        response = await fetch(current);
+      } on Exception catch (error) {
+        if (error is DioException && CancelToken.isCancel(error)) rethrow;
+        // Preserve the loaded songs if the next page is unavailable.
+        break;
+      }
+      final contents = _asMap(response['continuationContents']);
+      var shelf = _asMap(contents?['musicShelfContinuation']) ??
+          _asMap(contents?['musicPlaylistShelfContinuation']);
+      if (shelf == null) {
+        for (final action
+            in _listOfMaps(response['onResponseReceivedActions'])) {
+          final append = _asMap(action['appendContinuationItemsAction']);
+          if (append == null) continue;
+          shelf = {'contents': append['continuationItems']};
+          break;
+        }
+      }
+      for (final item in _listOfMaps(shelf?['contents'])) {
+        final track = _parseTrackItem(
+          item,
+          fallbackArtist: fallbackArtist,
+          fallbackAlbum: fallbackAlbum,
+        );
+        if (track != null) _addUnique(tracks, track);
+      }
+      token = _shelfContinuation(shelf);
+      pages++;
+    }
+    data['tracks'] = tracks;
+    if (refreshTrackCount && tracks.isNotEmpty) {
+      data['track_count'] = tracks.length;
+    }
+  }
+
+  /// Token continuation milik shelf track, bukan shelf lain di halaman.
+  static String? _shelfContinuation(Map<String, dynamic>? shelf) {
+    for (final item in _listOfMaps(shelf?['contents']).reversed) {
+      final renderer = _asMap(item['continuationItemRenderer']);
+      final endpoint = _asMap(renderer?['continuationEndpoint']);
+      final token = _asMap(endpoint?['continuationCommand'])?['token'];
+      if (token is String && token.isNotEmpty) return token;
+    }
+    for (final data in _listOfMaps(shelf?['continuations'])) {
+      final token = _findContinuation(data);
+      if (token != null) return token;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ import 'features/settings/data/models/app_settings_model.dart';
 import 'features/settings/presentation/providers/settings_provider.dart';
 import 'features/player/presentation/providers/player_controller.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
+import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
 import 'features/library/data/models/play_history_model.dart';
@@ -197,6 +198,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        collectionPlaylistBinding,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
