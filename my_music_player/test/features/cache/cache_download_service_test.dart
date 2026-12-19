@@ -75,7 +75,6 @@ class _TypedResolvingApiService extends FakeApiService {
     streamCalls++;
     return result;
   }
-
 }
 
 Track _track({String id = 'a', int? fileSizeBytes = 300000}) {

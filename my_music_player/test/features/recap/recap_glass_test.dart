@@ -128,8 +128,7 @@ List<Color> _heroGradientColors() {
   );
   for (final element in ancestors.evaluate()) {
     final decoration = (element.widget as Container).decoration;
-    if (decoration is BoxDecoration &&
-        decoration.gradient is LinearGradient) {
+    if (decoration is BoxDecoration && decoration.gradient is LinearGradient) {
       return (decoration.gradient! as LinearGradient).colors;
     }
   }
@@ -145,10 +144,7 @@ void _expectHeroTextContrast(WidgetTester tester, String label) {
   );
   final textColors = <String, Color>{
     'artist': tester.widget<Text>(find.text('Aurora').first).style!.color!,
-    'album': tester
-        .widget<Text>(find.text('Signals').first)
-        .style!
-        .color!,
+    'album': tester.widget<Text>(find.text('Signals').first).style!.color!,
   };
   textColors.forEach((part, color) {
     for (final endpoint in gradientColors) {
@@ -261,8 +257,7 @@ void main() {
     _expectHeroTextContrast(tester, 'light');
   });
 
-  testWidgets('hero artist and album reach 4.5:1 in dark mode',
-      (tester) async {
+  testWidgets('hero artist and album reach 4.5:1 in dark mode', (tester) async {
     await _pumpRecap(tester, themeMode: ThemeMode.dark);
 
     _expectHeroTextContrast(tester, 'dark');
