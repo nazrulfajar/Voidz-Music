@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/network/api_service.dart';
+import '../../../core/network/api_service.dart';
 
 /// MediaStore bridge implemented by the Android host.
 const _mediaChannel = MethodChannel('io.github.nazrulfajar.voidzmusic/media');
