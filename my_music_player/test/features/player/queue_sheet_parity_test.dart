@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
@@ -101,7 +100,7 @@ Future<_TestPlayerController> _pumpQueue(
   ThemeMode themeMode = ThemeMode.dark,
   double textScale = 1.0,
   bool shuffle = false,
-  LoopMode loopMode = LoopMode.off,
+  RepeatMode loopMode = RepeatMode.off,
 }) async {
   final audio = FakeAudioPlayerService();
   final trackRepo = FakeTrackRepository();
@@ -553,7 +552,7 @@ void main() {
       tester,
       tracks: [_track('a'), _track('b')],
       currentIndex: 1,
-      loopMode: LoopMode.one,
+      loopMode: RepeatMode.one,
     );
 
     expect(find.text('Track b'), findsOneWidget);
