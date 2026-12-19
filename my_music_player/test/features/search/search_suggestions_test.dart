@@ -310,6 +310,21 @@ void main() {
       expect(harness.api.queries, ['daft punk']);
     });
 
+    testWidgets('reselecting the active query dismisses completions',
+        (tester) async {
+      final harness =
+          await _pumpSearch(tester, history: [_history(1, 'daft punk')]);
+      for (var i = 0; i < 2; i++) {
+        await tester.enterText(find.byType(TextField), 'da');
+        await tester.pumpAndSettle();
+        await tester
+            .tap(find.byKey(const ValueKey('search-suggestion-daft punk')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('search-suggestions')), findsNothing);
+      }
+      expect(harness.api.queries, ['daft punk']);
+    });
+
     testWidgets('Enter submits the draft once', (tester) async {
       final harness = await _pumpSearch(
         tester,

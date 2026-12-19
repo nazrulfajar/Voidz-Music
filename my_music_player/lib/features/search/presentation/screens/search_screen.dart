@@ -121,6 +121,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       selection: TextSelection.collapsed(offset: value.length),
     );
     _runSearch(value);
+    // Reselecting the submitted query does not notify the provider listener.
+    setState(() {});
   }
 
   /// Completes the draft with a suggestion without searching it.
@@ -820,7 +822,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onTap: () =>
                         ref.read(searchQueryProvider.notifier).state = query,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Padding(
                         padding: const EdgeInsets.only(
                           left: AppSpacing.space3,

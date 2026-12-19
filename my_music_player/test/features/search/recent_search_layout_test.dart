@@ -110,7 +110,8 @@ void main() {
     testWidgets(
       'three short recent chips share one row at ${width.toInt()} dp',
       (tester) async {
-        await _pumpRecent(tester, surfaceSize: Size(width, 844));
+        await _pumpRecent(tester,
+            queries: const ['a', 'bb', 'music'], surfaceSize: Size(width, 844));
 
         final chips = [for (var id = 1; id <= 3; id++) _chip(id)];
         final wrapWidth = tester.getSize(_wrapAround(chips.first)).width;
@@ -120,9 +121,16 @@ void main() {
         for (final chipWidth in widths) {
           expect(chipWidth, lessThan(wrapWidth));
         }
-        // The chip follows the query length, not the available space.
-        expect(widths[0], lessThan(widths[1]));
-        expect(widths[1], lessThan(widths[2]));
+        // Even a one-letter query needs its own 48 dp tap target.
+        for (final query in ['a', 'bb', 'music']) {
+          final target = find
+              .ancestor(of: find.text(query), matching: find.byType(InkWell))
+              .first;
+          final size = tester.getSize(target);
+          expect(size.width, greaterThanOrEqualTo(48));
+          expect(size.height, greaterThanOrEqualTo(48));
+        }
+        expect(widths.last, greaterThan(widths.first));
 
         final tops = [for (final chip in chips) tester.getTopLeft(chip).dy];
         expect(tops.toSet(), hasLength(1),
