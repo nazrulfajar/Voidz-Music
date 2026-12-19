@@ -18,7 +18,7 @@ class AudioPlayerService {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)
   static String? transparentArtPath;
   final AudioPlayer _player;
-  ConcatenatingAudioSource? _playlist;
+  bool _playlistStarted = false;
   AudioSession? _session;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _becomingNoisySub;
@@ -101,13 +101,8 @@ class AudioPlayerService {
   Future<void> startPlaylist(List<AudioSource> sources,
       {int initialIndex = 0}) async {
     try {
-      _playlist = ConcatenatingAudioSource(
-        children: sources,
-        useLazyPreparation: true,
-        shuffleOrder: DefaultShuffleOrder(),
-      );
-      await _player.setAudioSource(_playlist!,
-          initialIndex: initialIndex, preload: true);
+      _playlistStarted = true;
+      await _player.setAudioSources(sources, initialIndex: initialIndex);
     } catch (e) {
       appLogger.d("Error setting audio source: $e");
       rethrow;
@@ -115,29 +110,29 @@ class AudioPlayerService {
   }
 
   Future<void> appendToPlaylist(AudioSource source) async {
-    if (_playlist != null) {
-      await _playlist!.add(source);
+    if (_playlistStarted) {
+      await _player.addAudioSource(source);
     }
   }
 
   Future<void> clearUpcoming() async {
-    if (_playlist != null && _player.currentIndex != null) {
+    if (_playlistStarted && _player.currentIndex != null) {
       final nextIdx = _player.currentIndex! + 1;
-      if (nextIdx < _playlist!.length) {
-        await _playlist!.removeRange(nextIdx, _playlist!.length);
+      if (nextIdx < _player.sequence.length) {
+        await _player.removeAudioSourceRange(nextIdx, _player.sequence.length);
       }
     }
   }
 
   Future<void> moveInPlaylist(int oldIndex, int newIndex) async {
-    if (_playlist != null) {
-      await _playlist!.move(oldIndex, newIndex);
+    if (_playlistStarted) {
+      await _player.moveAudioSource(oldIndex, newIndex);
     }
   }
 
   Future<void> removeFromPlaylist(int index) async {
-    if (_playlist != null && index >= 0 && index < _playlist!.length) {
-      await _playlist!.removeAt(index);
+    if (_playlistStarted && index >= 0 && index < _player.sequence.length) {
+      await _player.removeAudioSourceAt(index);
     }
   }
 

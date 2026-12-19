@@ -300,8 +300,8 @@ class PlayerController extends StateNotifier<PlayerState> {
       }
     }));
 
-    _subscriptions.add(_audioService.player.playbackEventStream
-        .listen((event) {}, onError: (Object e, StackTrace stackTrace) {
+    _subscriptions.add(_audioService.player.errorStream.listen(
+        _handlePlaybackError, onError: (Object e, StackTrace stackTrace) {
       _handlePlaybackError(e);
     }));
 
@@ -316,7 +316,6 @@ class PlayerController extends StateNotifier<PlayerState> {
 
     _subscriptions.add(
         _audioService.player.sequenceStateStream.listen((sequenceState) async {
-      if (sequenceState == null) return;
       final currentSource = sequenceState.currentSource;
       if (currentSource == null) return;
 
@@ -562,8 +561,7 @@ class PlayerController extends StateNotifier<PlayerState> {
         while (true) {
           if (_isStale(sessionId)) break;
 
-          final int currentPlaylistLen =
-              _audioService.player.sequence?.length ?? 0;
+          final int currentPlaylistLen = _audioService.player.sequence.length;
           final int playerIndex = _audioService.player.currentIndex ?? 0;
 
           // Keep exactly 2 tracks ahead to ensure the 'Next' button in notifications works reliably
@@ -705,7 +703,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     _syncWindowAnchor();
 
     // Rebuild upcoming window if inserted within player window
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
+    final playlistLen = _audioService.player.sequence.length;
     final withinWindow = result.insertIndex >= _windowStartQueueIndex &&
         result.insertIndex < _windowStartQueueIndex + playlistLen + 3;
     if (withinWindow) {
@@ -1042,10 +1040,10 @@ class PlayerController extends StateNotifier<PlayerState> {
 
     _syncQueueState();
 
-    // Player's ConcatenatingAudioSource only holds current + 2 ahead.
+    // The player playlist only holds current + 2 ahead.
     // If reordered indices are within player's window, a direct move keeps hasNext true instantly.
     // Otherwise, rebuild upcoming via clear+re-resolve.
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
+    final playlistLen = _audioService.player.sequence.length;
     final playlistOldIndex = result.fromIndex - _windowStartQueueIndex;
     final playlistNewIndex = result.toIndex - _windowStartQueueIndex;
     final withinWindow = playlistOldIndex >= 0 &&
@@ -1106,7 +1104,7 @@ class PlayerController extends StateNotifier<PlayerState> {
     // Player only holds a window around current — remove directly when the
     // entry is in that window (including entries before current, so a deleted
     // track cannot be replayed via Previous); otherwise rebuild.
-    final playlistLen = _audioService.player.sequence?.length ?? 0;
+    final playlistLen = _audioService.player.sequence.length;
     final playlistIndex = index - _windowStartQueueIndex;
     final playerIndex = _audioService.player.currentIndex;
     final withinWindow = playerIndex != null &&

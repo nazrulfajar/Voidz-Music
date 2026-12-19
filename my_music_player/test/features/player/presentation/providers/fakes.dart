@@ -23,11 +23,11 @@ class FakeIndexedAudioSource extends Mock implements IndexedAudioSource {}
 class FakeAudioPlayer extends Mock implements AudioPlayer {
   final _playing = StreamController<bool>.broadcast();
   final _playerState = StreamController<PlayerState>.broadcast();
-  final _playbackEvent = StreamController<PlaybackEvent>.broadcast();
+  final _errors = StreamController<PlayerException>.broadcast();
   final _position = StreamController<Duration>.broadcast();
   final _duration = StreamController<Duration?>.broadcast();
   final _loopMode = StreamController<LoopMode>.broadcast();
-  final _sequenceState = StreamController<SequenceState?>.broadcast();
+  final _sequenceState = StreamController<SequenceState>.broadcast();
   final _currentIndex = StreamController<int?>.broadcast();
 
   List<IndexedAudioSource>? _sequence;
@@ -52,7 +52,7 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   Stream<PlayerState> get playerStateStream => _playerState.stream;
 
   @override
-  Stream<PlaybackEvent> get playbackEventStream => _playbackEvent.stream;
+  Stream<PlayerException> get errorStream => _errors.stream;
 
   @override
   Stream<Duration> get positionStream => _position.stream;
@@ -67,13 +67,13 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   LoopMode get loopMode => _loopModeValue;
 
   @override
-  Stream<SequenceState?> get sequenceStateStream => _sequenceState.stream;
+  Stream<SequenceState> get sequenceStateStream => _sequenceState.stream;
 
   @override
   Stream<int?> get currentIndexStream => _currentIndex.stream;
 
   @override
-  List<IndexedAudioSource>? get sequence => _sequence;
+  List<IndexedAudioSource> get sequence => _sequence ?? const [];
 
   @override
   int? get currentIndex => _currentIndexValue;
@@ -221,7 +221,11 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   /// Pushes an error through the playback event stream, like a real
   /// ExoPlayer/AVPlayer failure would.
   void emitPlaybackError(Object error) {
-    _playbackEvent.addError(error);
+    if (error is PlayerException) {
+      _errors.add(error);
+    } else {
+      _errors.addError(error);
+    }
   }
 
   @override
@@ -243,7 +247,7 @@ class FakeAudioPlayer extends Mock implements AudioPlayer {
   Future<void> disposeFake() async {
     await _playing.close();
     await _playerState.close();
-    await _playbackEvent.close();
+    await _errors.close();
     await _position.close();
     await _duration.close();
     await _loopMode.close();
