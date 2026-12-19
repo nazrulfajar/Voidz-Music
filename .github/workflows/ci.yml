@@ -316,12 +316,13 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
       - run: flutter pub get
-      - run: flutter build ios --simulator --debug
+      - run: flutter build ios --no-pub --simulator --debug
       - name: Playback and queue restore
-        run: flutter test integration_test/playback_test.dart -d "$SIMULATOR" --reporter expanded
+        timeout-minutes: 10
+        run: flutter test --no-pub integration_test/playback_test.dart -d "$SIMULATOR" --reporter expanded
       - name: Compile unsigned device app
         if: ${{ !cancelled() }}
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --no-pub --release --no-codesign
 
   ci-required:
     needs: [format, guard-lite, android, emulator, ios]
