@@ -15,7 +15,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 # No duplicate releases/dry-runs for the same ref. Tag releases are never
 # cancelled mid-flight; a duplicate queues instead of cancelling the first.
@@ -24,7 +24,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        env:
+          LABEL: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(sed -nE 's/^version:[[:space:]]*([0-9A-Za-z._-]+).*/\1/p' my_music_player/pubspec.yaml)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          else
+            [[ "$GITHUB_REF" == refs/heads/main ]]
+            version=${LABEL:-$version}
+          fi
+          [[ "$version" =~ ^[0-9a-zA-Z][0-9a-zA-Z._-]{0,63}$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: [validate, checks]
+    environment: android-signing
+    outputs:
+      artifact-id: ${{ steps.stage.outputs.artifact-id }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -32,22 +68,25 @@ jobs:
         working-directory: my_music_player
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.47.0'
           channel: stable
-          cache: true
+          cache: false
+
+      - name: Install dependencies
+        run: flutter pub get
 
       - name: Configure release signing
         working-directory: .
@@ -58,36 +97,6 @@ jobs:
           set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > my_music_player/android/upload-keystore.jks
           printf '%s\n' "$ANDROID_KEYSTORE_PROPERTIES" > my_music_player/android/key.properties
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
-      - name: Test
-        run: flutter test
-
-      # Tag runs keep the tag-derived version. Manual dry-runs use the optional
-      # input, else the pubspec version (without the build number).
-      - name: Resolve version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          elif [ -n "${INPUT_VERSION:-}" ]; then
-            VERSION="$INPUT_VERSION"
-          else
-            VERSION="$(sed -nE 's/^version:[[:space:]]*([0-9A-Za-z._-]+).*/\1/p' pubspec.yaml | head -n1)"
-          fi
-          if [ -z "$VERSION" ]; then
-            echo "::error::Could not resolve a version label"
-            exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Resolved version: $VERSION"
 
       - name: Build signed APKs
         run: flutter build apk --release --split-per-abi
@@ -111,20 +120,27 @@ jobs:
           set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          for apk in release-assets/*.apk; do
+            # Build tools use both "V2 Signer:" and "Signer #1" prefixes.
+            digests=$("$APKSIGNER" verify --print-certs "$apk" |
+              awk '/ certificate SHA-256 digest: / {print $NF}' | sort -u)
+            if [[ "$digests" != '310c462db508ecc9eaddfe3a037d1c81361d9aff282555acb69565f2c7b8fd2c' ]]; then
+              echo "::error::Unexpected or missing signing certificate for $apk"
+              exit 1
+            fi
+          done
 
-      # Dry-run only: keep the built APK/AAB/checksums downloadable from the run.
-      - name: Upload dry-run artifacts
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+      - name: Stage verified artifacts
+        id: stage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: voidz-release-dry-run-${{ github.run_number }}
+          name: voidz-release-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             my_music_player/release-assets/*.apk
             my_music_player/release-assets/*.aab
             my_music_player/release-assets/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
       - name: Summarize dry-run
         if: github.event_name == 'workflow_dispatch'
@@ -136,17 +152,25 @@ jobs:
             echo "- APKs, AAB and SHA256SUMS uploaded as workflow artifact."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Only a tag push publishes a release.
-      - name: Create GitHub Release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: Voidz Music ${{ github.ref_name }}
-          files: |
-            my_music_player/release-assets/VoidzMusic-*-arm64-v8a.apk
-            my_music_player/release-assets/VoidzMusic-*-armeabi-v7a.apk
-            my_music_player/release-assets/VoidzMusic-*-x86_64.apk
-            my_music_player/release-assets/VoidzMusic-*.aab
-            my_music_player/release-assets/SHA256SUMS.txt
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+          artifact-ids: ${{ needs.release.outputs.artifact-id }}
+          merge-multiple: true
+          path: assets
+      - name: Publish verified artifacts
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./*.apk ./*.aab SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Voidz Music $GITHUB_REF_NAME"

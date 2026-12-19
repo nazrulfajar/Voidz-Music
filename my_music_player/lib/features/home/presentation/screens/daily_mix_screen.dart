@@ -6,11 +6,14 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/glass_surface.dart';
+import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../providers/mood_mix_provider.dart';
@@ -22,13 +25,6 @@ class DailyMixScreen extends ConsumerWidget {
 
   final DailyMixMood mood;
 
-  String _formatDuration(int ms) {
-    final duration = Duration(milliseconds: ms);
-    final minutes = duration.inMinutes;
-    final seconds = duration.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppColors.of(context);
@@ -38,21 +34,16 @@ class DailyMixScreen extends ConsumerWidget {
     final playerState = ref.watch(playerControllerProvider);
 
     return Scaffold(
-      backgroundColor: tokens.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: tokens.background,
-        surfaceTintColor: tokens.background,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: tokens.textPrimary),
-          tooltip: l10n.commonBack,
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
+        scrolledUnderElevation: 0,
+        leading: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.plain,
+          fallbackLocation: '/',
         ),
       ),
       body: mixAsync.when(
@@ -154,12 +145,10 @@ class DailyMixScreen extends ConsumerWidget {
                         track.artist,
                       ),
                       trailing: Text(
-                        _formatDuration(track.durationMs),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: tokens.textSecondary,
-                          fontSize: 11,
-                          letterSpacing: 0,
+                        formatClockDuration(
+                          Duration(milliseconds: track.durationMs),
                         ),
+                        style: theme.textTheme.labelSmall,
                       ),
                       onTap: () => ref
                           .read(playerControllerProvider.notifier)
@@ -170,8 +159,8 @@ class DailyMixScreen extends ConsumerWidget {
             ],
           );
         },
-        loading: () => Center(
-          child: CircularProgressIndicator(color: tokens.accent),
+        loading: () => const SafeArea(
+          child: ShimmerSection(itemCount: 6),
         ),
         error: (error, stackTrace) => AppErrorState(
           error: l10n.dailyMixLoadError,

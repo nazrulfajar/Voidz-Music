@@ -59,7 +59,7 @@ void main() {
       expect(tokens.bloomCold, const Color(0xA6B7D6E8));
 
       expect(tokens.card.fill, const Color(0x99FFFFFF));
-      expect(tokens.card.border, const Color(0x240A1018));
+      expect(tokens.card.border, const Color(0x2E0A1018));
       expect(tokens.card.blurSigma, 16);
       expect(tokens.card.shadow, isEmpty);
 
@@ -102,6 +102,30 @@ void main() {
       );
       // Hairline visibility, not a 3:1 UI boundary.
       expect(_contrastRatio(borderComposite, cardComposite), greaterThan(1.2));
+    });
+
+    test('light card hairline is at least as visible as the verified dark one',
+        () {
+      double cardBorderContrast(
+        AppGlassTokens tokens,
+        Brightness brightness,
+      ) {
+        final background = _worstGradientStop(tokens, brightness);
+        final cardComposite = Color.alphaBlend(tokens.card.fill, background);
+        final borderComposite = Color.alphaBlend(
+          tokens.card.border,
+          cardComposite,
+        );
+        return _contrastRatio(borderComposite, cardComposite);
+      }
+
+      // The dark recipe is verified on board 08; the light hairline must not
+      // be weaker than it, or cards disappear on the near-white gradient.
+      expect(
+        cardBorderContrast(AppGlass.light, Brightness.light),
+        greaterThanOrEqualTo(
+            cardBorderContrast(AppGlass.dark, Brightness.dark)),
+      );
     });
 
     test('light chip tokens keep visible tinted hairline borders', () {

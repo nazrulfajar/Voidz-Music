@@ -28,7 +28,9 @@ class AppSnackbar {
       SnackBar(
         content: Text(
           message,
-          style: TextStyle(fontSize: 13, color: tokens.textPrimary),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: tokens.textPrimary,
+              ),
         ),
         backgroundColor: tokens.raised,
         behavior: SnackBarBehavior.floating,

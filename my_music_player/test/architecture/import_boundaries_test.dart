@@ -16,26 +16,22 @@ class _Import {
   final String? target;
 }
 
+/// Cross-layer edges from `shared/` into `features/` that are still open.
+///
+/// The add-to-playlist sheet lives in the library feature now. The shared
+/// track options menu (used by browse and library screens) still opens it;
+/// moving the menu or injecting the action from its callers is a separate
+/// ticket. The exception is pinned edge by edge: it may not grow.
+const Set<String> _sharedFeatureAllowlist = {
+  'shared/widgets/app_track_options_menu.dart -> '
+      'features/library/presentation/widgets/add_to_playlist_sheet.dart',
+};
+
 /// Presentation files that may still import a data implementation.
 ///
 /// Wave A moved every provider definition into feature DI modules. These
 /// entries are type-only imports (or a file owned by another session) and are
 /// scheduled to shrink to zero in wave B (T09B).
-/// Cross-layer edges from `shared/` into `features/` that are still open.
-///
-/// The add-to-playlist sheet is consumed by `queue_view.dart`, which another
-/// session owns, so the sheet cannot move behind a shared interface yet. The
-/// exception is pinned edge by edge: it may not grow, and it disappears once
-/// queue_view can be touched.
-const Set<String> _sharedFeatureAllowlist = {
-  'shared/widgets/add_to_playlist_sheet.dart -> '
-      'features/library/presentation/providers/playlist_provider.dart',
-  'shared/widgets/add_to_playlist_sheet.dart -> '
-      'features/library/di/library_providers.dart',
-  'shared/widgets/add_to_playlist_sheet.dart -> '
-      'features/library/presentation/widgets/create_playlist_dialog.dart',
-};
-
 const Set<String> _presentationDataImplAllowlist = {
   // PlayerController takes the audio/cache services by type; splitting the
   // controller is wave B.
@@ -168,9 +164,9 @@ void main() {
     expect(
       edges,
       equals(_sharedFeatureAllowlist),
-      reason: 'shared must depend on core/, never on a feature. The pinned '
-          'add-to-playlist edges exist only because queue_view.dart is '
-          'off-limits; do not widen them.',
+      reason: 'shared must depend on core/, never on a feature. The single '
+          'pinned edge is the shared track options menu opening the '
+          'library-owned add-to-playlist sheet; do not widen it.',
     );
   });
 
