@@ -10,6 +10,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/providers/mix_history_provider.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
@@ -193,7 +194,10 @@ class RecentlyPlayedScreen extends ConsumerWidget {
       (failure) => messenger.showSnackBar(
         SnackBar(content: Text(l10n.libraryActionError)),
       ),
-      (_) => ref.invalidate(recentlyPlayedProvider),
+      (_) {
+        ref.invalidate(mixHistoryProvider);
+        ref.invalidate(recentlyPlayedProvider);
+      },
     );
   }
 }
