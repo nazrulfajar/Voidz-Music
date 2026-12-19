@@ -19,7 +19,7 @@ final currentLyricsProvider = FutureProvider<Lyrics?>((ref) async {
 });
 
 final parsedLyricsProvider = Provider<ParsedLyrics?>((ref) {
-  final lyrics = ref.watch(currentLyricsProvider).valueOrNull;
+  final lyrics = ref.watch(currentLyricsProvider).value;
   if (lyrics == null ||
       lyrics.type != LyricsType.synced ||
       lyrics.syncedLyrics == null) {

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:just_audio/just_audio.dart' hide PlayerState;
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:logger/logger.dart';

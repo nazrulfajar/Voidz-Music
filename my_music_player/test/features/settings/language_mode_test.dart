@@ -267,7 +267,10 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepository(isar));
+      final container = ProviderContainer.test(overrides: [
+        settingsRepositoryProvider.overrideWithValue(SettingsRepository(isar)),
+      ]);
+      controller = container.read(settingsControllerProvider);
     });
 
     test('persists the selected language', () async {
@@ -298,5 +301,3 @@ class _FakeIsar extends Fake implements Isar {
 
 class _MockSettingsCollection extends Mock
     implements IsarCollection<AppSettingsModel> {}
-
-class _MockRef extends Mock implements Ref {}

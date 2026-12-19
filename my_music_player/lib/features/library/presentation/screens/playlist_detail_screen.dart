@@ -152,7 +152,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
       playerControllerProvider.select((state) => state.currentTrack?.sourceId),
     );
 
-    final loadedTracks = tracksAsync.valueOrNull;
+    final loadedTracks = tracksAsync.value;
     final count = loadedTracks?.length ?? playlist.trackCount;
     final totalMs = loadedTracks?.fold<int>(
       0,

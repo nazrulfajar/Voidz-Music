@@ -158,13 +158,13 @@ void main() {
       final family = moodMixProvider(DailyMixMood.focus);
       final first = container.listen(family, (_, __) {});
       await Future<void>.delayed(Duration.zero);
-      expect(container.exists(family), isTrue);
+      expect(container.read(family.exist), isTrue);
       verify(() => api.search(any(), limit: any(named: 'limit'))).called(1);
       first.close();
       await Future<void>.delayed(Duration.zero);
 
       expect(
-        container.exists(family),
+        container.read(family.exist),
         isFalse,
         reason: 'a family entry nobody watches must be dropped',
       );

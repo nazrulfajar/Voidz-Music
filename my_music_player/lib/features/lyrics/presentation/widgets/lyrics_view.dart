@@ -127,7 +127,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     final theme = Theme.of(context);
     final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final lyrics = lyricsAsync.valueOrNull;
+    final lyrics = lyricsAsync.value;
     final lineCount = parsedLyrics?.lines.length ?? 0;
     final isSynced = lyrics?.type == LyricsType.synced && lineCount > 0;
 

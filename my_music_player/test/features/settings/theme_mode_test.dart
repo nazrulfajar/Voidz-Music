@@ -281,7 +281,10 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepository(isar));
+      final container = ProviderContainer.test(overrides: [
+        settingsRepositoryProvider.overrideWithValue(SettingsRepository(isar)),
+      ]);
+      controller = container.read(settingsControllerProvider);
     });
 
     test('persists light and dark selections', () async {
@@ -321,5 +324,3 @@ class _RecordingSettingsController extends Fake implements SettingsController {
 
 class _MockSettingsCollection extends Mock
     implements IsarCollection<AppSettingsModel> {}
-
-class _MockRef extends Mock implements Ref {}

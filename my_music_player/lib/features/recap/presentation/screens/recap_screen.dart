@@ -41,7 +41,7 @@ class RecapScreen extends ConsumerWidget {
     final yearsAsync = ref.watch(recapYearsProvider);
     final years = <int>{
       year,
-      ...?yearsAsync.valueOrNull,
+      ...?yearsAsync.value,
     }.toList()
       ..sort((a, b) => b.compareTo(a));
 

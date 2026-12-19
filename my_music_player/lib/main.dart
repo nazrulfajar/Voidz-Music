@@ -340,7 +340,7 @@ class VoidzApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appSettingsProvider).valueOrNull;
+    final settings = ref.watch(appSettingsProvider).value;
     final languageMode = settings?.appLanguageMode ?? AppLanguageMode.system;
 
     return MaterialApp.router(
