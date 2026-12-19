@@ -127,7 +127,16 @@ void main() {
       final suggestions = buildSearchSuggestions(
         query: 'a',
         history: ['Alpha', 'alpha'],
-        titles: ['ALPHA', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'],
+        titles: [
+          'ALPHA',
+          'Beta',
+          'Gamma',
+          'Delta',
+          'Epsilon',
+          'Zeta',
+          'Theta',
+          'Kappa'
+        ],
       );
 
       expect(suggestions, hasLength(6));

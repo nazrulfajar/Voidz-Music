@@ -107,6 +107,8 @@ void main() {
       expect(loads, 1);
       expect(await scope.read(focus.future), same(first));
       verify(() => api.search('Focus jazz', limit: 8)).called(1);
+      // Two personalized results leave room for a mood-only fallback.
+      verify(() => api.search('Focus', limit: 8)).called(1);
       hasHistory = false;
       scope.invalidate(mixHistoryProvider);
       await scope.pump();

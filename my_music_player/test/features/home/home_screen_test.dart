@@ -469,24 +469,12 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await pumpApp(
-      tester,
-      MaterialApp.router(
-        theme: AppTheme.darkTheme,
-        routerConfig: router,
-        locale: locale,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) {
-          final media = MediaQuery.of(context);
-          return MediaQuery(
-            data: media.copyWith(
-              textScaler: TextScaler.linear(textScale),
-            ),
-            child: child!,
-          );
-        },
-      ),
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = kTestSurfaceSize;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      key: UniqueKey(),
       overrides: [
         moodMixProvider.overrideWith(
           (ref, mood) async => pending
@@ -508,8 +496,24 @@ void main() {
         }),
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
       ],
-      textScale: textScale,
-    );
+      child: MaterialApp.router(
+        theme: AppTheme.darkTheme,
+        routerConfig: router,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          );
+        },
+      ),
+    ));
+    await tester.pump();
     if (pending) {
       await tester.pump();
     } else {

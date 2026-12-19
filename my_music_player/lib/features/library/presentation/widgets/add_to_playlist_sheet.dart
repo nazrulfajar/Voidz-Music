@@ -132,37 +132,41 @@ class _AddToPlaylistSheetState extends ConsumerState<_AddToPlaylistSheet> {
                   );
                 }
 
-                return ListView.builder(
-                  itemCount: customPlaylists.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return ListTile(
-                        leading: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: t.raised,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.add, color: t.textPrimary),
-                        ),
-                        title: Text(l10n.playlistNewTitle,
-                            style: TextStyle(
-                                color: t.textPrimary,
-                                fontWeight: FontWeight.bold)),
-                        onTap: _busy ? null : _createAndAdd,
-                      );
-                    }
-                    final playlist = customPlaylists[index - 1];
-                    return ListTile(
-                      leading: Icon(Icons.queue_music, color: t.textSecondary),
-                      title: Text(playlist.name),
-                      subtitle: Text(l10n.commonTrackCount(playlist.trackCount),
-                          style: TextStyle(color: t.textSecondary)),
-                      onTap: _busy ? null : () => _addTo(playlist),
-                    );
-                  },
-                );
+                return Material(
+                    type: MaterialType.transparency,
+                    child: ListView.builder(
+                      itemCount: customPlaylists.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return ListTile(
+                            leading: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: t.raised,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.add, color: t.textPrimary),
+                            ),
+                            title: Text(l10n.playlistNewTitle,
+                                style: TextStyle(
+                                    color: t.textPrimary,
+                                    fontWeight: FontWeight.bold)),
+                            onTap: _busy ? null : _createAndAdd,
+                          );
+                        }
+                        final playlist = customPlaylists[index - 1];
+                        return ListTile(
+                          leading:
+                              Icon(Icons.queue_music, color: t.textSecondary),
+                          title: Text(playlist.name),
+                          subtitle: Text(
+                              l10n.commonTrackCount(playlist.trackCount),
+                              style: TextStyle(color: t.textSecondary)),
+                          onTap: _busy ? null : () => _addTo(playlist),
+                        );
+                      },
+                    ));
               },
               loading: () => const ShimmerSection(itemCount: 4),
               error: (e, st) => AppErrorState(
