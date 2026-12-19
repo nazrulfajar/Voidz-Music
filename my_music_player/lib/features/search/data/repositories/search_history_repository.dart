@@ -5,7 +5,18 @@ import 'package:isar/isar.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/providers/isar_provider.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../models/search_history_model.dart';
+
+/// One bounded lookup per typing session, independent of the current query.
+final suggestionTracksProvider = FutureProvider.autoDispose((ref) async {
+  final isar = ref.watch(isarProvider);
+  final tracks =
+      await isar.trackModels.where().sortByUpdatedAtDesc().limit(500).findAll();
+  return [
+    for (final track in tracks) (title: track.title, artist: track.artist)
+  ];
+});
 
 /// Owns the Isar access for recent search queries.
 class SearchHistoryRepository {
