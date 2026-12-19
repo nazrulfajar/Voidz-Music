@@ -190,47 +190,69 @@ class PlaylistRepositoryImpl implements PlaylistRepository {
 
   Future<({int added, int existed})> _addTracksToPlaylist(
       int playlistId, List<Track> tracks) async {
-    if (tracks.isEmpty) return (added: 0, existed: 0);
-    // Batch check exists in single query
-    final ids = tracks.map((t) => t.sourceId).toList();
-    var q = isar.playlistTrackModels
-        .filter()
-        .playlistIdEqualTo(playlistId)
-        .trackSourceIdEqualTo(ids[0]);
-    for (int i = 1; i < ids.length; i++) {
-      q = q.or().playlistIdEqualTo(playlistId).trackSourceIdEqualTo(ids[i]);
+    // Skip duplicates in the source list, keeping the first occurrence order.
+    final seenIds = <String>{};
+    final uniqueTracks = <Track>[];
+    for (final track in tracks) {
+      if (seenIds.add(track.sourceId)) uniqueTracks.add(track);
     }
-    final existingModels = await q.findAll();
-    final existingIds = existingModels.map((m) => m.trackSourceId).toSet();
+    if (uniqueTracks.isEmpty) return (added: 0, existed: 0);
 
-    final toAdd =
-        tracks.where((t) => !existingIds.contains(t.sourceId)).toList();
-    final existed = tracks.length - toAdd.length;
-    if (toAdd.isEmpty) return (added: 0, existed: existed);
-
-    final lastItem = await isar.playlistTrackModels
-        .filter()
-        .playlistIdEqualTo(playlistId)
-        .sortByOrderIndexDesc()
-        .findFirst();
-    int nextOrder = (lastItem?.orderIndex ?? -1) + 1;
-    final models = toAdd
-        .map((track) => PlaylistTrackModel()
-          ..playlistId = playlistId
-          ..trackSourceId = track.sourceId
-          ..orderIndex = nextOrder++
-          ..addedAt = DateTime.now())
-        .toList();
-
+    var added = 0;
+    var existed = 0;
+    // Check membership and insert in one write transaction: a double submit
+    // then sees the rows written by the first call.
     await isar.writeTxn(() async {
-      await isar.playlistTrackModels.putAll(models);
       final playlist = await isar.playlistModels.get(playlistId);
-      if (playlist != null) {
-        playlist.updatedAt = DateTime.now();
-        await isar.playlistModels.put(playlist);
+      if (playlist == null) {
+        throw StateError('Playlist $playlistId does not exist');
       }
+
+      final existingModels = await isar.playlistTrackModels
+          .filter()
+          .playlistIdEqualTo(playlistId)
+          .findAll();
+      final existingIds = existingModels.map((m) => m.trackSourceId).toSet();
+
+      final toAdd = uniqueTracks
+          .where((track) => !existingIds.contains(track.sourceId))
+          .toList();
+      existed = uniqueTracks.length - toAdd.length;
+      if (toAdd.isEmpty) return;
+
+      var nextOrder = 0;
+      for (final item in existingModels) {
+        if (item.orderIndex >= nextOrder) nextOrder = item.orderIndex + 1;
+      }
+      final models = toAdd
+          .map((track) => PlaylistTrackModel()
+            ..playlistId = playlistId
+            ..trackSourceId = track.sourceId
+            ..orderIndex = nextOrder++
+            ..addedAt = DateTime.now())
+          .toList();
+
+      // A track that was never played may have no TrackModel row yet. Insert
+      // only the missing ones so playlist joins resolve, and never overwrite
+      // metadata that is already stored.
+      final storedModels = await isar.trackModels.getAllBySourceIdSource(
+        toAdd.map((track) => track.sourceId).toList(),
+        toAdd.map((track) => track.source).toList(),
+      );
+      final missingModels = [
+        for (var i = 0; i < toAdd.length; i++)
+          if (storedModels[i] == null) toAdd[i].toModel(),
+      ];
+
+      await isar.playlistTrackModels.putAll(models);
+      if (missingModels.isNotEmpty) {
+        await isar.trackModels.putAll(missingModels);
+      }
+      playlist.updatedAt = DateTime.now();
+      await isar.playlistModels.put(playlist);
+      added = models.length;
     });
-    return (added: toAdd.length, existed: existed);
+    return (added: added, existed: existed);
   }
 
   Future<void> _removeTrackFromPlaylist(
