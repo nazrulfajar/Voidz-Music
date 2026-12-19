@@ -611,8 +611,14 @@ abstract class AppLocalizations {
   /// No description provided for @searchHintOffline.
   ///
   /// In en, this message translates to:
-  /// **'Search unavailable offline'**
+  /// **'Local suggestions only'**
   String get searchHintOffline;
+
+  /// No description provided for @searchCompleteQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete query: {query}'**
+  String searchCompleteQuery(String query);
 
   /// No description provided for @searchRecentQuerySemantics.
   ///

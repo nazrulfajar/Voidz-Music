@@ -27,7 +27,27 @@ import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../player/presentation/providers/player_controller.dart';
 import '../../data/repositories/search_history_repository.dart';
+import '../helpers/search_suggestions.dart';
 import '../providers/search_provider.dart';
+
+final searchSuggestionSeedsProvider =
+    Provider.autoDispose<SearchSuggestionSeeds>((ref) {
+  final stored = ref.watch(suggestionTracksProvider).valueOrNull ?? const [];
+  final queue = ref.exists(playerControllerProvider)
+      ? ref
+          .watch(playerControllerProvider.select((state) => state.currentQueue))
+      : const <Track>[];
+  return SearchSuggestionSeeds(
+    titles: [
+      ...queue.map((track) => track.title),
+      ...stored.map((track) => track.title)
+    ],
+    artists: [
+      ...queue.map((track) => track.artist),
+      ...stored.map((track) => track.artist)
+    ],
+  );
+});
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -94,6 +114,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
   }
 
+  /// Submits a suggestion: this is a search, so it may write history once.
+  void _submitSuggestion(String value) {
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    _runSearch(value);
+    // Reselecting the submitted query does not notify the provider listener.
+    setState(() {});
+  }
+
+  /// Completes the draft with a suggestion without searching it.
+  void _completeSuggestion(String value) {
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    _searchFocusNode.requestFocus();
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(searchQueryProvider, (previous, next) {
@@ -155,6 +196,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       };
     }
 
+    // The field is the draft; searchQueryProvider is what was submitted.
+    // While the two differ, the draft owns the body so completions are not
+    // hidden behind stale results.
+    final submittedQuery = ref.watch(searchQueryProvider).trim();
+    final draft = _searchController.text.trim();
+    final showSuggestions = draft.isNotEmpty && draft != submittedQuery;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -199,100 +247,104 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 const SizedBox(height: AppSpacing.space2),
                 Expanded(
-                  child: !isOnline
-                      ? _buildOfflineState(l10n)
-                      : switch (searchState) {
-                          SearchIdle() => _buildIdleState(context, ref, t),
-                          SearchLoading() => const ShimmerSection(itemCount: 6),
-                          SearchEmpty(:final query) =>
-                            _buildNoResultsState(query, l10n),
-                          SearchError(:final error) =>
-                            _buildErrorState(error, ref, l10n),
-                          SearchData(
-                            :final items,
-                            :final isLoadingMore,
-                          ) =>
-                            ListView.builder(
-                              controller: _scrollController,
-                              padding: EdgeInsets.fromLTRB(
-                                AppSpacing.space4,
-                                AppSpacing.space2,
-                                AppSpacing.space4,
-                                AppChromeInsets.bottomOf(context),
-                              ),
-                              itemCount: items.length + 2,
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.space2,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            headerLabel().toUpperCase(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall
-                                                ?.copyWith(
-                                                  letterSpacing: 1.1,
-                                                  color: t.textSecondary,
-                                                ),
-                                          ),
+                  child: showSuggestions
+                      ? _buildSuggestions(context, ref, t, l10n, isOnline)
+                      : !isOnline
+                          ? _buildOfflineState(l10n)
+                          : switch (searchState) {
+                              SearchIdle() => _buildIdleState(context, ref, t),
+                              SearchLoading() =>
+                                const ShimmerSection(itemCount: 6),
+                              SearchEmpty(:final query) =>
+                                _buildNoResultsState(query, l10n),
+                              SearchError(:final error) =>
+                                _buildErrorState(error, ref, l10n),
+                              SearchData(
+                                :final items,
+                                :final isLoadingMore,
+                              ) =>
+                                ListView.builder(
+                                  controller: _scrollController,
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.space4,
+                                    AppSpacing.space2,
+                                    AppSpacing.space4,
+                                    AppChromeInsets.bottomOf(context),
+                                  ),
+                                  itemCount: items.length + 2,
+                                  itemBuilder: (context, index) {
+                                    if (index == 0) {
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: AppSpacing.space2,
                                         ),
-                                        const SizedBox(
-                                          width: AppSpacing.space2,
-                                        ),
-                                        Flexible(
-                                          child: Text(
-                                            resultCountLabel(
-                                              items.length,
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                headerLabel().toUpperCase(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      letterSpacing: 1.1,
+                                                      color: t.textSecondary,
+                                                    ),
+                                              ),
                                             ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall
-                                                ?.copyWith(
-                                                  color: t.textSecondary,
+                                            const SizedBox(
+                                              width: AppSpacing.space2,
+                                            ),
+                                            Flexible(
+                                              child: Text(
+                                                resultCountLabel(
+                                                  items.length,
                                                 ),
-                                          ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: t.textSecondary,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                }
-                                if (index == items.length + 1) {
-                                  return isLoadingMore
-                                      ? const Padding(
-                                          padding: EdgeInsets.all(
-                                            AppSpacing.space4,
-                                          ),
-                                          child: Center(
-                                            child: CircularProgressIndicator(),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink();
-                                }
-                                final item = items[index - 1];
-                                final tile = _buildResultTile(
-                                  item,
-                                  currentFilter,
-                                  context,
-                                  t,
-                                  ref,
-                                );
-                                // A result that fails to parse stays visible
-                                // as an honest fallback row instead of
-                                // silently vanishing from the counted list.
-                                return tile ??
-                                    _buildUnparseableTile(context, t, l10n);
-                              },
-                            ),
-                        },
+                                      );
+                                    }
+                                    if (index == items.length + 1) {
+                                      return isLoadingMore
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(
+                                                AppSpacing.space4,
+                                              ),
+                                              child: Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink();
+                                    }
+                                    final item = items[index - 1];
+                                    final tile = _buildResultTile(
+                                      item,
+                                      currentFilter,
+                                      context,
+                                      t,
+                                      ref,
+                                    );
+                                    // A result that fails to parse stays visible
+                                    // as an honest fallback row instead of
+                                    // silently vanishing from the counted list.
+                                    return tile ??
+                                        _buildUnparseableTile(context, t, l10n);
+                                  },
+                                ),
+                            },
                 ),
               ],
             ),
@@ -484,6 +536,105 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
+  /// Up to six local completions for the current draft.
+  ///
+  /// Everything here is already on the device: history rows and the tracks
+  /// the player knows. Nothing is requested, so there is no response to go
+  /// stale or arrive out of order.
+  Widget _buildSuggestions(
+    BuildContext context,
+    WidgetRef ref,
+    AppColorTokens t,
+    AppLocalizations l10n,
+    bool isOnline,
+  ) {
+    final history = ref.watch(searchHistoryProvider).valueOrNull ?? const [];
+    final seeds = ref.watch(searchSuggestionSeedsProvider);
+    final suggestions = buildSearchSuggestions(
+      query: _searchController.text,
+      history: history.map((item) => item.query),
+      titles: seeds.titles,
+      artists: seeds.artists,
+    );
+    if (suggestions.isEmpty) {
+      return isOnline
+          ? _buildIdleState(context, ref, t)
+          : _buildOfflineState(l10n);
+    }
+
+    return ListView.builder(
+      key: const ValueKey('search-suggestions'),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.space4,
+        0,
+        AppSpacing.space4,
+        AppChromeInsets.bottomOf(context),
+      ),
+      itemCount: suggestions.length,
+      itemBuilder: (context, index) {
+        return _buildSuggestionRow(suggestions[index], t, l10n, isOnline);
+      },
+    );
+  }
+
+  Widget _buildSuggestionRow(
+    SearchSuggestion suggestion,
+    AppColorTokens t,
+    AppLocalizations l10n,
+    bool isOnline,
+  ) {
+    final icon = switch (suggestion.source) {
+      SearchSuggestionSource.history => Icons.history_rounded,
+      SearchSuggestionSource.trackTitle => Icons.music_note_rounded,
+      SearchSuggestionSource.artist => Icons.person_outline_rounded,
+    };
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        key: ValueKey('search-suggestion-${suggestion.value}'),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => isOnline
+            ? _submitSuggestion(suggestion.value)
+            : _completeSuggestion(suggestion.value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: t.textSecondary),
+              const SizedBox(width: AppSpacing.space3),
+              Expanded(
+                child: Text(
+                  suggestion.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: t.textPrimary,
+                      ),
+                ),
+              ),
+              IconButton(
+                key: ValueKey('search-suggestion-complete-${suggestion.value}'),
+                tooltip: l10n.searchCompleteQuery(suggestion.value),
+                icon: Icon(
+                  Icons.north_west_rounded,
+                  size: 18,
+                  color: t.textSecondary,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                onPressed: () => _completeSuggestion(suggestion.value),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBrowseSection(BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     return Padding(
@@ -535,9 +686,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: TextField(
                 focusNode: _searchFocusNode,
                 controller: _searchController,
-                enabled: isOnline,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isOnline ? t.textPrimary : t.textMuted,
+                      color: t.textPrimary,
                     ),
                 decoration: InputDecoration(
                   hintText: isOnline ? l10n.searchHint : l10n.searchHintOffline,
@@ -592,7 +742,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     vertical: AppSpacing.space3,
                   ),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (value) {
+                  if (value.isEmpty) {
+                    _clearSearch();
+                  } else {
+                    setState(() {});
+                  }
+                },
                 onSubmitted: (value) {
                   // Whitespace is not a query: clear it so the hint and the
                   // clear button agree with what a submit would search.

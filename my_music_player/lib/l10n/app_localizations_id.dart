@@ -340,7 +340,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get searchHint => 'Cari lagu, artis...';
 
   @override
-  String get searchHintOffline => 'Pencarian tidak tersedia saat offline';
+  String get searchHintOffline => 'Hanya saran lokal';
+
+  @override
+  String searchCompleteQuery(String query) {
+    return 'Lengkapi pencarian: $query';
+  }
 
   @override
   String searchRecentQuerySemantics(String query) {
