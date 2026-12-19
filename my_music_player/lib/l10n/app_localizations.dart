@@ -611,8 +611,14 @@ abstract class AppLocalizations {
   /// No description provided for @searchHintOffline.
   ///
   /// In en, this message translates to:
-  /// **'Search unavailable offline'**
+  /// **'Local suggestions only'**
   String get searchHintOffline;
+
+  /// No description provided for @searchCompleteQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete query: {query}'**
+  String searchCompleteQuery(String query);
 
   /// No description provided for @searchRecentQuerySemantics.
   ///
@@ -1766,6 +1772,12 @@ abstract class AppLocalizations {
   /// **'Lyrics · LRCLIB'**
   String get lyricsFooterPlain;
 
+  /// No description provided for @playlistLoadedTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a playlist for {count, plural, =1{1 loaded song} other{{count} loaded songs}}'**
+  String playlistLoadedTracks(int count);
+
   /// No description provided for @playlistAddSheetTitle.
   ///
   /// In en, this message translates to:
@@ -2029,6 +2041,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NOW PLAYING'**
   String get queueNowPlaying;
+
+  /// No description provided for @queuePreviouslyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'EARLIER IN QUEUE'**
+  String get queuePreviouslyPlayed;
 
   /// No description provided for @queueUpNext.
   ///

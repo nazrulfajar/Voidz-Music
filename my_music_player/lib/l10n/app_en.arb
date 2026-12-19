@@ -176,7 +176,9 @@
   "searchBrowseSources": "Browse sources",
   "searchBrowseSourcesSubtitle": "YouTube Music and device songs",
   "searchHint": "Search songs, artists...",
-  "searchHintOffline": "Search unavailable offline",
+  "searchHintOffline": "Local suggestions only",
+  "searchCompleteQuery": "Complete query: {query}",
+  "@searchCompleteQuery": {"placeholders": {"query": {"type": "String"}}},
   "searchRecentQuerySemantics": "Search {query}",
   "@searchRecentQuerySemantics": {
     "placeholders": {
@@ -653,6 +655,8 @@
   "lyricsLoadError": "Lyrics are unavailable right now.",
   "lyricsFooterSynced": "Synced lyrics · LRCLIB",
   "lyricsFooterPlain": "Lyrics · LRCLIB",
+  "playlistLoadedTracks": "Choose a playlist for {count, plural, =1{1 loaded song} other{{count} loaded songs}}",
+  "@playlistLoadedTracks": {"placeholders": {"count": {"type": "int"}}},
   "playlistAddSheetTitle": "Add to Playlist",
   "playlistNoneYet": "No custom playlists found.",
   "playlistCreateNew": "Create New Playlist",
@@ -759,6 +763,7 @@
     }
   },
   "queueNowPlaying": "NOW PLAYING",
+  "queuePreviouslyPlayed": "EARLIER IN QUEUE",
   "queueUpNext": "UP NEXT",
   "queueDragHint": "Drag to reorder · Swipe to remove",
   "queueDragToReorder": "Drag to reorder",

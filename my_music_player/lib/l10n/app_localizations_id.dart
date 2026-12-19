@@ -340,7 +340,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get searchHint => 'Cari lagu, artis...';
 
   @override
-  String get searchHintOffline => 'Pencarian tidak tersedia saat offline';
+  String get searchHintOffline => 'Hanya saran lokal';
+
+  @override
+  String searchCompleteQuery(String query) {
+    return 'Lengkapi pencarian: $query';
+  }
 
   @override
   String searchRecentQuerySemantics(String query) {
@@ -1072,6 +1077,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get lyricsFooterPlain => 'Lirik · LRCLIB';
 
   @override
+  String playlistLoadedTracks(int count) {
+    return 'Pilih playlist untuk $count lagu yang sudah dimuat';
+  }
+
+  @override
   String get playlistAddSheetTitle => 'Tambah ke Playlist';
 
   @override
@@ -1239,6 +1249,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get queueNowPlaying => 'SEDANG DIPUTAR';
+
+  @override
+  String get queuePreviouslyPlayed => 'SEBELUMNYA';
 
   @override
   String get queueUpNext => 'BERIKUTNYA';

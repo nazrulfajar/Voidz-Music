@@ -344,7 +344,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Search songs, artists...';
 
   @override
-  String get searchHintOffline => 'Search unavailable offline';
+  String get searchHintOffline => 'Local suggestions only';
+
+  @override
+  String searchCompleteQuery(String query) {
+    return 'Complete query: $query';
+  }
 
   @override
   String searchRecentQuerySemantics(String query) {
@@ -1073,6 +1078,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFooterPlain => 'Lyrics · LRCLIB';
 
   @override
+  String playlistLoadedTracks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count loaded songs',
+      one: '1 loaded song',
+    );
+    return 'Choose a playlist for $_temp0';
+  }
+
+  @override
   String get playlistAddSheetTitle => 'Add to Playlist';
 
   @override
@@ -1240,6 +1256,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueNowPlaying => 'NOW PLAYING';
+
+  @override
+  String get queuePreviouslyPlayed => 'EARLIER IN QUEUE';
 
   @override
   String get queueUpNext => 'UP NEXT';
