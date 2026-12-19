@@ -97,11 +97,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openSheetAndPickTarget(WidgetTester tester) async {
+  Future<void> openSheetAndPickTarget(WidgetTester tester, int count) async {
     await tester.tap(find.byIcon(Icons.playlist_add));
     await tester.pumpAndSettle();
     expect(find.text('Add to Playlist'), findsOneWidget);
-    expect(find.textContaining('loaded songs'), findsOneWidget);
+    expect(find.textContaining('only the $count loaded songs'), findsOneWidget);
     await tester.tap(find.text('Target'));
     await tester.pumpAndSettle();
   }
@@ -122,7 +122,7 @@ void main() {
       ],
     );
 
-    await openSheetAndPickTarget(tester);
+    await openSheetAndPickTarget(tester, 3);
 
     expect(repository.targetPlaylistId, 7);
     expect(
@@ -147,7 +147,7 @@ void main() {
       ],
     );
 
-    await openSheetAndPickTarget(tester);
+    await openSheetAndPickTarget(tester, 2);
 
     expect(repository.targetPlaylistId, 7);
     expect(

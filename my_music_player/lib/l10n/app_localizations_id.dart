@@ -1078,7 +1078,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String playlistLoadedTracks(int count) {
-    return 'Pilih playlist untuk $count lagu yang sudah dimuat';
+    return 'Pilih playlist untuk menyalin hanya $count lagu yang sudah dimuat.';
   }
 
   @override

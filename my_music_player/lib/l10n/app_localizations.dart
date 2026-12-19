@@ -1775,7 +1775,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistLoadedTracks.
   ///
   /// In en, this message translates to:
-  /// **'Choose a playlist for {count, plural, =1{1 loaded song} other{{count} loaded songs}}'**
+  /// **'Choose a playlist to copy only the {count, plural, =1{1 loaded song} other{{count} loaded songs}}.'**
   String playlistLoadedTracks(int count);
 
   /// No description provided for @playlistAddSheetTitle.

@@ -279,7 +279,7 @@
   "lyricsLoadError": "Lirik tidak tersedia saat ini.",
   "lyricsFooterSynced": "Lirik sinkron · LRCLIB",
   "lyricsFooterPlain": "Lirik · LRCLIB",
-  "playlistLoadedTracks": "Pilih playlist untuk {count} lagu yang sudah dimuat",
+  "playlistLoadedTracks": "Pilih playlist untuk menyalin hanya {count} lagu yang sudah dimuat.",
   "playlistAddSheetTitle": "Tambah ke Playlist",
   "playlistNoneYet": "Belum ada playlist kustom.",
   "playlistCreateNew": "Buat Playlist Baru",

@@ -1085,7 +1085,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count loaded songs',
       one: '1 loaded song',
     );
-    return 'Choose a playlist for $_temp0';
+    return 'Choose a playlist to copy only the $_temp0.';
   }
 
   @override

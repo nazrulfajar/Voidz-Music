@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
@@ -718,6 +719,19 @@ void main() {
 
     expect(album['tracks'], hasLength(1));
     expect((album['tracks'] as List).single['source_id'], 'v1');
+  });
+
+  test('a cancelled continuation does not report a partial success', () async {
+    final cancellation = DioException(
+        requestOptions: RequestOptions(path: '/browse'),
+        type: DioExceptionType.cancel);
+    await expectLater(
+        service.parseAlbumWithContinuation(
+          albumBrowse(items: [trackItem('a', 'A')], continuation: 'tok'),
+          'MPRE3',
+          fetchContinuation: (_) async => throw cancellation,
+        ),
+        throwsA(same(cancellation)));
   });
 
   test('album tanpa continuation tidak memanggil fetch', () async {

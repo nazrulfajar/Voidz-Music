@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken, DioException;
+
 import '../constants/endpoints.dart';
 
 /// Error dari YouTube Music InnerTube.
@@ -690,8 +692,9 @@ class YoutubeMusicService {
       Map<String, dynamic> response;
       try {
         response = await fetch(current);
-      } catch (_) {
-        // Graceful: pertahankan track yang sudah didapat halaman pertama.
+      } on Exception catch (error) {
+        if (error is DioException && CancelToken.isCancel(error)) rethrow;
+        // Preserve the loaded songs if the next page is unavailable.
         break;
       }
       final contents = _asMap(response['continuationContents']);
