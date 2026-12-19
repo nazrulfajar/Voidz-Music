@@ -11,7 +11,9 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
+import '../../../../shared/widgets/collection_playlist_action.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
@@ -105,23 +107,37 @@ class DailyMixScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.space5),
               Center(
-                child: FilledButton.icon(
-                  onPressed: () => ref
-                      .read(playerControllerProvider.notifier)
-                      .playTrack(mix.tracks.first, queue: mix.tracks),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: tokens.accent,
-                    foregroundColor: tokens.onAccent,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.space6,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.space3,
+                  runSpacing: AppSpacing.space2,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => ref
+                          .read(playerControllerProvider.notifier)
+                          .playTrack(mix.tracks.first, queue: mix.tracks),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: tokens.accent,
+                        foregroundColor: tokens.onAccent,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.space6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.xxxl),
+                        ),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(l10n.dailyMixPlayAll),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.xxxl),
+                    AppIconButton(
+                      icon: Icons.playlist_add,
+                      semanticLabel: l10n.browseAddToPlaylist,
+                      onPressed: () =>
+                          showCollectionPlaylistAction(context, mix.tracks),
                     ),
-                  ),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(l10n.dailyMixPlayAll),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.space6),

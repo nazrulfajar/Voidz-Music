@@ -7,12 +7,12 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
+import '../../../../shared/widgets/collection_playlist_action.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../player/presentation/providers/player_controller.dart';
@@ -230,14 +230,8 @@ class AlbumScreen extends ConsumerWidget {
                           AppIconButton(
                             icon: Icons.playlist_add,
                             semanticLabel: l10n.browseAddToPlaylist,
-                            onPressed: () {
-                              if (album.tracks.isNotEmpty) {
-                                showAddToPlaylistSheet(
-                                  context,
-                                  tracks: album.tracks,
-                                );
-                              }
-                            },
+                            onPressed: () => showCollectionPlaylistAction(
+                                context, album.tracks),
                           ),
                         ],
                       ),
