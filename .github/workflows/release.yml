@@ -121,7 +121,13 @@ jobs:
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           for apk in release-assets/*.apk; do
-            "$APKSIGNER" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 310c462db508ecc9eaddfe3a037d1c81361d9aff282555acb69565f2c7b8fd2c'
+            # Build tools use both "V2 Signer:" and "Signer #1" prefixes.
+            digests=$("$APKSIGNER" verify --print-certs "$apk" |
+              awk '/ certificate SHA-256 digest: / {print $NF}' | sort -u)
+            if [[ "$digests" != '310c462db508ecc9eaddfe3a037d1c81361d9aff282555acb69565f2c7b8fd2c' ]]; then
+              echo "::error::Unexpected or missing signing certificate for $apk"
+              exit 1
+            fi
           done
 
       - name: Stage verified artifacts
