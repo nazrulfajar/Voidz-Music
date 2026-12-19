@@ -28,6 +28,9 @@ import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
 import 'features/library/data/models/play_history_model.dart';
+import 'features/library/data/mix_history_reader.dart';
+import 'features/library/presentation/widgets/add_to_playlist_sheet.dart';
+import 'shared/providers/mix_history_provider.dart';
 import 'features/search/data/models/search_history_model.dart';
 import 'features/player/data/repositories/track_repository_impl.dart';
 import 'features/cache/data/datasources/thumbnail_upgrade_service.dart';
@@ -199,6 +202,8 @@ Future<void> main() async {
       overrides: [
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
+        collectionPlaylistBinding,
+        mixHistoryProvider.overrideWith((ref) => readMixHistory(isar)),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
       ],
       child: const MainApp(),
