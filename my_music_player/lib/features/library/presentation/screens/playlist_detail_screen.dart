@@ -122,11 +122,9 @@ class PlaylistDetailScreen extends ConsumerWidget {
         ),
         title: Text(
           l10n.commonPlaylist,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: t.textPrimary,
-          ),
+          style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
         ),
       ),
       body: onRetry == null
@@ -352,11 +350,9 @@ class _PlaylistDetailBody extends ConsumerWidget {
                   l10n.commonPlaylist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
               _PlaylistOptionsButton(
@@ -372,7 +368,9 @@ class _PlaylistDetailBody extends ConsumerWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: t.textSecondary),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: t.textSecondary,
+                ),
           ),
         ],
       ),
@@ -443,31 +441,27 @@ class _PlaylistDetailBody extends ConsumerWidget {
                       playlist.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: t.textPrimary,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                     const SizedBox(height: AppSpacing.space1),
                     Text(
                       owner,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: t.textSecondary,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: t.textSecondary,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       meta,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: t.textSecondary,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: t.textSecondary,
+                          ),
                     ),
                   ],
                 );
@@ -759,21 +753,18 @@ class _PlaylistTrackRow extends StatelessWidget {
                         track.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: t.textPrimary,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         meta,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: t.textSecondary,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: t.textSecondary,
+                            ),
                       ),
                     ],
                   ),

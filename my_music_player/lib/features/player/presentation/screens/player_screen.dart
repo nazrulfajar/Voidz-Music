@@ -14,7 +14,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/widgets/add_to_playlist_sheet.dart';
+import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
@@ -44,7 +44,6 @@ class _PlayerLayout {
   /// the fold. Taller viewports grow up to [artworkMax].
   static const double artworkReservedHeight = 450.0;
 
-  static const double contentMaxWidth = 420.0;
   static const double horizontalInset = 16.0;
   static const double metadataInset = 24.0;
   static const double twoPaneInset = 24.0;
@@ -330,36 +329,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: _PlayerLayout.metadataInset,
                 ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: _PlayerLayout.contentMaxWidth,
-                      minHeight: bodyConstraints.maxHeight,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: AppSpacing.space3),
-                        Center(child: _buildArtwork(track, artworkSize)),
-                        SizedBox(
-                          height:
-                              spacious ? AppSpacing.space10 : AppSpacing.space4,
-                        ),
-                        if (_hasQuality(track)) ...[
-                          Center(child: _buildQualityBadge(track, tokens)),
-                          const SizedBox(height: AppSpacing.space4),
-                        ],
-                        _buildTitleRow(context, track, tokens),
-                        const SizedBox(height: AppSpacing.space2),
-                        _SeekBar(tokens: tokens),
-                        if (playerState.error != null) ...[
-                          const SizedBox(height: AppSpacing.space4),
-                          _buildErrorCard(playerState, track),
-                        ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: bodyConstraints.maxHeight,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.space3),
+                      Center(child: _buildArtwork(track, artworkSize)),
+                      SizedBox(
+                        height:
+                            spacious ? AppSpacing.space10 : AppSpacing.space4,
+                      ),
+                      if (_hasQuality(track)) ...[
+                        Center(child: _buildQualityBadge(track, tokens)),
                         const SizedBox(height: AppSpacing.space4),
                       ],
-                    ),
+                      _buildTitleRow(context, track, tokens),
+                      const SizedBox(height: AppSpacing.space2),
+                      _SeekBar(tokens: tokens),
+                      if (playerState.error != null) ...[
+                        const SizedBox(height: AppSpacing.space4),
+                        _buildErrorCard(playerState, track),
+                      ],
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
                   ),
                 ),
               );
@@ -373,23 +369,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             _PlayerLayout.horizontalInset,
             spacious ? AppSpacing.space3 : AppSpacing.space2,
           ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: _PlayerLayout.contentMaxWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildControls(context, playerState, tokens),
+              SizedBox(
+                height: spacious ? AppSpacing.space8 : AppSpacing.space3,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildControls(context, playerState, tokens),
-                  SizedBox(
-                    height: spacious ? AppSpacing.space8 : AppSpacing.space3,
-                  ),
-                  _buildDock(context, playerState, tokens),
-                ],
-              ),
-            ),
+              _buildDock(context, playerState, tokens),
+            ],
           ),
         ),
       ],
@@ -547,21 +536,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             children: [
               Text(
                 l10n.playerPlayingFrom,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textSecondary,
-                  letterSpacing: 1.2,
-                ),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: tokens.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
               ),
               const SizedBox(height: 2),
               Text(
                 track.source.name.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textPrimary,
-                ),
+                style: Theme.of(context).textTheme.labelLarge,
               ),
             ],
           ),
@@ -701,10 +684,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           if (track.audioFormat?.trim().isNotEmpty ?? false)
             track.audioFormat!.trim().toUpperCase(),
         ].join(' · '),
-        style: TextStyle(
-          fontSize: 10,
-          color: tokens.textPrimary,
-        ),
+        style: Theme.of(context).textTheme.labelSmall,
         textAlign: TextAlign.center,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -744,12 +724,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   track.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    height: 34 / 28,
-                    color: tokens.textPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 4),
                 Semantics(
@@ -1067,22 +1042,18 @@ class _PlaybackErrorCard extends StatelessWidget {
               children: [
                 Text(
                   l10n.playerPlaybackFailed,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: t.textPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   failure is NetworkFailure
                       ? l10n.playerNetworkUnavailable
                       : l10n.playerStreamUnavailable,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: t.textSecondary,
-                  ),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: t.textSecondary,
+                      ),
                 ),
               ],
             ),
@@ -1104,10 +1075,10 @@ class _PlaybackErrorCard extends StatelessWidget {
             ),
             child: Text(
               l10n.playerRetry,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: t.onAccent,
+                  ),
             ),
           ),
         ],
@@ -1153,11 +1124,9 @@ class _DockItem extends StatelessWidget {
                     maxLines: 1,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: color,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: color,
+                        ),
                   ),
                 ),
               ],

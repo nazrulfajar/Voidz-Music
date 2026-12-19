@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
+import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
@@ -25,8 +29,11 @@ import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
 import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
+import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -73,6 +80,7 @@ void main() {
   List<Override> baseOverrides({
     List<Track> device = const [],
     List<Track> downloaded = const [],
+    Future<List<Track>>? pendingDownloaded,
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
     CacheManager? cacheManager,
@@ -90,7 +98,9 @@ void main() {
         (ref) => Stream.value(AppSettingsModel()),
       ),
       deviceSongsProvider.overrideWith((ref) async => device),
-      downloadedTracksProvider.overrideWith((ref) async => downloaded),
+      downloadedTracksProvider.overrideWith(
+        (ref) => pendingDownloaded ?? Future.value(downloaded),
+      ),
       allPlaylistsProvider.overrideWith((ref) async => playlists),
       playlistTracksProvider.overrideWith(
         (ref, playlist) async => playlistTracks,
@@ -106,6 +116,7 @@ void main() {
     required List<Override> overrides,
     double textScale = 1.0,
     bool disableAnimations = false,
+    bool settle = true,
     Size surfaceSize = kTestSurfaceSize,
   }) async {
     final container = ProviderContainer(overrides: overrides);
@@ -127,7 +138,9 @@ void main() {
       textScale: textScale,
       surfaceSize: surfaceSize,
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    }
   }
 
   void expectTransparentScaffold(WidgetTester tester) {
@@ -206,6 +219,81 @@ void main() {
       findsNothing,
     );
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('downloaded app bar is transparent with a unified back button',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(downloaded: [_track('a', cached: true)]),
+    );
+
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.backgroundColor, Colors.transparent);
+    expect(appBar.surfaceTintColor, Colors.transparent);
+
+    final back = tester.widget<AppBackButton>(find.byType(AppBackButton));
+    expect(back.fallbackLocation, '/library');
+    expect(back.variant, AppBackVariant.plain);
+  });
+
+  testWidgets('downloaded back falls back to library on a deep link',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/downloaded',
+      routes: [
+        GoRoute(
+          path: '/downloaded',
+          builder: (_, __) => const DownloadedScreen(),
+        ),
+        GoRoute(
+          path: '/library',
+          builder: (_, __) => const Scaffold(
+            body: Center(child: Text('library-route')),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final container = ProviderContainer(
+      overrides: baseOverrides(downloaded: [_track('a', cached: true)]),
+    );
+    addTearDown(container.dispose);
+
+    await pumpApp(
+      tester,
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          theme: AppTheme.darkTheme,
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('library-route'), findsOneWidget);
+  });
+
+  testWidgets('downloaded loading uses the shared track shimmer',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        pendingDownloaded: Completer<List<Track>>().future,
+      ),
+      settle: false,
+    );
+
+    expect(find.byType(ShimmerTrackTile), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('downloaded row keeps play and remove callbacks', (tester) async {

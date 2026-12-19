@@ -92,6 +92,7 @@ class _MixPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return DecoratedBox(
       decoration: BoxDecoration(gradient: tokens.artworkGradient),
       child: Stack(
@@ -129,9 +130,7 @@ class _MixPlaceholder extends StatelessWidget {
                 AppLocalizations.of(context).dailyMixBadge(
                   (mood.index + 1).toString().padLeft(2, '0'),
                 ),
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
+                style: textTheme.labelSmall?.copyWith(
                   color: tokens.textPrimary.withValues(alpha: 0.6),
                 ),
               ),
@@ -206,7 +205,6 @@ class MixCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: tokens.textSecondary,
-                          fontSize: 11,
                           letterSpacing: 0,
                         ),
                       ),

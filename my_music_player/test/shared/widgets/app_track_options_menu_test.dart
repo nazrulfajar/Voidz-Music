@@ -46,6 +46,33 @@ void main() {
     }
   });
 
+  testWidgets('like entry appears only when the caller owns it',
+      (tester) async {
+    var likes = 0;
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: Center(
+          child: AppTrackOptionsMenu(
+            track: _track,
+            likeLabel: 'Unlike',
+            onLike: () => likes++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text('Like'), findsNothing);
+    expect(find.text('Unlike'), findsOneWidget);
+
+    await tester.tap(find.text('Unlike'));
+    await tester.pumpAndSettle();
+
+    expect(likes, 1);
+  });
+
   testWidgets('remove entry appears only when the caller owns removal',
       (tester) async {
     var removed = 0;

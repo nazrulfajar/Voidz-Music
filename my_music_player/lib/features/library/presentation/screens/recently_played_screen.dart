@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -42,7 +43,8 @@ class RecentlyPlayedScreen extends ConsumerWidget {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints:
+                  const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
               child: Column(
                 children: [
                   _Header(
@@ -204,7 +206,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
@@ -219,11 +220,9 @@ class _Header extends StatelessWidget {
           child: Text(
             l10n.libraryRecentlyPlayed,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: tokens.textPrimary,
-            ),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
           ),
         ),
         AppIconButton(
@@ -264,7 +263,9 @@ class _History extends StatelessWidget {
     );
     final summaryText = Text(
       l10n.recentlyPlayedSummary(data.uniqueTrackCount),
-      style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: tokens.textSecondary,
+          ),
     );
     final section = AppSectionHeader(
       title: l10n.recentlyPlayedTracks,
@@ -371,28 +372,20 @@ class _SummaryCard extends StatelessWidget {
                     children: [
                       Text(
                         l10n.recentlyPlayedOverline,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 1.2,
-                          color: tokens.textSecondary,
-                        ),
+                        style: AppTypography.overline(tokens),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         l10n.recentlyPlayedUniqueCount(uniqueTrackCount),
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: tokens.textPrimary,
-                        ),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
                       Text(
                         l10n.recentlyPlayedWindow,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: tokens.textSecondary,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: tokens.textSecondary,
+                            ),
                       ),
                     ],
                   ),
@@ -464,21 +457,20 @@ class _RecentTrackRow extends StatelessWidget {
                           track.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.textPrimary,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           track.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tokens.textSecondary,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: tokens.textSecondary),
                         ),
                       ],
                     ),
@@ -488,10 +480,10 @@ class _RecentTrackRow extends StatelessWidget {
                     formatClockDuration(
                       Duration(milliseconds: track.durationMs),
                     ),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: tokens.textSecondary,
-                    ),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: tokens.textSecondary),
                   ),
                 ],
               ),
