@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/network/local_proxy_server.dart';
@@ -347,6 +348,8 @@ class PlayerController extends StateNotifier<PlayerState>
   }
 
   Future<void> _ensureNotificationPermission() async {
+    // iOS Now Playing controls do not require notification authorization.
+    if (!Platform.isAndroid) return;
     try {
       final status = await Permission.notification.status;
       if (status.isDenied) {

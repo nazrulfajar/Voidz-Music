@@ -633,7 +633,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onTap: () =>
                         ref.read(searchQueryProvider.notifier).state = query,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Padding(
                         padding: const EdgeInsets.only(
                           left: AppSpacing.space3,
@@ -641,6 +642,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                         child: Align(
                           alignment: Alignment.centerLeft,
+                          widthFactor: 1,
                           child: Text(
                             query,
                             maxLines: 1,

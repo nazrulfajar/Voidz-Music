@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -112,7 +113,8 @@ void main() {
     final first = localTrack('it-1', 'Integration One');
     final second = localTrack('it-2', 'Integration Two');
 
-    await controller.playTrack(first, queue: [first, second]);
+    // just_audio can complete play() only after playback stops or pauses.
+    final playing = controller.playTrack(first, queue: [first, second]);
     await _waitFor(
       () =>
           controller.state.currentTrack?.sourceId == 'it-1' &&
@@ -121,19 +123,20 @@ void main() {
     );
 
     await controller.pause();
+    await playing.timeout(const Duration(seconds: 20));
     await _waitFor(() => !controller.state.isPlaying,
         reason: 'pause should stop the playing flag');
 
-    await controller.play();
+    unawaited(controller.play());
     await _waitFor(() => controller.state.isPlaying,
         reason: 'play should resume');
 
-    await controller.playNext();
+    unawaited(controller.playNext());
     await _waitFor(() => controller.state.currentTrack?.sourceId == 'it-2',
         reason: 'next should move the queue forward');
 
     await controller.seek(Duration.zero);
-    await controller.playPrevious();
+    unawaited(controller.playPrevious());
     await _waitFor(() => controller.state.currentTrack?.sourceId == 'it-1',
         reason: 'previous within 3s should move the queue back');
 
@@ -160,7 +163,8 @@ void main() {
     trackRepo.tracks[first.sourceId] = first;
     trackRepo.tracks[second.sourceId] = second;
 
-    await controller.playTrack(first, queue: [first, second]);
+    // just_audio can complete play() only after playback stops or pauses.
+    final playing = controller.playTrack(first, queue: [first, second]);
     await _waitFor(() => controller.state.isPlaying,
         reason: 'playback should start before saving');
     await controller.seek(const Duration(milliseconds: 750));
@@ -171,6 +175,8 @@ void main() {
       reason: 'engine should report the seeked position',
     );
     await controller.saveQueueState();
+    await controller.pause();
+    await playing.timeout(const Duration(seconds: 20));
 
     container.dispose();
     container = createContainer();
