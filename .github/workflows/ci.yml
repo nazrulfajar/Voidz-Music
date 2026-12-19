@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -287,10 +287,10 @@ jobs:
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             adb shell pm grant io.github.nazrulfajar.voidzmusic android.permission.POST_NOTIFICATIONS
-            flutter test integration_test/playback_test.dart -d "$(adb get-serialno)" --reporter expanded
+            timeout 10m flutter test integration_test/playback_test.dart -d "$(adb get-serialno)" --reporter expanded || { adb logcat -d -t 300 AndroidRuntime:E ActivityManager:W '*:S'; exit 1; }
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 50
     defaults:
       run:
