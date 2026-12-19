@@ -2030,6 +2030,12 @@ abstract class AppLocalizations {
   /// **'NOW PLAYING'**
   String get queueNowPlaying;
 
+  /// No description provided for @queuePreviouslyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'EARLIER IN QUEUE'**
+  String get queuePreviouslyPlayed;
+
   /// No description provided for @queueUpNext.
   ///
   /// In en, this message translates to:
