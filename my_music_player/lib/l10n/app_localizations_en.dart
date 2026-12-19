@@ -1242,6 +1242,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueNowPlaying => 'NOW PLAYING';
 
   @override
+  String get queuePreviouslyPlayed => 'EARLIER IN QUEUE';
+
+  @override
   String get queueUpNext => 'UP NEXT';
 
   @override

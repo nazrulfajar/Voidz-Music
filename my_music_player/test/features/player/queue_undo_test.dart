@@ -246,6 +246,25 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('restored queue lists entries before current above now playing',
+      (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c'), _track('d')],
+      currentIndex: 2,
+    );
+
+    expect(find.byKey(const Key('queue-now-playing')), findsOneWidget);
+    expect(find.text('Track d'), findsOneWidget);
+    expect(find.text('Track a').hitTestable(), findsNothing);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+    expect(find.text('Track b').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('queue confirmation stays overflow-free at 200% text scale',
       (tester) async {
     await _pumpQueue(
