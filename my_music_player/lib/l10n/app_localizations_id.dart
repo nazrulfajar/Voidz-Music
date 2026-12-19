@@ -1241,6 +1241,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get queueNowPlaying => 'SEDANG DIPUTAR';
 
   @override
+  String get queuePreviouslyPlayed => 'SEBELUMNYA';
+
+  @override
   String get queueUpNext => 'BERIKUTNYA';
 
   @override
