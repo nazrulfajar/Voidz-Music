@@ -75,12 +75,17 @@ class TrackStreamResolver {
 
   /// Whether [error] means the stream URL expired (HTTP 403).
   ///
-  /// Typed sources win: just_audio reports a [PlayerException] carrying a
-  /// numeric code, and network failures arrive as a [DioException] with a
-  /// response status. The string match is the documented last resort for
-  /// wrapped platform errors that lose their type.
+  /// Android reports a player error category, not an HTTP status. Only
+  /// consult the message for an explicit status if no HTTP code is present.
   bool isExpiredStreamError(Object error) {
-    if (error is PlayerException) return error.code == 403;
+    if (error is PlayerException) {
+      if (error.code >= 100 && error.code <= 599) return error.code == 403;
+      final status = RegExp(
+        r'\b(?:HTTP(?:/\d+(?:\.\d+)?)?|response code|status code)(?:\s+|:\s*)(\d{3})\b',
+        caseSensitive: false,
+      ).firstMatch(error.message ?? '');
+      return status?.group(1) == '403';
+    }
     if (error is DioException) return error.response?.statusCode == 403;
     return error.toString().contains('403');
   }
