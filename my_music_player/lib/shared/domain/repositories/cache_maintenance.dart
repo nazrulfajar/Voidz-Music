@@ -11,7 +11,7 @@ import '../entities/track.dart';
 /// this interface, so there is no second manager; external callers use
 /// this typed contract through `cacheMaintenanceProvider`, bound by
 /// the composition root to the one manager. The manager's
-/// Future<bool> removal remains only for internal eviction.
+/// `Future<bool>` removal remains only for internal eviction.
 ///
 /// A repository failure is returned as the same [Failure]; thrown
 /// cancellation propagates untouched.
