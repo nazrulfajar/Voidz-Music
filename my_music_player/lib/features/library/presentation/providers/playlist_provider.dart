@@ -70,9 +70,9 @@ final libraryTrackTotalProvider = FutureProvider<int>((ref) async {
 /// Derived from provider state only. Reading the providers performs the I/O;
 /// this provider never touches storage during widget `build()`.
 final libraryFirstRunProvider = Provider<bool>((ref) {
-  final playlists = ref.watch(allPlaylistsProvider).valueOrNull;
+  final playlists = ref.watch(allPlaylistsProvider).value;
   if (playlists == null) return false;
-  final deviceSongs = ref.watch(deviceSongsProvider).valueOrNull;
+  final deviceSongs = ref.watch(deviceSongsProvider).value;
   final hasUserPlaylist = playlists.any((playlist) => !playlist.isSystem);
   int systemTrackCount(String name) => playlists
       .where((playlist) => playlist.isSystem && playlist.name == name)

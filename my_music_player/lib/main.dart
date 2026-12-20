@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:isar/isar.dart';
@@ -45,6 +46,8 @@ import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
+import 'features/library/data/mix_history_reader.dart';
+import 'shared/providers/mix_history_provider.dart';
 import 'shared/data/models/play_history_model.dart';
 import 'features/search/data/models/search_history_model.dart';
 import 'features/player/data/repositories/track_repository_impl.dart'
@@ -184,6 +187,9 @@ final cacheStatsOverride = cacheStatsProvider.overrideWith((ref) async {
       .orThrow();
 });
 
+// Keep retry decisions with explicit UI actions and the network layer.
+Duration? manualRetry(int retryCount, Object error) => null;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -316,6 +322,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      retry: manualRetry,
       overrides: [
         ...playbackSeamOverrides,
         silentLyricsPrefetchOverride,
@@ -324,6 +331,7 @@ Future<void> main() async {
         cacheStatsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
+        mixHistoryProvider.overrideWith((ref) => readMixHistory(isar)),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
         addToPlaylistLauncherProvider.overrideWithValue(
           showAddToPlaylistSheet,
@@ -468,7 +476,7 @@ class VoidzApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appSettingsProvider).valueOrNull;
+    final settings = ref.watch(appSettingsProvider).value;
     final languageMode = settings?.appLanguageMode ?? AppLanguageMode.system;
 
     return MaterialApp.router(

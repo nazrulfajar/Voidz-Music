@@ -51,6 +51,24 @@ class MainActivity : AudioServiceActivity() {
                         }.start()
                     }
                 }
+                "queryGenres" -> {
+                    // Args: List<String> sourceId ("local_<mediaId>_<hash>").
+                    // Background query; unsupported API or any error returns {}.
+                    val sourceIds = (call.arguments as? List<*>)
+                        ?.filterIsInstance<String>()
+                        ?.take(100)
+                        ?: emptyList()
+                    Thread {
+                        val genres = try {
+                            queryGenres(sourceIds)
+                        } catch (_: Exception) {
+                            emptyMap<String, String>()
+                        }
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            result.success(genres)
+                        }
+                    }.start()
+                }
                 else -> result.notImplemented()
             }
         }
@@ -122,6 +140,57 @@ class MainActivity : AudioServiceActivity() {
             cursor?.close()
         }
         return list
+    }
+
+    /**
+     * Maps `local_<mediaId>_<hash>` source IDs to their MediaStore genre.
+     *
+     * Genre is a per-file column available on API 30+. Older versions return
+     * an empty map. Missing or "<unknown>" genres are omitted. Uses the
+     * existing audio read permission; no new permission is required.
+     */
+    private fun queryGenres(sourceIds: List<String>): Map<String, String> {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            return emptyMap()
+        }
+        // mediaId -> first requested sourceId; malformed or duplicate IDs skip.
+        val requested = LinkedHashMap<Long, String>()
+        for (sourceId in sourceIds) {
+            val parts = sourceId.split('_')
+            if (parts.size != 3 || parts[0] != "local" || parts[2].toLongOrNull() == null) continue
+            val mediaId = parts[1]
+                .toLongOrNull() ?: continue
+            if (mediaId <= 0) continue
+            requested.putIfAbsent(mediaId, sourceId)
+        }
+        if (requested.isEmpty()) return emptyMap()
+
+        val ids = requested.keys.toList()
+        val selection = "${MediaStore.Audio.Media._ID} IN " +
+            ids.joinToString(prefix = "(", postfix = ")", separator = ",") { "?" }
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.GENRE
+        )
+        val genres = mutableMapOf<String, String>()
+        contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            ids.map { it.toString() }.toTypedArray(),
+            null
+        )?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val genreCol = cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
+            if (genreCol < 0) return@use
+            while (cursor.moveToNext()) {
+                val sourceId = requested[cursor.getLong(idCol)] ?: continue
+                val genre = cursor.getString(genreCol)?.trim()
+                if (genre.isNullOrEmpty() || genre == "<unknown>") continue
+                genres[sourceId] = genre
+            }
+        }
+        return genres
     }
 
     private fun queryArtwork(albumId: Long): ByteArray? {

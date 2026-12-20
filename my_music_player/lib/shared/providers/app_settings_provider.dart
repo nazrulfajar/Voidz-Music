@@ -15,4 +15,4 @@ final appSettingsProvider = StreamProvider<AppSettings>((ref) {
   throw UnimplementedError(
     'appSettingsProvider must be overridden in the composition root',
   );
-});
+}, retry: (retryCount, error) => null);

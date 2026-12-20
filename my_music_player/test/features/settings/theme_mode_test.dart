@@ -73,6 +73,8 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      container.listen(appSettingsProvider, (_, __) {});
+
       await container.read(appSettingsProvider.future);
 
       expect(container.read(themeModeProvider), ThemeMode.light);
@@ -290,7 +292,11 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepositoryImpl(isar));
+      final container = ProviderContainer.test(overrides: [
+        settingsRepositoryProvider
+            .overrideWithValue(SettingsRepositoryImpl(isar)),
+      ]);
+      controller = container.read(settingsControllerProvider);
     });
 
     test('persists light and dark selections', () async {
@@ -418,6 +424,8 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      container.listen(appSettingsProvider, (_, __) {});
+
       await expectLater(
         container.read(appSettingsProvider.future),
         throwsA(
@@ -447,6 +455,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+
+      container.listen(appSettingsProvider, (_, __) {});
 
       await expectLater(
         container.read(appSettingsProvider.future),
@@ -483,8 +493,6 @@ class _RecordingSettingsController extends Fake implements SettingsController {
 
 class _MockSettingsCollection extends Mock
     implements IsarCollection<AppSettingsModel> {}
-
-class _MockRef extends Mock implements Ref {}
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   _FakeSettingsRepository(this._stream);

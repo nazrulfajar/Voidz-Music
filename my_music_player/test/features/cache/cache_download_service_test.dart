@@ -530,7 +530,7 @@ void main() {
         () =>
             container!
                 .read(downloadedTracksProvider)
-                .valueOrNull
+                .value
                 ?.any((t) => t.sourceId == 'a') ??
             false,
         description: 'downloaded tracks to refresh after the cache write',

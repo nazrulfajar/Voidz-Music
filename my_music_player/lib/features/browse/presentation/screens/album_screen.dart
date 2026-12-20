@@ -160,14 +160,14 @@ class AlbumScreen extends ConsumerWidget {
                         runSpacing: AppSpacing.sm,
                         children: [
                           ElevatedButton.icon(
-                            onPressed: () {
-                              if (album.tracks.isNotEmpty) {
-                                ref.read(playbackCommandsProvider).playTrack(
+                            onPressed: album.tracks.isEmpty
+                                ? null
+                                : () => ref
+                                    .read(playbackCommandsProvider)
+                                    .playTrack(
                                       album.tracks.first,
                                       queue: album.tracks,
-                                    );
-                              }
-                            },
+                                    ),
                             icon: Icon(Icons.play_arrow, color: t.onAccent),
                             label: Text(
                               l10n.commonPlay,
@@ -226,13 +226,11 @@ class AlbumScreen extends ConsumerWidget {
                           AppIconButton(
                             icon: Icons.playlist_add,
                             semanticLabel: l10n.browseAddToPlaylist,
-                            onPressed: () {
-                              if (album.tracks.isNotEmpty) {
-                                ref
+                            onPressed: album.tracks.isEmpty
+                                ? null
+                                : () => ref
                                     .read(addToPlaylistLauncherProvider)
-                                    ?.call(context, tracks: album.tracks);
-                              }
-                            },
+                                    ?.call(context, tracks: album.tracks),
                           ),
                         ],
                       ),

@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
@@ -271,23 +272,28 @@ void main() {
       addTearDown(bare.dispose);
       expect(
         () => bare.read(playbackStateProvider),
-        throwsA(isA<UnimplementedError>()),
+        throwsA(isA<ProviderException>()
+            .having((e) => e.exception, 'cause', isA<UnimplementedError>())),
       );
       expect(
         () => bare.read(playbackCommandsProvider),
-        throwsA(isA<UnimplementedError>()),
+        throwsA(isA<ProviderException>()
+            .having((e) => e.exception, 'cause', isA<UnimplementedError>())),
       );
       expect(
         () => bare.read(playbackHeadersProvider),
-        throwsA(isA<UnimplementedError>()),
+        throwsA(isA<ProviderException>()
+            .having((e) => e.exception, 'cause', isA<UnimplementedError>())),
       );
       expect(
         () => bare.read(playbackProgressProvider),
-        throwsA(isA<UnimplementedError>()),
+        throwsA(isA<ProviderException>()
+            .having((e) => e.exception, 'cause', isA<UnimplementedError>())),
       );
       expect(
         () => bare.read(playHistorySinkProvider),
-        throwsA(isA<UnimplementedError>()),
+        throwsA(isA<ProviderException>()
+            .having((e) => e.exception, 'cause', isA<UnimplementedError>())),
       );
     });
   });

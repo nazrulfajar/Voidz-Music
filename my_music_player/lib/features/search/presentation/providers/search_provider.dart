@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../core/network/api_service.dart';
@@ -79,7 +80,7 @@ final searchStateProvider = Provider.autoDispose<SearchState>((ref) {
   final results = ref.watch(searchResultsProvider);
   final limit = ref.watch(searchLimitProvider);
   if (results.isLoading) {
-    final previous = results.valueOrNull;
+    final previous = results.value;
     if (limit > 20 && previous != null && previous.isNotEmpty) {
       return SearchData(previous, isLoadingMore: true);
     }
@@ -89,7 +90,7 @@ final searchStateProvider = Provider.autoDispose<SearchState>((ref) {
     return SearchError(query: query, error: results.error!);
   }
 
-  final items = results.valueOrNull ?? const <Object>[];
+  final items = results.value ?? const <Object>[];
   if (items.isEmpty) {
     return SearchEmpty(query: query);
   }

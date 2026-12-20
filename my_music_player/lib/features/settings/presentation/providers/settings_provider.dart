@@ -14,7 +14,7 @@ import '../../domain/repositories/settings_repository.dart';
 
 /// Theme applied by `MaterialApp`; follows the OS while settings load.
 final themeModeProvider = Provider<ThemeMode>((ref) {
-  final settings = ref.watch(appSettingsProvider).valueOrNull;
+  final settings = ref.watch(appSettingsProvider).value;
   return (settings?.appThemeMode ?? AppThemeMode.system).themeMode;
 });
 
