@@ -45,6 +45,8 @@ import 'features/player/presentation/providers/player_progress_provider.dart';
 import 'features/lyrics/data/models/lyrics_cache_model.dart';
 import 'features/library/data/models/playlist_model.dart';
 import 'features/library/data/models/playlist_track_model.dart';
+import 'features/library/data/mix_history_reader.dart';
+import 'shared/providers/mix_history_provider.dart';
 import 'shared/data/models/play_history_model.dart';
 import 'features/search/data/models/search_history_model.dart';
 import 'features/player/data/repositories/track_repository_impl.dart'
@@ -324,6 +326,7 @@ Future<void> main() async {
         cacheStatsOverride,
         // Inject Isar instance into repository provider
         isarProvider.overrideWithValue(isar),
+        mixHistoryProvider.overrideWith((ref) => readMixHistory(isar)),
         trackRepositoryProvider.overrideWithValue(TrackRepositoryImpl(isar)),
         addToPlaylistLauncherProvider.overrideWithValue(
           showAddToPlaylistSheet,

@@ -6,6 +6,8 @@ import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
+import 'package:my_music_player/features/home/di/genre_providers.dart';
+import 'package:my_music_player/shared/providers/mix_history_provider.dart';
 import 'package:my_music_player/features/home/domain/entities/daily_mix.dart';
 import 'package:my_music_player/features/home/presentation/providers/mood_mix_provider.dart';
 import 'package:my_music_player/shared/providers/track_repository_provider.dart';
@@ -55,6 +57,7 @@ void main() {
     repository = _MockTrackRepository();
     container = ProviderContainer(
       overrides: [
+        mixHistoryProvider.overrideWith((ref) async => []),
         apiServiceProvider.overrideWithValue(api),
         trackRepositoryProvider.overrideWithValue(repository),
       ],
@@ -76,6 +79,44 @@ void main() {
   });
 
   group('moodMixProvider', () {
+    test('shares genre matches and forgets them on history reset', () async {
+      var hasHistory = true;
+      var loads = 0;
+      final scope = ProviderContainer(overrides: [
+        apiServiceProvider.overrideWithValue(api),
+        trackRepositoryProvider.overrideWithValue(repository),
+        mixHistoryProvider.overrideWith((ref) async => [
+              if (hasHistory)
+                (
+                  sourceId: 'a',
+                  playedAt: DateTime.now().subtract(const Duration(hours: 1))
+                ),
+            ]),
+        genreLoaderProvider.overrideWithValue((api, ids) async {
+          loads++;
+          return {'a': 'Jazz', 'b': 'Rock'};
+        }),
+      ]);
+      addTearDown(scope.dispose);
+      when(() => api.search(any(), limit: any(named: 'limit'))).thenAnswer(
+          (_) async => [_result(sourceId: 'b'), _result(sourceId: 'a')]);
+      final focus = moodMixProvider(DailyMixMood.focus);
+      final first = await scope.read(focus.future);
+      expect(first.tracks.first.sourceId, 'a');
+      await scope.read(moodMixProvider(DailyMixMood.relax).future);
+      expect(loads, 1);
+      expect(await scope.read(focus.future), same(first));
+      verify(() => api.search('Focus jazz', limit: 8)).called(1);
+      // Two personalized results leave room for a mood-only fallback.
+      verify(() => api.search('Focus', limit: 8)).called(1);
+      hasHistory = false;
+      scope.invalidate(mixHistoryProvider);
+      await scope.pump();
+      final reset = await scope.read(focus.future);
+      expect(reset.tracks.first.sourceId, 'b');
+      verify(() => api.search('Focus', limit: 8)).called(1);
+    });
+
     test('searches the mood label and keeps at most four artworks', () async {
       final results = [
         _result(sourceId: 't1', thumbnailUrl: 'https://img/1'),
