@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:my_music_player/features/library/data/mix_history_reader.dart';
-import 'package:my_music_player/features/library/data/models/play_history_model.dart';
+import 'package:my_music_player/shared/data/models/play_history_model.dart';
 import 'package:my_music_player/shared/providers/mix_history_provider.dart';
 
 Directory _packageRoot(String name) {

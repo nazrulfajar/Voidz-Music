@@ -4,9 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_service.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/providers/mix_history_provider.dart';
-import '../../../player/di/player_providers.dart';
 import '../../di/genre_providers.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../../domain/genre_profile.dart';

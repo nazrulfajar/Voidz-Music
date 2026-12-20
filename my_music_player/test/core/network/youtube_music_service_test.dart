@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
-import 'package:my_music_player/shared/domain/entities/track.dart';
 
 Map<String, dynamic> flexColumn(List<Map<String, dynamic>> runs) => {
       'musicResponsiveListItemFlexColumnRenderer': {
@@ -113,20 +113,14 @@ void main() {
     final results = service.parseSearchResponse(response, 'songs');
 
     expect(results, hasLength(1));
-    expect(results.first['result_type'], 'song');
-    expect(results.first['source_id'], 'vid1');
-    expect(results.first['title'], 'Song A');
-    expect(results.first['artist'], 'Artist A');
-    expect(results.first['album'], 'Album A');
-    expect(results.first['duration_ms'], 204000);
-    expect(results.first['thumbnail_url'], 'https://x/800.jpg');
-    expect(results.first['source'], 'youtube');
-
-    final track = Track.fromJson(results.first);
+    expect(results.first, isA<SearchSongResult>());
+    final track = (results.first as SearchSongResult).track;
     expect(track.sourceId, 'vid1');
     expect(track.title, 'Song A');
-    expect(track.source.name, 'youtube');
+    expect(track.artist, 'Artist A');
+    expect(track.album, 'Album A');
     expect(track.durationMs, 204000);
+    expect(track.thumbnailUrl, 'https://x/800.jpg');
   });
 
   test('parse search artists/albums/playlists', () {
@@ -174,10 +168,11 @@ void main() {
       },
     };
     final artists = service.parseSearchResponse(artistResponse, 'artists');
-    expect(artists.first['result_type'], 'artist');
-    expect(artists.first['browse_id'], 'UC2');
-    expect(artists.first['name'], 'Artist B');
-    expect(artists.first['subscribers'], '6.2M monthly audience');
+    expect(artists.first, isA<SearchArtistResult>());
+    final artist = (artists.first as SearchArtistResult).summary;
+    expect(artist.browseId, 'UC2');
+    expect(artist.name, 'Artist B');
+    expect(artist.subscribers, '6.2M monthly audience');
 
     final albumResponse = {
       'contents': {
@@ -227,10 +222,11 @@ void main() {
       },
     };
     final albums = service.parseSearchResponse(albumResponse, 'albums');
-    expect(albums.first['result_type'], 'album');
-    expect(albums.first['browse_id'], 'MPRE2');
-    expect(albums.first['artist'], 'Artist B');
-    expect(albums.first['year'], '2024');
+    expect(albums.first, isA<SearchAlbumResult>());
+    final albumSummary = (albums.first as SearchAlbumResult).summary;
+    expect(albumSummary.browseId, 'MPRE2');
+    expect(albumSummary.artist, 'Artist B');
+    expect(albumSummary.year, '2024');
 
     final playlistResponse = {
       'contents': {
@@ -275,9 +271,10 @@ void main() {
     };
     final playlists =
         service.parseSearchResponse(playlistResponse, 'playlists');
-    expect(playlists.first['result_type'], 'playlist');
-    expect(playlists.first['browse_id'], 'VLPL1');
-    expect(playlists.first['author'], 'Author B');
+    expect(playlists.first, isA<SearchPlaylistResult>());
+    expect((playlists.first as SearchPlaylistResult).summary.browseId, 'VLPL1');
+    expect(
+        (playlists.first as SearchPlaylistResult).summary.author, 'Author B');
   });
 
   test('parse album memakai fallback artist dari header', () {
@@ -365,15 +362,15 @@ void main() {
 
     final album = service.parseAlbumResponse(response, 'MPRE3');
 
-    expect(album['browse_id'], 'MPRE3');
-    expect(album['title'], 'Album C');
-    expect(album['artist'], 'Artist C');
-    expect(album['year'], '2022');
-    expect(album['track_count'], 10);
-    expect(album['tracks'], hasLength(1));
-    expect(album['tracks'][0]['artist'], 'Artist C');
-    expect(album['tracks'][0]['album'], 'Album C');
-    expect(album['tracks'][0]['duration_ms'], 245000);
+    expect(album.browseId, 'MPRE3');
+    expect(album.title, 'Album C');
+    expect(album.artist, 'Artist C');
+    expect(album.year, '2022');
+    expect(album.trackCount, 10);
+    expect(album.tracks, hasLength(1));
+    expect(album.tracks.first.artist, 'Artist C');
+    expect(album.tracks.first.album, 'Album C');
+    expect(album.tracks.first.durationMs, 245000);
   });
 
   test('parse up next melewati video seed', () {
@@ -442,9 +439,9 @@ void main() {
     final next = service.parseUpNextResponse(response, 'seed');
 
     expect(next, hasLength(1));
-    expect(next.first['source_id'], 'next1');
-    expect(next.first['title'], 'Next Song');
-    expect(next.first['artist'], 'Next Artist');
-    expect(next.first['duration_ms'], 150000);
+    expect(next.first.sourceId, 'next1');
+    expect(next.first.title, 'Next Song');
+    expect(next.first.artist, 'Next Artist');
+    expect(next.first.durationMs, 150000);
   });
 }

@@ -17,8 +17,7 @@ import '../../../../shared/widgets/app_section_header.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
-import '../../../player/presentation/providers/player_progress_provider.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../providers/home_provider.dart';
 import '../providers/mood_mix_provider.dart';
@@ -40,7 +39,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _playTrack(Track track, List<Track> queue) {
-    ref.read(playerControllerProvider.notifier).playTrack(track, queue: queue);
+    ref.read(playbackCommandsProvider).playTrack(track, queue: queue);
   }
 
   @override
@@ -49,7 +48,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final recentlyPlayedAsync = ref.watch(recentlyPlayedProvider);
-    final playerState = ref.watch(playerControllerProvider);
+    final playerState = ref.watch(playbackStateProvider);
     final isOnline = ref.watch(connectivityProvider).value ?? true;
 
     Future<void> onRefresh() async {
@@ -70,7 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // the whole home screen, the progress bar consumes them itself.
     final isCardFinished = isCardCurrent &&
         ref.watch(
-          playerProgressProvider.select(
+          playbackProgressProvider.select(
             (progress) =>
                 progress.duration > Duration.zero &&
                 progress.position >= progress.duration,
@@ -81,11 +80,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     void onCardTap() {
       if (cardTrack == null) return;
-      final controller = ref.read(playerControllerProvider.notifier);
+      final commands = ref.read(playbackCommandsProvider);
       if (isCardCurrent && !isCardFinished) {
-        controller.togglePlayPause();
+        commands.togglePlayPause();
       } else {
-        controller.playTrack(cardTrack, queue: cardQueue);
+        commands.playTrack(cardTrack, queue: cardQueue);
       }
     }
 
@@ -507,7 +506,7 @@ class _ContinueListeningCard extends StatelessWidget {
                                   ? Consumer(
                                       builder: (context, ref, _) {
                                         final playback =
-                                            ref.watch(playerProgressProvider);
+                                            ref.watch(playbackProgressProvider);
                                         final position = playback.position;
                                         final duration = playback.duration;
                                         final fraction =

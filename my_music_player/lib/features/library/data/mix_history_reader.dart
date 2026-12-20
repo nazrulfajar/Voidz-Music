@@ -2,7 +2,7 @@ import 'package:isar/isar.dart';
 
 import '../../../shared/providers/mix_history_provider.dart';
 import '../../../core/utils/app_logger.dart';
-import 'models/play_history_model.dart';
+import '../../../shared/data/models/play_history_model.dart';
 
 /// How far back mix generation looks for play events.
 const mixHistoryWindowDays = 30;

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
-import '../../data/datasources/audio_player_service.dart';
+import '../../di/player_providers.dart';
 
 final sleepTimerProvider =
     StateNotifierProvider<SleepTimerNotifier, SleepTimerState>((ref) {
@@ -44,7 +43,7 @@ class SleepTimerNotifier extends StateNotifier<SleepTimerState> {
   final Ref _ref;
   Timer? _timer;
   DateTime? _endTime;
-  StreamSubscription<PlayerState>? _completionSub;
+  StreamSubscription<void>? _completionSub;
 
   SleepTimerNotifier(this._ref) : super(SleepTimerState());
 
@@ -64,10 +63,10 @@ class SleepTimerNotifier extends StateNotifier<SleepTimerState> {
         _timer?.cancel();
         _endTime = null;
         state = SleepTimerState();
-        // Premium: pause via controller ( konsisten, saveQueue )
+        // Pause through the audio seam; the queue stays intact.
         try {
           final audioService = _ref.read(audioPlayerServiceProvider);
-          audioService.player.pause();
+          audioService.pauseForSleepTimer();
         } catch (_) {}
       } else {
         state = state.copyWith(remainingTime: remaining);
@@ -86,22 +85,20 @@ class SleepTimerNotifier extends StateNotifier<SleepTimerState> {
 
     try {
       final audioService = _ref.read(audioPlayerServiceProvider);
-      _completionSub =
-          audioService.player.playerStateStream.listen((playerState) {
-        if (playerState.processingState != ProcessingState.completed) return;
-        _handleEndOfTrack(audioService);
+      _completionSub = audioService.playbackCompletedStream.listen((_) {
+        _handleEndOfTrack();
       });
     } catch (_) {}
   }
 
-  Future<void> _handleEndOfTrack(AudioPlayerService audioService) async {
+  Future<void> _handleEndOfTrack() async {
     // Cancel first so a repeated completed event cannot pause twice.
     await _completionSub?.cancel();
     _completionSub = null;
     if (!mounted) return;
     state = SleepTimerState();
     try {
-      await audioService.player.pause();
+      await _ref.read(audioPlayerServiceProvider).pauseForSleepTimer();
     } catch (_) {}
   }
 

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../constants/endpoints.dart';
+import 'browse_dtos.dart';
+import 'up_next_track.dart';
 
 /// Error dari YouTube Music InnerTube.
 class YoutubeMusicException implements Exception {
@@ -48,7 +50,11 @@ class YoutubeMusicService {
   };
 
   /// Cari lagu, artis, album, playlist, atau campuran (top).
-  Future<List<Map<String, dynamic>>> search(
+  ///
+  /// Entries are converted to typed DTOs here; an entry that cannot be
+  /// parsed becomes a [SearchUnparseableResult] placeholder in place, so
+  /// order and count are preserved for callers.
+  Future<List<SearchBrowseResult>> search(
     String query, {
     String filter = 'top',
     int limit = 20,
@@ -69,29 +75,43 @@ class YoutubeMusicService {
       _appendContinuationResults(response, filter, results);
       pages++;
     }
-    return results.take(limit).toList();
+    return results
+        .take(limit)
+        .map((json) => _toBrowseResult(json, filter))
+        .toList();
+  }
+
+  static SearchBrowseResult _toBrowseResult(
+    Map<String, dynamic> json,
+    String filter,
+  ) {
+    try {
+      return SearchBrowseResult.fromJson(json, filter: filter);
+    } catch (_) {
+      return const SearchUnparseableResult();
+    }
   }
 
   /// Detail artis berdasarkan browseId (`UC...`).
-  Future<Map<String, dynamic>> getArtist(String browseId) async {
+  Future<ArtistDetailsDto> getArtist(String browseId) async {
     final response = await _post('browse', {'browseId': browseId});
-    return _parseArtist(response, browseId);
+    return ArtistDetailsDto.fromJson(_parseArtist(response, browseId));
   }
 
   /// Detail album berdasarkan browseId (`MPRE...`).
-  Future<Map<String, dynamic>> getAlbum(String browseId) async {
+  Future<AlbumDetailsDto> getAlbum(String browseId) async {
     final response = await _post('browse', {'browseId': browseId});
-    return _parseAlbum(response, browseId);
+    return AlbumDetailsDto.fromJson(_parseAlbum(response, browseId));
   }
 
   /// Detail playlist berdasarkan browseId (`VL...`).
-  Future<Map<String, dynamic>> getPlaylist(String browseId) async {
+  Future<PlaylistDetailsDto> getPlaylist(String browseId) async {
     final response = await _post('browse', {'browseId': browseId});
-    return _parsePlaylist(response, browseId);
+    return PlaylistDetailsDto.fromJson(_parsePlaylist(response, browseId));
   }
 
   /// Rekomendasi lagu berikutnya untuk sebuah video.
-  Future<List<Map<String, dynamic>>> getUpNext(String videoId) async {
+  Future<List<UpNextTrack>> getUpNext(String videoId) async {
     final response = await _post('next', {
       'videoId': videoId,
       'playlistId': 'RDAMVM$videoId',
@@ -105,7 +125,7 @@ class YoutubeMusicService {
         },
       },
     });
-    return _parseUpNext(response, videoId);
+    return _parseUpNext(response, videoId).map(UpNextTrack.fromJson).toList();
   }
 
   void close() => _client.close(force: true);
@@ -114,38 +134,38 @@ class YoutubeMusicService {
   // Parser entry points (dipakai unit test)
   // ---------------------------------------------------------------------------
 
-  List<Map<String, dynamic>> parseSearchResponse(
+  List<SearchBrowseResult> parseSearchResponse(
     Map<String, dynamic> response,
     String filter,
   ) {
     final results = <Map<String, dynamic>>[];
     _appendSearchResults(response, filter, results);
-    return results;
+    return results.map((json) => _toBrowseResult(json, filter)).toList();
   }
 
-  Map<String, dynamic> parseArtistResponse(
+  ArtistDetailsDto parseArtistResponse(
     Map<String, dynamic> response,
     String browseId,
   ) =>
-      _parseArtist(response, browseId);
+      ArtistDetailsDto.fromJson(_parseArtist(response, browseId));
 
-  Map<String, dynamic> parseAlbumResponse(
+  AlbumDetailsDto parseAlbumResponse(
     Map<String, dynamic> response,
     String browseId,
   ) =>
-      _parseAlbum(response, browseId);
+      AlbumDetailsDto.fromJson(_parseAlbum(response, browseId));
 
-  Map<String, dynamic> parsePlaylistResponse(
+  PlaylistDetailsDto parsePlaylistResponse(
     Map<String, dynamic> response,
     String browseId,
   ) =>
-      _parsePlaylist(response, browseId);
+      PlaylistDetailsDto.fromJson(_parsePlaylist(response, browseId));
 
-  List<Map<String, dynamic>> parseUpNextResponse(
+  List<UpNextTrack> parseUpNextResponse(
     Map<String, dynamic> response,
     String seedVideoId,
   ) =>
-      _parseUpNext(response, seedVideoId);
+      _parseUpNext(response, seedVideoId).map(UpNextTrack.fromJson).toList();
 
   // ---------------------------------------------------------------------------
   // HTTP
