@@ -3,6 +3,9 @@ import 'package:my_music_player/core/constants/enums.dart';
 
 part 'app_settings_model.g.dart';
 
+/// Mutable Isar row. Production reads map it to an explicit immutable
+/// AppSettings snapshot in the repository; test fixtures emit AppSettings
+/// directly, so this row deliberately does not implement AppSettings.
 @collection
 class AppSettingsModel {
   Id id = 1; // Singleton

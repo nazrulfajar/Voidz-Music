@@ -155,6 +155,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCacheCleared => 'Cache cleared';
 
   @override
+  String get settingsCacheClearFailed => 'Couldn\'t clear cache. Try again.';
+
+  @override
   String get settingsSectionAppearance => 'Appearance';
 
   @override

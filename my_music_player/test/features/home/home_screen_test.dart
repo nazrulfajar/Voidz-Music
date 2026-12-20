@@ -16,12 +16,16 @@ import 'package:my_music_player/features/home/presentation/providers/mood_mix_pr
 import 'package:my_music_player/features/home/presentation/screens/daily_mix_screen.dart';
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/repositories/track_repository.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
@@ -74,6 +78,30 @@ class _DynamicPlayerController extends _RecordingPlayerController {
   }
 }
 
+/// Records commands issued through the shared playback seam.
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Track? playedTrack;
+  List<Track>? playedQueue;
+  int togglePlayPauseCalls = 0;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    playedTrack = track;
+    playedQueue = queue;
+  }
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {
+    togglePlayPauseCalls++;
+  }
+
+  @override
+  Future<void> seek(Duration position) async {}
+}
+
 class _RouteStub extends StatelessWidget {
   const _RouteStub(this.label);
 
@@ -105,6 +133,7 @@ void main() {
     List<Track> recentlyPlayed = const <Track>[],
     List<Track> quickPicks = const <Track>[],
     PlayerState? playerState,
+    PlaybackCommands? commands,
     double textScale = 1.0,
     Locale? locale,
   }) async {
@@ -160,6 +189,9 @@ void main() {
                   )
                 : _DynamicPlayerController(ref, playerState),
           ),
+          ...playbackSeamOverrides,
+          if (commands != null)
+            playbackCommandsProvider.overrideWithValue(commands),
           appSettingsProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(
@@ -299,6 +331,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('continue card toggles through shared playback commands',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    final track = _track();
+    await pumpHome(
+      tester,
+      recentlyPlayed: [track],
+      commands: commands,
+      playerState: PlayerState(
+        currentTrack: track,
+        currentQueue: [track],
+        currentIndex: 0,
+        isPlaying: true,
+        duration: const Duration(seconds: 200),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Pause Alpha'));
+    await tester.pump();
+
+    expect(commands.togglePlayPauseCalls, 1);
+  });
+
   testWidgets('continue card follows the current track over recent history',
       (tester) async {
     await pumpHome(
@@ -405,6 +460,7 @@ void main() {
   Future<_RecordingPlayerController> pumpDailyMix(
     WidgetTester tester, {
     required List<Track> tracks,
+    PlaybackCommands? commands,
     double textScale = 1.0,
     Locale? locale,
     bool pending = false,
@@ -449,6 +505,9 @@ void main() {
             controller = _RecordingPlayerController(ref);
             return controller;
           }),
+          ...playbackSeamOverrides,
+          if (commands != null)
+            playbackCommandsProvider.overrideWithValue(commands),
           appSettingsProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(
@@ -500,6 +559,28 @@ void main() {
 
     expect(controller.playedTrack, tracks.first);
     expect(controller.playedQueue, tracks);
+  });
+
+  testWidgets('daily mix plays through shared playback commands',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    final tracks = [_track(), _track(sourceId: 't2', title: 'Beta')];
+
+    await pumpDailyMix(tester, tracks: tracks, commands: commands);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+
+    expect(commands.playedTrack, tracks.first);
+    expect(commands.playedQueue, tracks);
+
+    commands.playedTrack = null;
+    commands.playedQueue = null;
+    await tester.tap(find.text('Play all'));
+    await tester.pump();
+
+    expect(commands.playedTrack, tracks.first);
+    expect(commands.playedQueue, tracks);
   });
 
   testWidgets('empty daily mix offers search and device scan actions',

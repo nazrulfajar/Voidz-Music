@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'Cache cleared'**
   String get settingsCacheCleared;
 
+  /// No description provided for @settingsCacheClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear cache. Try again.'**
+  String get settingsCacheClearFailed;
+
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In en, this message translates to:
