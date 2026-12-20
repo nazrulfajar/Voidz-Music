@@ -17,7 +17,7 @@ class AudioPlayerService implements PlaybackEngine {
   // Transparent 1x1 PNG to hide white largeIcon box (Infinix MediaStyle placeholder)
   static String? transparentArtPath;
   final AudioPlayer _player;
-  ConcatenatingAudioSource? _playlist;
+  bool _playlistStarted = false;
   AudioSession? _session;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _becomingNoisySub;
@@ -70,7 +70,7 @@ class AudioPlayerService implements PlaybackEngine {
 
   @override
   Stream<void> get playbackEventStream =>
-      _player.playbackEventStream.map((_) {});
+      _player.errorStream.map<void>((error) => throw error);
 
   static RepeatMode _repeatFromLoop(LoopMode mode) {
     return RepeatMode.values.firstWhere(
@@ -93,11 +93,12 @@ class AudioPlayerService implements PlaybackEngine {
   @override
   Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
       _player.sequenceStateStream.map((state) {
-        if (state == null) return null;
+        final index = state.currentIndex;
+        if (index == null) return null;
         final tag = state.currentSource?.tag;
         return PlaybackSequenceSnapshot(
           currentSourceId: tag is MediaItem ? tag.id : null,
-          currentIndex: state.currentIndex,
+          currentIndex: index,
           length: state.sequence.length,
         );
       });
@@ -176,13 +177,10 @@ class AudioPlayerService implements PlaybackEngine {
   Future<void> startPlaylist(List<PlaybackSourceHandle> sources,
       {int initialIndex = 0}) async {
     try {
-      _playlist = ConcatenatingAudioSource(
-        children: sources.map((s) => s.source as AudioSource).toList(),
-        useLazyPreparation: true,
-        shuffleOrder: DefaultShuffleOrder(),
-      );
-      await _player.setAudioSource(_playlist!,
-          initialIndex: initialIndex, preload: true);
+      _playlistStarted = true;
+      await _player.setAudioSources(
+          sources.map((s) => s.source as AudioSource).toList(),
+          initialIndex: initialIndex);
     } catch (e) {
       appLogger.d("Error setting audio source: $e");
       rethrow;
@@ -190,14 +188,14 @@ class AudioPlayerService implements PlaybackEngine {
   }
 
   Future<void> appendToPlaylist(AudioSource source) async {
-    if (_playlist != null) {
-      await _playlist!.add(source);
+    if (_playlistStarted) {
+      await _player.addAudioSource(source);
     }
   }
 
   /// Window-audio port: the sequence the upcoming window reads.
   @override
-  int get sequenceLength => _player.sequence?.length ?? 0;
+  int get sequenceLength => _player.sequence.length;
 
   @override
   int get sequenceIndex => _player.currentIndex ?? 0;
@@ -222,25 +220,25 @@ class AudioPlayerService implements PlaybackEngine {
 
   @override
   Future<void> clearUpcoming() async {
-    if (_playlist != null && _player.currentIndex != null) {
+    if (_playlistStarted && _player.currentIndex != null) {
       final nextIdx = _player.currentIndex! + 1;
-      if (nextIdx < _playlist!.length) {
-        await _playlist!.removeRange(nextIdx, _playlist!.length);
+      if (nextIdx < _player.sequence.length) {
+        await _player.removeAudioSourceRange(nextIdx, _player.sequence.length);
       }
     }
   }
 
   @override
   Future<void> moveInPlaylist(int oldIndex, int newIndex) async {
-    if (_playlist != null) {
-      await _playlist!.move(oldIndex, newIndex);
+    if (_playlistStarted) {
+      await _player.moveAudioSource(oldIndex, newIndex);
     }
   }
 
   @override
   Future<void> removeFromPlaylist(int index) async {
-    if (_playlist != null && index >= 0 && index < _playlist!.length) {
-      await _playlist!.removeAt(index);
+    if (_playlistStarted && index >= 0 && index < _player.sequence.length) {
+      await _player.removeAudioSourceAt(index);
     }
   }
 

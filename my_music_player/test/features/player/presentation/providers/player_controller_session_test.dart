@@ -391,13 +391,13 @@ void main() {
       await play;
       await pumpEventQueue();
 
-      audio.player.emitPlaybackError(PlayerException(500, 'server error'));
+      audio.player.emitPlaybackError(PlayerException(500, 'server error', 0));
       await pumpEventQueue();
       expect(api.pendingCount('r'), 0,
           reason: 'a non-403 code must not trigger stream recovery');
       expect(controller.state.error, isA<NetworkFailure>());
 
-      audio.player.emitPlaybackError(PlayerException(403, 'expired'));
+      audio.player.emitPlaybackError(PlayerException(403, 'expired', 0));
       await pumpEventQueue();
       expect(api.pendingCount('r'), 1,
           reason: 'a 403 code triggers exactly one recovery resolve');
@@ -415,13 +415,13 @@ void main() {
       await play;
       await pumpEventQueue();
 
-      audio.player.emitPlaybackError(PlayerException(403, 'expired'));
+      audio.player.emitPlaybackError(PlayerException(403, 'expired', 0));
       await pumpEventQueue();
       expect(api.pendingCount('r'), 1);
       api.complete('r');
       await pumpEventQueue();
 
-      audio.player.emitPlaybackError(PlayerException(403, 'expired again'));
+      audio.player.emitPlaybackError(PlayerException(403, 'expired again', 0));
       await pumpEventQueue();
 
       expect(api.pendingCount('r'), 0,
