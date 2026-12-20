@@ -10,6 +10,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
@@ -217,6 +218,15 @@ class PlaylistScreen extends ConsumerWidget {
                                     BorderRadius.circular(AppRadius.full),
                               ),
                             ),
+                          ),
+                          AppIconButton(
+                            icon: Icons.playlist_add,
+                            semanticLabel: l10n.browseAddToPlaylist,
+                            onPressed: playlist.tracks.isEmpty
+                                ? null
+                                : () => ref
+                                    .read(addToPlaylistLauncherProvider)
+                                    ?.call(context, tracks: playlist.tracks),
                           ),
                         ],
                       ),

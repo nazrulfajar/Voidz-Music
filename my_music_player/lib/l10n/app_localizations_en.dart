@@ -1076,6 +1076,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFooterPlain => 'Lyrics · LRCLIB';
 
   @override
+  String playlistLoadedTracks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count loaded songs',
+      one: '1 loaded song',
+    );
+    return 'Choose a playlist to copy only the $_temp0.';
+  }
+
+  @override
   String get playlistAddSheetTitle => 'Add to Playlist';
 
   @override

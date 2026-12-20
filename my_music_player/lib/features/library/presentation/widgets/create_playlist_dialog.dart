@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/domain/entities/track.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../../domain/failures/playlist_failures.dart';
@@ -18,6 +19,7 @@ void _showNameExists(BuildContext context, String name) {
 Future<String?> showCreatePlaylistDialog(
     BuildContext context, WidgetRef ref) async {
   final controller = TextEditingController();
+  var submitted = false;
   try {
     final name = await showDialog<String>(
       context: context,
@@ -50,8 +52,11 @@ Future<String?> showCreatePlaylistDialog(
             ),
             TextButton(
               onPressed: () {
+                if (submitted) return;
                 final n = controller.text.trim();
-                if (n.isNotEmpty) Navigator.pop(dialogContext, n);
+                if (n.isEmpty) return;
+                submitted = true;
+                Navigator.pop(dialogContext, n);
               },
               child: Text(
                 l10n.playlistCreate,
@@ -92,11 +97,12 @@ Future<String?> showCreatePlaylistDialog(
 Future<void> showCreateAndAddDialog(
   BuildContext context,
   WidgetRef ref,
-  List<dynamic> tracks,
+  List<Track> tracks,
 ) async {
   final controller = TextEditingController();
   final tokens = AppColors.of(context);
   final l10n = AppLocalizations.of(context);
+  var submitted = false;
   try {
     final name = await showDialog<String>(
       context: context,
@@ -129,8 +135,11 @@ Future<void> showCreateAndAddDialog(
             ),
             TextButton(
               onPressed: () {
+                if (submitted) return;
                 final n = controller.text.trim();
-                if (n.isNotEmpty) Navigator.pop(dialogContext, n);
+                if (n.isEmpty) return;
+                submitted = true;
+                Navigator.pop(dialogContext, n);
               },
               child: Text(
                 dialogL10n.playlistCreateAndAdd,
@@ -142,8 +151,9 @@ Future<void> showCreateAndAddDialog(
       },
     );
     if (name == null || name.trim().isEmpty) return;
-    final createResult =
-        await ref.read(playlistRepositoryProvider).createPlaylist(name.trim());
+    if (!context.mounted) return;
+    final repository = ref.read(playlistRepositoryProvider);
+    final createResult = await repository.createPlaylist(name.trim());
     final playlist = createResult.fold<Playlist?>(
       (failure) {
         if (failure is PlaylistNameExistsFailure && context.mounted) {
@@ -154,40 +164,37 @@ Future<void> showCreateAndAddDialog(
       (playlist) => playlist,
     );
     if (playlist == null) return;
-    final addResult = await ref
-        .read(playlistRepositoryProvider)
-        .addTracksToPlaylist(playlist.id!, tracks.cast());
+    final addResult =
+        await repository.addTracksToPlaylist(playlist.id!, tracks);
+    if (!context.mounted) return;
     ref.invalidate(allPlaylistsProvider);
-    if (context.mounted) {
-      final res = addResult.fold((failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
-        return null;
-      }, (value) => value);
-      if (res == null) return;
-      Navigator.pop(context); // close bottom sheet
-      final String msg;
-      if (res.added == 0) {
-        msg = l10n.playlistAlreadyIn(playlist.name);
-      } else if (tracks.length == 1) {
-        msg = l10n.playlistAddedTo(playlist.name);
-      } else {
-        final suffix = res.existed > 0
-            ? ' ${l10n.playlistAlreadyExisted(res.existed)}'
-            : '';
-        msg = '${l10n.playlistAddedMany(res.added, playlist.name)}$suffix';
-      }
+    final res = addResult.fold((failure) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            msg,
-            style: TextStyle(color: tokens.textPrimary),
-          ),
-          backgroundColor: tokens.raised,
-        ),
+        SnackBar(content: Text(failure.message)),
       );
+      return null;
+    }, (value) => value);
+    if (res == null || ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.pop(context); // close bottom sheet
+    final String msg;
+    if (res.added == 0) {
+      msg = l10n.playlistAlreadyIn(playlist.name);
+    } else if (tracks.length == 1) {
+      msg = l10n.playlistAddedTo(playlist.name);
+    } else {
+      final suffix =
+          res.existed > 0 ? ' ${l10n.playlistAlreadyExisted(res.existed)}' : '';
+      msg = '${l10n.playlistAddedMany(res.added, playlist.name)}$suffix';
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: TextStyle(color: tokens.textPrimary),
+        ),
+        backgroundColor: tokens.raised,
+      ),
+    );
   } finally {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     controller.dispose();

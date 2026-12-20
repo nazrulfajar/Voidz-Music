@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/youtube_music_service.dart';
@@ -37,6 +38,173 @@ Map<String, dynamic> thumbnail(List<String> urls) => {
                     'height': (entry.key + 1) * 100,
                   })
               .toList(),
+        },
+      },
+    };
+
+Map<String, dynamic> trackItem(String videoId, String title,
+        {String? artist}) =>
+    {
+      'musicResponsiveListItemRenderer': {
+        'playlistItemData': {'videoId': videoId},
+        'flexColumns': [
+          flexColumn([
+            {'text': title},
+          ]),
+          if (artist != null)
+            flexColumn([
+              {'text': artist},
+            ]),
+        ],
+      },
+    };
+
+Map<String, dynamic> albumBrowse({
+  required List<Map<String, dynamic>> items,
+  String? continuation,
+  Map<String, dynamic>? extraSection,
+}) =>
+    {
+      'contents': {
+        'twoColumnBrowseResultsRenderer': {
+          'tabs': [
+            {
+              'tabRenderer': {
+                'content': {
+                  'sectionListRenderer': {
+                    'contents': [
+                      {
+                        'musicResponsiveHeaderRenderer': {
+                          'title': {
+                            'runs': [
+                              {'text': 'Album C'},
+                            ],
+                          },
+                          'straplineTextOne': {
+                            'runs': [
+                              {'text': 'Artist C'},
+                            ],
+                          },
+                          'subtitle': {
+                            'runs': [
+                              {'text': 'Album'},
+                              {'text': ' • '},
+                              {'text': '2022'},
+                            ],
+                          },
+                          'secondSubtitle': {
+                            'runs': [
+                              {'text': '10 songs'},
+                              {'text': ' • '},
+                              {'text': '40 minutes'},
+                            ],
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          'secondaryContents': {
+            'sectionListRenderer': {
+              'contents': [
+                {
+                  'musicShelfRenderer': {
+                    'contents': items,
+                    if (continuation != null)
+                      'continuations': [
+                        {
+                          'nextContinuationData': {
+                            'continuation': continuation
+                          },
+                        },
+                      ],
+                  },
+                },
+                if (extraSection != null) extraSection,
+              ],
+            },
+          },
+        },
+      },
+    };
+
+Map<String, dynamic> albumContinuation(
+  List<Map<String, dynamic>> items, {
+  String? continuation,
+}) =>
+    {
+      'continuationContents': {
+        'musicShelfContinuation': {
+          'contents': items,
+          if (continuation != null)
+            'continuations': [
+              {
+                'nextContinuationData': {'continuation': continuation},
+              },
+            ],
+        },
+      },
+    };
+
+Map<String, dynamic> playlistBrowse({
+  required List<Map<String, dynamic>> items,
+  String? continuation,
+}) =>
+    {
+      'contents': {
+        'twoColumnBrowseResultsRenderer': {
+          'secondaryContents': {
+            'sectionListRenderer': {
+              'contents': [
+                {
+                  'musicPlaylistShelfRenderer': {
+                    'header': {
+                      'title': {
+                        'runs': [
+                          {'text': 'Playlist C'},
+                        ],
+                      },
+                      'straplineTextOne': {
+                        'runs': [
+                          {'text': 'Author C'},
+                        ],
+                      },
+                    },
+                    'contents': items,
+                    if (continuation != null)
+                      'continuations': [
+                        {
+                          'nextContinuationData': {
+                            'continuation': continuation
+                          },
+                        },
+                      ],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+Map<String, dynamic> playlistContinuation(
+  List<Map<String, dynamic>> items, {
+  String? continuation,
+}) =>
+    {
+      'continuationContents': {
+        'musicPlaylistShelfContinuation': {
+          'contents': items,
+          if (continuation != null)
+            'continuations': [
+              {
+                'nextContinuationData': {'continuation': continuation},
+              },
+            ],
         },
       },
     };
@@ -443,5 +611,191 @@ void main() {
     expect(next.first.title, 'Next Song');
     expect(next.first.artist, 'Next Artist');
     expect(next.first.durationMs, 150000);
+  });
+
+  test('playlist follows inline continuation items and append actions',
+      () async {
+    final playlist = await service.parsePlaylistWithContinuation(
+      playlistBrowse(items: [
+        trackItem('p1', 'P1'),
+        {
+          'continuationItemRenderer': {
+            'continuationEndpoint': {
+              'continuationCommand': {'token': 'next'},
+            },
+          },
+        },
+      ]),
+      'VL1',
+      fetchContinuation: (token) async => {
+        'onResponseReceivedActions': [
+          {
+            'appendContinuationItemsAction': {
+              'continuationItems': [trackItem(token, 'P2')],
+            },
+          },
+        ],
+      },
+    );
+    expect(
+      (playlist['tracks'] as List).map((track) => track['source_id']),
+      ['p1', 'next'],
+    );
+  });
+
+  test('continuation album menjaga urutan track', () async {
+    final fetched = <String>[];
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(items: [trackItem('v1', 'Track 1')], continuation: 'tok1'),
+      'MPRE3',
+      fetchContinuation: (token) async {
+        fetched.add(token);
+        if (token == 'tok1') {
+          return albumContinuation(
+            [trackItem('v2', 'Track 2')],
+            continuation: 'tok2',
+          );
+        }
+        return albumContinuation([trackItem('v3', 'Track 3')]);
+      },
+    );
+
+    expect(fetched, ['tok1', 'tok2']);
+    expect(
+      (album['tracks'] as List).map((track) => track['source_id']),
+      ['v1', 'v2', 'v3'],
+    );
+    expect(album['track_count'], 10);
+  });
+
+  test('continuation album tidak mengulang token yang sama', () async {
+    final fetched = <String>[];
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(items: [trackItem('v1', 'Track 1')], continuation: 'loop'),
+      'MPRE3',
+      fetchContinuation: (token) async {
+        fetched.add(token);
+        return albumContinuation(
+          [trackItem('v2', 'Track 2')],
+          continuation: 'loop',
+        );
+      },
+    );
+
+    expect(fetched, ['loop']);
+    expect(album['tracks'], hasLength(2));
+  });
+
+  test('continuation album berhenti di batas halaman', () async {
+    var calls = 0;
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(items: [trackItem('v0', 'Track 0')], continuation: 'tok0'),
+      'MPRE3',
+      fetchContinuation: (token) async {
+        calls++;
+        return albumContinuation(
+          [trackItem('v$calls', 'Track $calls')],
+          continuation: 'tok$calls',
+        );
+      },
+    );
+
+    expect(calls, YoutubeMusicService.maxContinuationPages);
+    expect(
+      album['tracks'],
+      hasLength(YoutubeMusicService.maxContinuationPages + 1),
+    );
+  });
+
+  test('continuation album gagal memakai hasil yang tersedia', () async {
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(items: [trackItem('v1', 'Track 1')], continuation: 'tok1'),
+      'MPRE3',
+      fetchContinuation: (token) async => throw Exception('offline'),
+    );
+
+    expect(album['tracks'], hasLength(1));
+    expect((album['tracks'] as List).single['source_id'], 'v1');
+  });
+
+  test('a cancelled continuation does not report a partial success', () async {
+    final cancellation = DioException(
+        requestOptions: RequestOptions(path: '/browse'),
+        type: DioExceptionType.cancel);
+    await expectLater(
+        service.parseAlbumWithContinuation(
+          albumBrowse(items: [trackItem('a', 'A')], continuation: 'tok'),
+          'MPRE3',
+          fetchContinuation: (_) async => throw cancellation,
+        ),
+        throwsA(same(cancellation)));
+  });
+
+  test('album tanpa continuation tidak memanggil fetch', () async {
+    var called = false;
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(items: [trackItem('v1', 'Track 1')]),
+      'MPRE3',
+      fetchContinuation: (token) async {
+        called = true;
+        return albumContinuation([]);
+      },
+    );
+
+    expect(called, isFalse);
+    expect(album['tracks'], hasLength(1));
+    expect(album['track_count'], 10);
+  });
+
+  test('continuation di luar shelf track album diabaikan', () async {
+    var called = false;
+    final album = await service.parseAlbumWithContinuation(
+      albumBrowse(
+        items: [trackItem('v1', 'Track 1')],
+        extraSection: {
+          'musicCarouselShelfRenderer': {
+            'continuations': [
+              {
+                'nextContinuationData': {'continuation': 'related'},
+              },
+            ],
+          },
+        },
+      ),
+      'MPRE3',
+      fetchContinuation: (token) async {
+        called = true;
+        return albumContinuation([]);
+      },
+    );
+
+    expect(called, isFalse);
+    expect(album['tracks'], hasLength(1));
+  });
+
+  test('continuation playlist dedup track dan memperbarui track_count',
+      () async {
+    final fetched = <String>[];
+    final playlist = await service.parsePlaylistWithContinuation(
+      playlistBrowse(items: [trackItem('p1', 'P1')], continuation: 'ptok1'),
+      'VLPL1',
+      fetchContinuation: (token) async {
+        fetched.add(token);
+        if (token == 'ptok1') {
+          return playlistContinuation(
+            [trackItem('p2', 'P2'), trackItem('p1', 'P1')],
+            continuation: 'ptok2',
+          );
+        }
+        return playlistContinuation([trackItem('p3', 'P3')]);
+      },
+    );
+
+    expect(fetched, ['ptok1', 'ptok2']);
+    expect(
+      (playlist['tracks'] as List).map((track) => track['source_id']),
+      ['p1', 'p2', 'p3'],
+    );
+    expect(playlist['track_count'], 3);
   });
 }

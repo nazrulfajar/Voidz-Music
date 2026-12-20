@@ -1075,6 +1075,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get lyricsFooterPlain => 'Lirik · LRCLIB';
 
   @override
+  String playlistLoadedTracks(int count) {
+    return 'Pilih playlist untuk menyalin hanya $count lagu yang sudah dimuat.';
+  }
+
+  @override
   String get playlistAddSheetTitle => 'Tambah ke Playlist';
 
   @override

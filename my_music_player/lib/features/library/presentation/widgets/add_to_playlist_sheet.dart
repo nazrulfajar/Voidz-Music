@@ -8,29 +8,54 @@ import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../di/library_providers.dart';
+import '../../domain/entities/playlist.dart';
 import '../providers/playlist_provider.dart';
 import 'create_playlist_dialog.dart';
 
 void showAddToPlaylistSheet(BuildContext context,
     {Track? track, List<Track>? tracks}) {
   assert(track != null || tracks != null);
-  final tracksToAdd = tracks ?? [track!];
+  final tracksToAdd =
+      tracks == null ? [track!] : List<Track>.unmodifiable(tracks);
+  // Nothing to add: do not open a picker that would only say "Already in".
+  if (tracksToAdd.isEmpty) return;
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     useRootNavigator: true, // premium: sheet above shell + miniPlayer
-    builder: (context) => _AddToPlaylistSheet(tracks: tracksToAdd),
+    builder: (context) =>
+        _AddToPlaylistSheet(tracks: tracksToAdd, collection: tracks != null),
   );
 }
 
-class _AddToPlaylistSheet extends ConsumerWidget {
+class _AddToPlaylistSheet extends ConsumerStatefulWidget {
   final List<Track> tracks;
 
-  const _AddToPlaylistSheet({required this.tracks});
+  final bool collection;
+  const _AddToPlaylistSheet({required this.tracks, required this.collection});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AddToPlaylistSheet> createState() =>
+      _AddToPlaylistSheetState();
+}
+
+class _AddToPlaylistSheetState extends ConsumerState<_AddToPlaylistSheet> {
+  bool _busy = false;
+
+  /// Runs [action] once: taps while it is in flight are ignored.
+  Future<void> _runOnce(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
@@ -65,6 +90,15 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
+          if (widget.collection)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                l10n.playlistLoadedTracks(widget.tracks.length),
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: playlistsAsync.when(
@@ -81,8 +115,7 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                           style: TextStyle(color: t.textSecondary)),
                       const SizedBox(height: AppSpacing.md),
                       ElevatedButton.icon(
-                        onPressed: () =>
-                            _showCreatePlaylistDialog(context, ref, tracks),
+                        onPressed: _busy ? null : _createAndAdd,
                         icon: const Icon(Icons.add),
                         label: Text(l10n.playlistCreateNew),
                         style: ElevatedButton.styleFrom(
@@ -94,72 +127,41 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                   );
                 }
 
-                return ListView.builder(
-                  itemCount: customPlaylists.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return ListTile(
-                        leading: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: t.raised,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.add, color: t.textPrimary),
-                        ),
-                        title: Text(l10n.playlistNewTitle,
-                            style: TextStyle(
-                                color: t.textPrimary,
-                                fontWeight: FontWeight.bold)),
-                        onTap: () {
-                          _showCreatePlaylistDialog(context, ref, tracks);
-                        },
-                      );
-                    }
-                    final playlist = customPlaylists[index - 1];
-                    return ListTile(
-                      leading: Icon(Icons.queue_music, color: t.textSecondary),
-                      title: Text(playlist.name),
-                      subtitle: Text(l10n.commonTrackCount(playlist.trackCount),
-                          style: TextStyle(color: t.textSecondary)),
-                      onTap: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final result = await ref
-                            .read(playlistRepositoryProvider)
-                            .addTracksToPlaylist(playlist.id!, tracks);
-                        ref.invalidate(allPlaylistsProvider);
-                        if (!context.mounted) return;
-                        Navigator.pop(context);
-                        final res = result.fold((failure) {
-                          messenger.showSnackBar(SnackBar(
-                              content: Text(failure.message),
-                              backgroundColor: t.raised));
-                          return null;
-                        }, (value) => value);
-                        if (res == null) return;
-                        final String msg;
-                        if (res.added == 0) {
-                          msg = l10n.playlistAlreadyIn(playlist.name);
-                        } else if (tracks.length == 1) {
-                          msg = l10n.playlistAddedTo(playlist.name);
-                        } else {
-                          final suffix = res.existed > 0
-                              ? ' ${l10n.playlistAlreadyExisted(res.existed)}'
-                              : '';
-                          msg = '${l10n.playlistAddedMany(
-                            res.added,
-                            playlist.name,
-                          )}$suffix';
+                return Material(
+                    type: MaterialType.transparency,
+                    child: ListView.builder(
+                      itemCount: customPlaylists.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return ListTile(
+                            leading: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: t.raised,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.add, color: t.textPrimary),
+                            ),
+                            title: Text(l10n.playlistNewTitle,
+                                style: TextStyle(
+                                    color: t.textPrimary,
+                                    fontWeight: FontWeight.bold)),
+                            onTap: _busy ? null : _createAndAdd,
+                          );
                         }
-                        messenger.showSnackBar(SnackBar(
-                            content: Text(msg,
-                                style: TextStyle(color: t.textPrimary)),
-                            backgroundColor: t.raised));
+                        final playlist = customPlaylists[index - 1];
+                        return ListTile(
+                          leading:
+                              Icon(Icons.queue_music, color: t.textSecondary),
+                          title: Text(playlist.name),
+                          subtitle: Text(
+                              l10n.commonTrackCount(playlist.trackCount),
+                              style: TextStyle(color: t.textSecondary)),
+                          onTap: _busy ? null : () => _addTo(playlist),
+                        );
                       },
-                    );
-                  },
-                );
+                    ));
               },
               loading: () => const ShimmerSection(itemCount: 4),
               error: (e, st) => AppErrorState(
@@ -174,9 +176,45 @@ class _AddToPlaylistSheet extends ConsumerWidget {
     );
   }
 
-  void _showCreatePlaylistDialog(
-      BuildContext context, WidgetRef ref, List<Track> tracks) {
-    // Reuse single dialog — tidak duplikat, tidak leak controller
-    showCreateAndAddDialog(context, ref, tracks);
+  Future<void> _addTo(Playlist playlist) {
+    return _runOnce(() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final t = AppColors.of(context);
+      final l10n = AppLocalizations.of(context);
+      final result = await ref
+          .read(playlistRepositoryProvider)
+          .addTracksToPlaylist(playlist.id!, widget.tracks);
+      if (!mounted) return;
+      ref.invalidate(allPlaylistsProvider);
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.pop(context);
+      final res = result.fold((failure) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(failure.message), backgroundColor: t.raised));
+        return null;
+      }, (value) => value);
+      if (res == null) return;
+      final String msg;
+      if (res.added == 0) {
+        msg = l10n.playlistAlreadyIn(playlist.name);
+      } else if (widget.tracks.length == 1) {
+        msg = l10n.playlistAddedTo(playlist.name);
+      } else {
+        final suffix = res.existed > 0
+            ? ' ${l10n.playlistAlreadyExisted(res.existed)}'
+            : '';
+        msg = '${l10n.playlistAddedMany(
+          res.added,
+          playlist.name,
+        )}$suffix';
+      }
+      messenger.showSnackBar(SnackBar(
+          content: Text(msg, style: TextStyle(color: t.textPrimary)),
+          backgroundColor: t.raised));
+    });
+  }
+
+  Future<void> _createAndAdd() {
+    return _runOnce(() => showCreateAndAddDialog(context, ref, widget.tracks));
   }
 }

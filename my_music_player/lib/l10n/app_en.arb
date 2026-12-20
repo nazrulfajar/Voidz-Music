@@ -654,6 +654,8 @@
   "lyricsLoadError": "Lyrics are unavailable right now.",
   "lyricsFooterSynced": "Synced lyrics · LRCLIB",
   "lyricsFooterPlain": "Lyrics · LRCLIB",
+  "playlistLoadedTracks": "Choose a playlist to copy only the {count, plural, =1{1 loaded song} other{{count} loaded songs}}.",
+  "@playlistLoadedTracks": {"placeholders": {"count": {"type": "int"}}},
   "playlistAddSheetTitle": "Add to Playlist",
   "playlistNoneYet": "No custom playlists found.",
   "playlistCreateNew": "Create New Playlist",

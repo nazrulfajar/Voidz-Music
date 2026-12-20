@@ -1772,6 +1772,12 @@ abstract class AppLocalizations {
   /// **'Lyrics · LRCLIB'**
   String get lyricsFooterPlain;
 
+  /// No description provided for @playlistLoadedTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a playlist to copy only the {count, plural, =1{1 loaded song} other{{count} loaded songs}}.'**
+  String playlistLoadedTracks(int count);
+
   /// No description provided for @playlistAddSheetTitle.
   ///
   /// In en, this message translates to:

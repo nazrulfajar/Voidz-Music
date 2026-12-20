@@ -567,8 +567,18 @@ class _PlaylistDetailBody extends ConsumerWidget {
       isSystem: playlist.isSystem,
       onDelete: () => _confirmDelete(context, ref),
     );
+    // System playlists are read-only, but their current list can still be
+    // copied into a user playlist.
+    final copyAll = playlist.isSystem && canPlay
+        ? _CircleAction(
+            icon: Icons.playlist_add,
+            tooltip: l10n.browseAddToPlaylist,
+            onPressed: () => showAddToPlaylistSheet(context, tracks: tracks),
+          )
+        : null;
 
-    if (largeText) {
+    if (largeText ||
+        (copyAll != null && MediaQuery.sizeOf(context).width < 390)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -577,6 +587,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
           Row(
             children: [
               shuffle,
+              if (copyAll != null) ...[
+                const SizedBox(width: AppSpacing.space3),
+                copyAll,
+              ],
               const Spacer(),
               more,
             ],
@@ -590,6 +604,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
         playAll(),
         const SizedBox(width: AppSpacing.space3),
         shuffle,
+        if (copyAll != null) ...[
+          const SizedBox(width: AppSpacing.space3),
+          copyAll,
+        ],
         const Spacer(),
         more,
       ],
