@@ -221,7 +221,8 @@ void main() {
                   )
                 : _DynamicPlayerController(ref, playerState),
           ),
-          ...playbackSeamOverrides,
+          ...playbackSeamOverrides.where((binding) =>
+              (commands == null || binding.origin != playbackCommandsProvider)),
           if (commands != null)
             playbackCommandsProvider.overrideWithValue(commands),
           appSettingsProvider.overrideWith((ref) => const Stream.empty()),
@@ -543,7 +544,8 @@ void main() {
                   artworkUrls: const [],
                 ),
         ),
-        ...playbackSeamOverrides,
+        ...playbackSeamOverrides.where((binding) =>
+            (commands == null || binding.origin != playbackCommandsProvider)),
         if (commands != null)
           playbackCommandsProvider.overrideWithValue(commands),
         addToPlaylistLauncherProvider.overrideWithValue(showAddToPlaylistSheet),

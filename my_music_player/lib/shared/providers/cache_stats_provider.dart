@@ -15,4 +15,4 @@ final cacheStatsProvider = FutureProvider<CacheStats>((ref) {
   throw UnimplementedError(
     'cacheStatsProvider must be overridden in the composition root',
   );
-});
+}, retry: (retryCount, error) => null);

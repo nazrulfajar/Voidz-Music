@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
@@ -96,11 +97,14 @@ void main() {
       expect(
         () => container.read(trackRepositoryProvider),
         throwsA(
-          isA<UnimplementedError>().having(
-            (e) => e.message,
-            'message',
-            contains('must be overridden'),
-          ),
+          isA<ProviderException>().having(
+              (e) => e.exception,
+              'cause',
+              isA<UnimplementedError>().having(
+                (e) => e.message,
+                'message',
+                contains('must be overridden'),
+              )),
         ),
       );
     });
