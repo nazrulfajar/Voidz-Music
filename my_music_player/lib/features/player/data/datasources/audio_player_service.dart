@@ -93,10 +93,12 @@ class AudioPlayerService implements PlaybackEngine {
   @override
   Stream<PlaybackSequenceSnapshot?> get sequenceSnapshotStream =>
       _player.sequenceStateStream.map((state) {
+        final index = state.currentIndex;
+        if (index == null) return null;
         final tag = state.currentSource?.tag;
         return PlaybackSequenceSnapshot(
           currentSourceId: tag is MediaItem ? tag.id : null,
-          currentIndex: state.currentIndex,
+          currentIndex: index,
           length: state.sequence.length,
         );
       });
