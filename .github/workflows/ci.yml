@@ -302,6 +302,8 @@ jobs:
           flutter-version: '3.47.0'
           channel: stable
           cache: true
+      - name: Check iOS startup recovery
+        run: python3 -B ../.github/scripts/test_ios_playback.py
       - name: Select available iPhone simulator
         run: |
           xcodebuild -version
@@ -319,7 +321,7 @@ jobs:
       - run: flutter build ios --no-pub --simulator --debug
       - name: Playback and queue restore
         timeout-minutes: 10
-        run: flutter test --no-pub integration_test/playback_test.dart -d "$SIMULATOR" --reporter expanded
+        run: python3 -B ../.github/scripts/ios_playback.py
       - name: Compile unsigned device app
         if: ${{ !cancelled() }}
         run: flutter build ios --no-pub --release --no-codesign
