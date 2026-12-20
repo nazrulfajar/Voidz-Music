@@ -262,6 +262,18 @@ void main() {
       );
     });
 
+    test('player source errors use an explicit HTTP status when available', () {
+      bool expired(int code, String message) =>
+          resolver.isExpiredStreamError(PlayerException(code, message, 0));
+
+      expect(expired(0, 'Response code: 403'), isTrue);
+      expect(expired(1, 'HTTP/1.1 403 Forbidden'), isTrue);
+      expect(expired(0, 'Source error'), isFalse);
+      expect(expired(0, 'Response code: 1403'), isFalse);
+      expect(expired(0, 'Track 403 failed'), isFalse);
+      expect(expired(500, 'Response code: 403'), isFalse);
+    });
+
     test('typed Dio status wins over its message', () {
       expect(resolver.isExpiredStreamError(dioError(403)), isTrue);
       expect(
