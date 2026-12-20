@@ -9,3 +9,8 @@ final searchHistoryRepositoryProvider =
     Provider<SearchHistoryRepository>((ref) {
   return SearchHistoryRepositoryImpl(ref.watch(isarProvider));
 });
+
+/// Load at most 500 tracks once per typing session.
+final suggestionTracksProvider = FutureProvider.autoDispose((ref) {
+  return readSuggestionTracks(ref.watch(isarProvider));
+});

@@ -347,7 +347,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Search songs, artists...';
 
   @override
-  String get searchHintOffline => 'Search unavailable offline';
+  String get searchHintOffline => 'Local suggestions only';
+
+  @override
+  String searchCompleteQuery(String query) {
+    return 'Complete query: $query';
+  }
 
   @override
   String searchRecentQuerySemantics(String query) {

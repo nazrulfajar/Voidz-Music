@@ -4,9 +4,20 @@ import 'package:isar/isar.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
+import '../../../../shared/data/models/track_model.dart';
 import '../../domain/entities/search_history_entry.dart';
 import '../../domain/repositories/search_history_repository.dart';
 import '../models/search_history_model.dart';
+
+/// One bounded lookup per typing session, independent of the current query.
+Future<List<({String title, String artist})>> readSuggestionTracks(
+    Isar isar) async {
+  final tracks =
+      await isar.trackModels.where().sortByUpdatedAtDesc().limit(500).findAll();
+  return [
+    for (final track in tracks) (title: track.title, artist: track.artist)
+  ];
+}
 
 /// Owns the Isar access for recent search queries.
 class SearchHistoryRepositoryImpl implements SearchHistoryRepository {

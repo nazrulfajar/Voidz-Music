@@ -177,7 +177,9 @@
   "searchBrowseSources": "Browse sources",
   "searchBrowseSourcesSubtitle": "YouTube Music and device songs",
   "searchHint": "Search songs, artists...",
-  "searchHintOffline": "Search unavailable offline",
+  "searchHintOffline": "Local suggestions only",
+  "searchCompleteQuery": "Complete query: {query}",
+  "@searchCompleteQuery": {"placeholders": {"query": {"type": "String"}}},
   "searchRecentQuerySemantics": "Search {query}",
   "@searchRecentQuerySemantics": {
     "placeholders": {
