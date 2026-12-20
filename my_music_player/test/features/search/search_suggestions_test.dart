@@ -421,7 +421,7 @@ void main() {
       await tester.pump();
 
       expect(
-        harness.container.exists(playerControllerProvider),
+        harness.container.read(playerControllerProvider.exists),
         isFalse,
         reason: 'local suggestions must not instantiate the player',
       );

@@ -166,7 +166,10 @@ Future<({_TestPlayerController controller, GoRouter router})> _pumpLyrics(
           controller = _TestPlayerController(ref);
           return controller;
         }),
-        ...playbackSeamOverrides,
+        ...playbackSeamOverrides.where((binding) =>
+            (commands == null || binding.origin != playbackCommandsProvider) &&
+            (progressPosition == null ||
+                binding.origin != playbackProgressProvider)),
         if (commands != null)
           playbackCommandsProvider.overrideWithValue(commands),
         if (progressPosition != null)

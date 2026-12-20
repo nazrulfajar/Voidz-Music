@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:isar/isar.dart';
@@ -186,6 +187,9 @@ final cacheStatsOverride = cacheStatsProvider.overrideWith((ref) async {
       .orThrow();
 });
 
+// Keep retry decisions with explicit UI actions and the network layer.
+Duration? manualRetry(int retryCount, Object error) => null;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -318,6 +322,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      retry: manualRetry,
       overrides: [
         ...playbackSeamOverrides,
         silentLyricsPrefetchOverride,
@@ -471,7 +476,7 @@ class VoidzApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appSettingsProvider).valueOrNull;
+    final settings = ref.watch(appSettingsProvider).value;
     final languageMode = settings?.appLanguageMode ?? AppLanguageMode.system;
 
     return MaterialApp.router(

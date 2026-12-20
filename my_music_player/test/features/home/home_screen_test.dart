@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -220,7 +221,8 @@ void main() {
                   )
                 : _DynamicPlayerController(ref, playerState),
           ),
-          ...playbackSeamOverrides,
+          ...playbackSeamOverrides.where((binding) =>
+              (commands == null || binding.origin != playbackCommandsProvider)),
           if (commands != null)
             playbackCommandsProvider.overrideWithValue(commands),
           appSettingsProvider.overrideWith((ref) => const Stream.empty()),
@@ -542,7 +544,8 @@ void main() {
                   artworkUrls: const [],
                 ),
         ),
-        ...playbackSeamOverrides,
+        ...playbackSeamOverrides.where((binding) =>
+            (commands == null || binding.origin != playbackCommandsProvider)),
         if (commands != null)
           playbackCommandsProvider.overrideWithValue(commands),
         addToPlaylistLauncherProvider.overrideWithValue(showAddToPlaylistSheet),

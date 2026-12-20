@@ -63,6 +63,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      container.listen(appSettingsProvider, (_, __) {});
       expect(await container.read(appSettingsProvider.future), same(snapshot));
       expect(await container.read(appSettingsProvider.future), same(snapshot));
       expect(repository.watchCalls, 1);
@@ -81,6 +82,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+
+      container.listen(appSettingsProvider, (_, __) {});
 
       await expectLater(
         container.read(appSettingsProvider.future),
@@ -104,6 +107,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+
+      container.listen(appSettingsProvider, (_, __) {});
 
       await expectLater(
         container.read(appSettingsProvider.future),

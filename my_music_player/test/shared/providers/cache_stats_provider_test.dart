@@ -137,6 +137,7 @@ void main() {
       final container = _container(repository: repository, fileProbe: probe);
       // Settle the settings stream so the live quota is readable, as in
       // production after the first settings emission.
+      container.listen(appSettingsProvider, (_, __) {});
       await container.read(appSettingsProvider.future);
 
       final stats = await container.read(cacheStatsProvider.future);

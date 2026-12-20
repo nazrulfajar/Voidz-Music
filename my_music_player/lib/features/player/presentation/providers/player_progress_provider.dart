@@ -32,8 +32,8 @@ final playerProgressProvider = Provider<PlayerProgress>((ref) {
   final snapshot = ref.watch(
     playerControllerProvider.select((s) => (s.position, s.duration)),
   );
-  final position = ref.watch(playerPositionProvider).valueOrNull;
-  final duration = ref.watch(playerDurationProvider).valueOrNull;
+  final position = ref.watch(playerPositionProvider).value;
+  final duration = ref.watch(playerDurationProvider).value;
   return PlayerProgress(
     position: position ?? snapshot.$1,
     duration: duration ?? snapshot.$2,

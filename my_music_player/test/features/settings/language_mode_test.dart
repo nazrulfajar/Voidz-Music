@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:my_music_player/features/settings/di/settings_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:isar/isar.dart';
@@ -271,7 +272,11 @@ void main() {
       });
 
       isar = _FakeIsar(collection);
-      controller = SettingsController(_MockRef(), SettingsRepositoryImpl(isar));
+      final container = ProviderContainer.test(overrides: [
+        settingsRepositoryProvider
+            .overrideWithValue(SettingsRepositoryImpl(isar)),
+      ]);
+      controller = container.read(settingsControllerProvider);
     });
 
     test('persists the selected language', () async {
@@ -302,5 +307,3 @@ class _FakeIsar extends Fake implements Isar {
 
 class _MockSettingsCollection extends Mock
     implements IsarCollection<AppSettingsModel> {}
-
-class _MockRef extends Mock implements Ref {}

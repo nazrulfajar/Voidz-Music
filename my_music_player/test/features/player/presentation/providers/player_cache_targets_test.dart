@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
@@ -97,7 +98,9 @@ void main() {
       ],
     );
     final controller = container.read(playerControllerProvider.notifier);
+    container.listen(connectivityProvider, (_, __) {});
     await container.read(connectivityProvider.future);
+    container.listen(appSettingsProvider, (_, __) {});
     await container.read(appSettingsProvider.future);
     return controller;
   }

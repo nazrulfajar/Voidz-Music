@@ -59,7 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       } catch (_) {}
     }
 
-    final recentTracks = recentlyPlayedAsync.valueOrNull ?? const <Track>[];
+    final recentTracks = recentlyPlayedAsync.value ?? const <Track>[];
     final cardTrack = playerState.currentTrack ??
         (recentTracks.isNotEmpty ? recentTracks.first : null);
     final isCardCurrent = cardTrack != null &&
@@ -246,7 +246,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   builder: (context, ref, child) {
                                     final artworkUrls = ref
                                             .watch(moodMixProvider(mood))
-                                            .valueOrNull
+                                            .value
                                             ?.artworkUrls ??
                                         const <String>[];
                                     return MixCard(
@@ -266,7 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.sectionGap),
 
                       // Recently played section
-                      if (recentlyPlayedAsync.valueOrNull?.isNotEmpty ?? true)
+                      if (recentlyPlayedAsync.value?.isNotEmpty ?? true)
                         AppSectionHeader(
                           title: l10n.homeRecentlyPlayed,
                         ),

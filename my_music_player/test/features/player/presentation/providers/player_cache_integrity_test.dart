@@ -97,7 +97,9 @@ void main() {
       ],
     );
     controller = container.read(playerControllerProvider.notifier);
+    container.listen(connectivityProvider, (_, __) {});
     await container.read(connectivityProvider.future);
+    container.listen(appSettingsProvider, (_, __) {});
     await container.read(appSettingsProvider.future);
   }
 

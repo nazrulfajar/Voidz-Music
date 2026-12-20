@@ -50,7 +50,7 @@ class _DeviceSongsScreenState extends ConsumerState<DeviceSongsScreen> {
     final currentSourceId = ref.watch(
       playbackStateProvider.select((state) => state.currentTrack?.sourceId),
     );
-    final tracks = deviceAsync.valueOrNull ?? const <Track>[];
+    final tracks = deviceAsync.value ?? const <Track>[];
     final sections = ref.watch(
       deviceSongsSectionsProvider(
         DeviceSongsSectionsInput(

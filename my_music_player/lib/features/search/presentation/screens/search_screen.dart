@@ -29,8 +29,8 @@ import '../providers/search_provider.dart';
 
 final searchSuggestionSeedsProvider =
     Provider.autoDispose<SearchSuggestionSeeds>((ref) {
-  final stored = ref.watch(suggestionTracksProvider).valueOrNull ?? const [];
-  final queue = ref.exists(playbackStateProvider)
+  final stored = ref.watch(suggestionTracksProvider).value ?? const [];
+  final queue = ref.read(playbackStateProvider.exists)
       ? ref.watch(playbackStateProvider.select((state) => state.currentQueue))
       : const <Track>[];
   return SearchSuggestionSeeds(
@@ -515,7 +515,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     AppLocalizations l10n,
     bool isOnline,
   ) {
-    final history = ref.watch(searchHistoryProvider).valueOrNull ?? const [];
+    final history = ref.watch(searchHistoryProvider).value ?? const [];
     final seeds = ref.watch(searchSuggestionSeedsProvider);
     final suggestions = buildSearchSuggestions(
       query: _searchController.text,

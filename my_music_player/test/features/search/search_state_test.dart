@@ -5,6 +5,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
@@ -20,7 +21,8 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/shared/providers/app_settings_provider.dart';
-import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/main.dart'
+    show manualRetry, playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
 import '../../helpers/pump_app.dart';
@@ -99,6 +101,7 @@ Future<ProviderContainer> _pumpSearchScreen(
       .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
+    retry: manualRetry,
     overrides: [
       ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
@@ -311,6 +314,23 @@ void main() {
 
     expect(find.text('No results found'), findsOneWidget);
     expect(find.textContaining('"nothing"'), findsOneWidget);
+  });
+
+  testWidgets('network failure waits for manual retry', (tester) async {
+    final api = _ControlledSearchApi();
+    final container = await _pumpSearchScreen(tester, api);
+    container.read(searchQueryProvider.notifier).state = 'daft punk';
+    await tester.pump();
+
+    const failure = NetworkFailure('offline');
+    api.failLast(failure);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(api.queries, ['daft punk']);
+    final state = container.read(searchStateProvider);
+    expect(state, isA<SearchError>());
+    expect((state as SearchError).error, same(failure));
   });
 
   testWidgets('error shows human copy, a safe code, and retry keeps the query',

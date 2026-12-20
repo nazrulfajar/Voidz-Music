@@ -31,7 +31,7 @@ class LibraryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppColors.of(context);
     final playlistsAsync = ref.watch(allPlaylistsProvider);
-    final totalTracks = ref.watch(libraryTrackTotalProvider).valueOrNull;
+    final totalTracks = ref.watch(libraryTrackTotalProvider).value;
     final isOnline = ref.watch(connectivityProvider).value ?? true;
 
     return Scaffold(
@@ -130,7 +130,7 @@ class LibraryScreen extends ConsumerWidget {
     if (firstRun) return _buildFirstRun(context, ref);
 
     final deviceSongs = deviceAsync.value ?? const <Track>[];
-    final cacheStats = ref.watch(cacheStatsProvider).valueOrNull;
+    final cacheStats = ref.watch(cacheStatsProvider).value;
     final userPlaylists = playlists.where((p) => !p.isSystem).toList();
 
     final liked = playlists.where((p) => p.name == 'Liked Songs').firstOrNull;
@@ -203,7 +203,7 @@ class LibraryScreen extends ConsumerWidget {
 
   Widget _buildFirstRun(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final permission = ref.watch(devicePermissionStatusProvider).valueOrNull;
+    final permission = ref.watch(devicePermissionStatusProvider).value;
     final scanUnavailable =
         permission == DevicePermissionStatus.permanentlyDenied;
     return AppEmptyState(
