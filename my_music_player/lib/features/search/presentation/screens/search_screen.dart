@@ -1,10 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
+import '../../../../core/network/browse_dtos.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
@@ -12,22 +11,39 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
-import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_section_header.dart';
+import '../../../../shared/widgets/browse_source_card.dart';
 import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../browse/domain/entities/browse_models.dart';
-import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/search_history_repository.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../di/search_providers.dart';
+import '../helpers/search_suggestions.dart';
 import '../providers/search_provider.dart';
+
+final searchSuggestionSeedsProvider =
+    Provider.autoDispose<SearchSuggestionSeeds>((ref) {
+  final stored = ref.watch(suggestionTracksProvider).value ?? const [];
+  final queue = ref.read(playbackStateProvider.exists)
+      ? ref.watch(playbackStateProvider.select((state) => state.currentQueue))
+      : const <Track>[];
+  return SearchSuggestionSeeds(
+    titles: [
+      ...queue.map((track) => track.title),
+      ...stored.map((track) => track.title)
+    ],
+    artists: [
+      ...queue.map((track) => track.artist),
+      ...stored.map((track) => track.artist)
+    ],
+  );
+});
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -89,9 +105,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     ref.read(searchQueryProvider.notifier).state = trimmed;
-    ref.read(searchHistoryRepositoryProvider).add(trimmed).then(
-          (result) => _logHistoryFailure(result),
-        );
+    ref.read(searchHistoryActionsProvider).add(trimmed);
+  }
+
+  /// Submits a suggestion: this is a search, so it may write history once.
+  void _submitSuggestion(String value) {
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    _runSearch(value);
+    // Reselecting the submitted query does not notify the provider listener.
+    setState(() {});
+  }
+
+  /// Completes the draft with a suggestion without searching it.
+  void _completeSuggestion(String value) {
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    _searchFocusNode.requestFocus();
+    setState(() {});
   }
 
   @override
@@ -155,6 +190,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       };
     }
 
+    // The field is the draft; searchQueryProvider is what was submitted.
+    // While the two differ, the draft owns the body so completions are not
+    // hidden behind stale results.
+    final submittedQuery = ref.watch(searchQueryProvider).trim();
+    final draft = _searchController.text.trim();
+    final showSuggestions = draft.isNotEmpty && draft != submittedQuery;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -199,100 +241,103 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 const SizedBox(height: AppSpacing.space2),
                 Expanded(
-                  child: !isOnline
-                      ? _buildOfflineState(l10n)
-                      : switch (searchState) {
-                          SearchIdle() => _buildIdleState(context, ref, t),
-                          SearchLoading() => const ShimmerSection(itemCount: 6),
-                          SearchEmpty(:final query) =>
-                            _buildNoResultsState(query, l10n),
-                          SearchError(:final error) =>
-                            _buildErrorState(error, ref, l10n),
-                          SearchData(
-                            :final items,
-                            :final isLoadingMore,
-                          ) =>
-                            ListView.builder(
-                              controller: _scrollController,
-                              padding: EdgeInsets.fromLTRB(
-                                AppSpacing.space4,
-                                AppSpacing.space2,
-                                AppSpacing.space4,
-                                AppChromeInsets.bottomOf(context),
-                              ),
-                              itemCount: items.length + 2,
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.space2,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            headerLabel().toUpperCase(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall
-                                                ?.copyWith(
-                                                  letterSpacing: 1.1,
-                                                  color: t.textSecondary,
-                                                ),
-                                          ),
+                  child: showSuggestions
+                      ? _buildSuggestions(context, ref, t, l10n, isOnline)
+                      : !isOnline
+                          ? _buildOfflineState(l10n)
+                          : switch (searchState) {
+                              SearchIdle() => _buildIdleState(context, ref, t),
+                              SearchLoading() =>
+                                const ShimmerSection(itemCount: 6),
+                              SearchEmpty(:final query) =>
+                                _buildNoResultsState(query, l10n),
+                              SearchError(:final error) =>
+                                _buildErrorState(error, ref, l10n),
+                              SearchData(
+                                :final items,
+                                :final isLoadingMore,
+                              ) =>
+                                ListView.builder(
+                                  controller: _scrollController,
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.space4,
+                                    AppSpacing.space2,
+                                    AppSpacing.space4,
+                                    AppChromeInsets.bottomOf(context),
+                                  ),
+                                  itemCount: items.length + 2,
+                                  itemBuilder: (context, index) {
+                                    if (index == 0) {
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: AppSpacing.space2,
                                         ),
-                                        const SizedBox(
-                                          width: AppSpacing.space2,
-                                        ),
-                                        Flexible(
-                                          child: Text(
-                                            resultCountLabel(
-                                              items.length,
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                headerLabel().toUpperCase(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      letterSpacing: 1.1,
+                                                      color: t.textSecondary,
+                                                    ),
+                                              ),
                                             ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall
-                                                ?.copyWith(
-                                                  color: t.textSecondary,
+                                            const SizedBox(
+                                              width: AppSpacing.space2,
+                                            ),
+                                            Flexible(
+                                              child: Text(
+                                                resultCountLabel(
+                                                  items.length,
                                                 ),
-                                          ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: t.textSecondary,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                }
-                                if (index == items.length + 1) {
-                                  return isLoadingMore
-                                      ? const Padding(
-                                          padding: EdgeInsets.all(
-                                            AppSpacing.space4,
-                                          ),
-                                          child: Center(
-                                            child: CircularProgressIndicator(),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink();
-                                }
-                                final item = items[index - 1];
-                                final tile = _buildResultTile(
-                                  item,
-                                  currentFilter,
-                                  context,
-                                  t,
-                                  ref,
-                                );
-                                // A result that fails to parse stays visible
-                                // as an honest fallback row instead of
-                                // silently vanishing from the counted list.
-                                return tile ??
-                                    _buildUnparseableTile(context, t, l10n);
-                              },
-                            ),
-                        },
+                                      );
+                                    }
+                                    if (index == items.length + 1) {
+                                      return isLoadingMore
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(
+                                                AppSpacing.space4,
+                                              ),
+                                              child: Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink();
+                                    }
+                                    final item = items[index - 1];
+                                    final tile = _buildResultTile(
+                                      item,
+                                      context,
+                                      t,
+                                      ref,
+                                    );
+                                    // A result that fails to parse stays visible
+                                    // as an honest fallback row instead of
+                                    // silently vanishing from the counted list.
+                                    return tile ??
+                                        _buildUnparseableTile(context, t, l10n);
+                                  },
+                                ),
+                            },
                 ),
               ],
             ),
@@ -302,50 +347,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// One result row, or null when the payload cannot be parsed.
+  /// One result row, or null when the item has no tile (the caller
+  /// renders the unparseable placeholder, keeping the entry counted).
+  /// Dispatch is by item type: the provider only emits [Track]s and
+  /// typed browse results already parsed by `ApiService`.
   Widget? _buildResultTile(
     Object item,
-    String filter,
     BuildContext context,
     AppColorTokens t,
     WidgetRef ref,
   ) {
-    try {
-      switch (filter) {
-        case 'artists':
-          if (item is Map<String, dynamic>) {
-            return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-          }
-        case 'albums':
-          if (item is Map<String, dynamic>) {
-            return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-          }
-        case 'playlists':
-          if (item is Map<String, dynamic>) {
-            return _buildPlaylistTile(PlaylistItem.fromJson(item), context, t);
-          }
-        case 'top':
-          if (item is Map<String, dynamic> && item.containsKey('result_type')) {
-            final type = item['result_type'];
-            if (type == 'artist') {
-              return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-            } else if (type == 'album') {
-              return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-            } else if (type == 'playlist') {
-              return _buildPlaylistTile(
-                  PlaylistItem.fromJson(item), context, t);
-            }
-            return _buildTrackTile(Track.fromJson(item), context, t, ref);
-          }
-        default:
-          if (item is Track) {
-            return _buildTrackTile(item, context, t, ref);
-          }
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
+    return switch (item) {
+      Track track => _buildTrackTile(track, context, t, ref),
+      SearchArtistResult(:final summary) =>
+        _buildArtistTile(summary, context, t),
+      SearchAlbumResult(:final summary) => _buildAlbumTile(summary, context, t),
+      SearchPlaylistResult(:final summary) =>
+        _buildPlaylistTile(summary, context, t),
+      SearchSongResult(:final track) =>
+        _buildTrackTile(Track.fromSearchResult(track), context, t, ref),
+      _ => null,
+    };
   }
 
   /// Honest placeholder for a result the API returned but we cannot parse.
@@ -450,10 +472,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               AppSectionHeader(
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
-                onAction: () => ref
-                    .read(searchHistoryRepositoryProvider)
-                    .clear()
-                    .then((result) => _logHistoryFailure(result)),
+                onAction: () => ref.read(searchHistoryActionsProvider).clear(),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -481,6 +500,105 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+
+  /// Up to six local completions for the current draft.
+  ///
+  /// Everything here is already on the device: history rows and the tracks
+  /// the player knows. Nothing is requested, so there is no response to go
+  /// stale or arrive out of order.
+  Widget _buildSuggestions(
+    BuildContext context,
+    WidgetRef ref,
+    AppColorTokens t,
+    AppLocalizations l10n,
+    bool isOnline,
+  ) {
+    final history = ref.watch(searchHistoryProvider).value ?? const [];
+    final seeds = ref.watch(searchSuggestionSeedsProvider);
+    final suggestions = buildSearchSuggestions(
+      query: _searchController.text,
+      history: history.map((item) => item.query),
+      titles: seeds.titles,
+      artists: seeds.artists,
+    );
+    if (suggestions.isEmpty) {
+      return isOnline
+          ? _buildIdleState(context, ref, t)
+          : _buildOfflineState(l10n);
+    }
+
+    return ListView.builder(
+      key: const ValueKey('search-suggestions'),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.space4,
+        0,
+        AppSpacing.space4,
+        AppChromeInsets.bottomOf(context),
+      ),
+      itemCount: suggestions.length,
+      itemBuilder: (context, index) {
+        return _buildSuggestionRow(suggestions[index], t, l10n, isOnline);
+      },
+    );
+  }
+
+  Widget _buildSuggestionRow(
+    SearchSuggestion suggestion,
+    AppColorTokens t,
+    AppLocalizations l10n,
+    bool isOnline,
+  ) {
+    final icon = switch (suggestion.source) {
+      SearchSuggestionSource.history => Icons.history_rounded,
+      SearchSuggestionSource.trackTitle => Icons.music_note_rounded,
+      SearchSuggestionSource.artist => Icons.person_outline_rounded,
+    };
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        key: ValueKey('search-suggestion-${suggestion.value}'),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => isOnline
+            ? _submitSuggestion(suggestion.value)
+            : _completeSuggestion(suggestion.value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: t.textSecondary),
+              const SizedBox(width: AppSpacing.space3),
+              Expanded(
+                child: Text(
+                  suggestion.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: t.textPrimary,
+                      ),
+                ),
+              ),
+              IconButton(
+                key: ValueKey('search-suggestion-complete-${suggestion.value}'),
+                tooltip: l10n.searchCompleteQuery(suggestion.value),
+                icon: Icon(
+                  Icons.north_west_rounded,
+                  size: 18,
+                  color: t.textSecondary,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                onPressed: () => _completeSuggestion(suggestion.value),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -535,9 +653,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: TextField(
                 focusNode: _searchFocusNode,
                 controller: _searchController,
-                enabled: isOnline,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isOnline ? t.textPrimary : t.textMuted,
+                      color: t.textPrimary,
                     ),
                 decoration: InputDecoration(
                   hintText: isOnline ? l10n.searchHint : l10n.searchHintOffline,
@@ -592,7 +709,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     vertical: AppSpacing.space3,
                   ),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (value) {
+                  if (value.isEmpty) {
+                    _clearSearch();
+                  } else {
+                    setState(() {});
+                  }
+                },
                 onSubmitted: (value) {
                   // Whitespace is not a query: clear it so the hint and the
                   // clear button agree with what a submit would search.
@@ -666,7 +789,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onTap: () =>
                         ref.read(searchQueryProvider.notifier).state = query,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Padding(
                         padding: const EdgeInsets.only(
                           left: AppSpacing.space3,
@@ -674,6 +798,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                         child: Align(
                           alignment: Alignment.centerLeft,
+                          widthFactor: 1,
                           child: Text(
                             query,
                             maxLines: 1,
@@ -706,10 +831,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: () => ref
-                        .read(searchHistoryRepositoryProvider)
-                        .delete(id)
-                        .then((result) => _logHistoryFailure(result)),
+                    onPressed: () =>
+                        ref.read(searchHistoryActionsProvider).delete(id),
                   ),
                 ),
               ),
@@ -721,7 +844,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildArtistTile(
-      ArtistItem artist, BuildContext context, AppColorTokens t) {
+      ArtistSummaryDto artist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       container: true,
@@ -822,7 +945,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildAlbumTile(
-      AlbumItem album, BuildContext context, AppColorTokens t) {
+      AlbumSummaryDto album, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final artist = album.artist == null || album.artist!.isEmpty
         ? l10n.browseUnknownArtist
@@ -907,7 +1030,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildPlaylistTile(
-      PlaylistItem playlist, BuildContext context, AppColorTokens t) {
+      PlaylistSummaryDto playlist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final author = playlist.author ?? l10n.commonUnknown;
     return Semantics(
@@ -960,9 +1083,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   ),
                             ),
                             const SizedBox(height: 2),
+                            // Summary DTO has no count; the converted
+                            // item previously always rendered this 0.
                             Text(
-                              '${l10n.commonPlaylist} • $author • '
-                              '${playlist.itemCount ?? '0'}',
+                              '${l10n.commonPlaylist} • $author • 0',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context)
@@ -993,7 +1117,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Consumer(
       builder: (context, ref, child) {
         final l10n = AppLocalizations.of(context);
-        final playerState = ref.watch(playerControllerProvider);
+        final playerState = ref.watch(playbackStateProvider);
         final isPlaying = playerState.currentTrack?.sourceId == track.sourceId;
 
         return Semantics(
@@ -1014,7 +1138,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   onTap: () {
                     ref
-                        .read(playerControllerProvider.notifier)
+                        .read(playbackCommandsProvider)
                         .playTrack(track, queue: [track]);
                   },
                   child: Container(
@@ -1106,13 +1230,4 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
   }
-}
-
-/// History writes are fire-and-forget: a database failure is logged, never
-/// thrown into the widget tree.
-void _logHistoryFailure(Either<Failure, void> result) {
-  result.fold(
-    (failure) => appLogger.d('Search history write failed: ${failure.message}'),
-    (_) {},
-  );
 }

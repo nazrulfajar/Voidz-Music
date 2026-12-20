@@ -9,16 +9,18 @@ import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_chrome_insets.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/glass_filter_chip.dart';
@@ -46,11 +48,9 @@ const _getLucky = Track(
   source: TrackSource.youtube,
 );
 
-SearchHistoryModel _history(int id, String query) {
-  return SearchHistoryModel()
-    ..id = id
-    ..query = query
-    ..timestamp = DateTime(2026, 11, 3);
+SearchHistoryEntry _history(int id, String query) {
+  return SearchHistoryEntry(
+      id: id, query: query, timestamp: DateTime(2026, 11, 3));
 }
 
 Future<void> _pumpSearch(
@@ -58,7 +58,7 @@ Future<void> _pumpSearch(
   List<dynamic> results = const [],
   String query = '',
   String filter = 'top',
-  List<SearchHistoryModel> history = const [],
+  List<SearchHistoryEntry> history = const [],
   double textScale = 1.0,
   bool disableAnimations = false,
   double chromeBottom = 0,
@@ -69,19 +69,21 @@ Future<void> _pumpSearch(
       .thenAnswer((_) async => const Right(null));
   when(() => historyController.clear())
       .thenAnswer((_) async => const Right(null));
+  when(() => historyController.watch())
+      .thenAnswer((_) => Stream.value(Right(history)));
 
   final container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
       searchQueryProvider.overrideWith((ref) => query),
       searchFilterProvider.overrideWith((ref) => filter),
       searchResultsProvider.overrideWith((ref) async => <Object>[...results]),
-      searchHistoryProvider.overrideWith((ref) => Stream.value(history)),
       searchHistoryRepositoryProvider.overrideWith(
         (ref) => historyController,
       ),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => Stream.value(const AppSettings()),
       ),
       audioPlayerServiceProvider.overrideWithValue(FakeAudioPlayerService()),
       apiServiceProvider.overrideWithValue(FakeApiService()),

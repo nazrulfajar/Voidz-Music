@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/entities/track.dart';
+import '../../../../shared/providers/library_revision_provider.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 
 final playlistTracksProvider = FutureProvider.autoDispose
     .family<List<Track>, Playlist>((ref, playlist) async {
+  ref.watch(libraryRevisionProvider);
   final repo = ref.watch(playlistRepositoryProvider);
 
   if (playlist.isSystem) {

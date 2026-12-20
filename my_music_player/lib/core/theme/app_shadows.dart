@@ -34,7 +34,7 @@ class AppShadows {
     ),
   ];
 
-  /// Glass chrome shadow, light provisional: `0 18 40 #0A10181F` (§0.2).
+  /// Glass chrome shadow, light (device-audited #6): `0 18 40 #0A10181F` (§0.2).
   static const List<BoxShadow> glassChromeLight = [
     BoxShadow(
       color: Color(0x1F0A1018),
