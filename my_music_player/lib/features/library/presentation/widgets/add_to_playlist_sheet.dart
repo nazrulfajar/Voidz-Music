@@ -6,22 +6,17 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
-import '../../../../shared/widgets/collection_playlist_action.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_provider.dart';
 import 'create_playlist_dialog.dart';
 
-final collectionPlaylistBinding =
-    collectionPlaylistActionProvider.overrideWithValue(
-  (context, tracks) => showAddToPlaylistSheet(context, tracks: tracks),
-);
-
 void showAddToPlaylistSheet(BuildContext context,
     {Track? track, List<Track>? tracks}) {
   assert(track != null || tracks != null);
-  final tracksToAdd = tracks ?? [track!];
+  final tracksToAdd =
+      tracks == null ? [track!] : List<Track>.unmodifiable(tracks);
   // Nothing to add: do not open a picker that would only say "Already in".
   if (tracksToAdd.isEmpty) return;
   showModalBottomSheet(

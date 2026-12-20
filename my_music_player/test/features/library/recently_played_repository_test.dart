@@ -7,8 +7,9 @@ import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/errors/repository_guard.dart';
 import 'package:isar/isar.dart';
 import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/features/library/data/models/play_history_model.dart';
+import 'package:my_music_player/shared/data/models/play_history_model.dart';
 import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/recap/data/repositories/recap_repository.dart';
 import 'package:my_music_player/shared/data/models/track_model.dart';
 
 Directory _packageRoot(String name) {
@@ -246,5 +247,22 @@ void main() {
       (failure) => expect(failure, isA<CacheFailure>()),
       (_) => fail('expected a typed failure'),
     );
+  });
+
+  test('shared history rows are readable by library and recap at repo seam',
+      () async {
+    await isar.writeTxn(() async {
+      await isar.trackModels.putAll([track('a'), track('b')]);
+    });
+    await seedHistory('a', now.subtract(const Duration(days: 1)));
+    await seedHistory('a', now.subtract(const Duration(hours: 2)));
+    await seedHistory('b', now.subtract(const Duration(days: 3)));
+
+    expect(await recentIds(), ['a', 'b']);
+
+    final recap = (await RecapRepositoryImpl(isar).getRecap(2026)).orThrow();
+    expect(recap.totalPlays, 3);
+    expect(recap.mostPlayed?.sourceId, 'a');
+    expect(recap.mostPlayedCount, 2);
   });
 }

@@ -7,15 +7,15 @@ import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
-import '../../../../shared/widgets/collection_playlist_action.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/presentation/providers/player_controller.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
 
@@ -56,7 +56,7 @@ class AlbumScreen extends ConsumerWidget {
   ) {
     final t = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final playerState = ref.watch(playerControllerProvider);
+    final playerState = ref.watch(playbackStateProvider);
     final heroHeight = (MediaQuery.sizeOf(context).height * 0.45)
         .clamp(220.0, 350.0)
         .toDouble();
@@ -160,16 +160,11 @@ class AlbumScreen extends ConsumerWidget {
                         runSpacing: AppSpacing.sm,
                         children: [
                           ElevatedButton.icon(
-                            onPressed: () {
-                              if (album.tracks.isNotEmpty) {
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
-                                      album.tracks.first,
-                                      queue: album.tracks,
-                                    );
-                              }
-                            },
+                            onPressed: album.tracks.isEmpty
+                                ? null
+                                : () => ref
+                                    .read(addToPlaylistLauncherProvider)
+                                    ?.call(context, tracks: album.tracks),
                             icon: Icon(Icons.play_arrow, color: t.onAccent),
                             label: Text(
                               l10n.commonPlay,
@@ -197,9 +192,7 @@ class AlbumScreen extends ConsumerWidget {
                               if (album.tracks.isNotEmpty) {
                                 final shuffled = List.of(album.tracks)
                                   ..shuffle();
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       shuffled.first,
                                       queue: shuffled,
                                     );
@@ -230,8 +223,13 @@ class AlbumScreen extends ConsumerWidget {
                           AppIconButton(
                             icon: Icons.playlist_add,
                             semanticLabel: l10n.browseAddToPlaylist,
-                            onPressed: () => showCollectionPlaylistAction(
-                                context, album.tracks),
+                            onPressed: () {
+                              if (album.tracks.isNotEmpty) {
+                                ref
+                                    .read(addToPlaylistLauncherProvider)
+                                    ?.call(context, tracks: album.tracks);
+                              }
+                            },
                           ),
                         ],
                       ),
@@ -250,6 +248,7 @@ class AlbumScreen extends ConsumerWidget {
                 final track = album.tracks[index];
                 final isPlaying =
                     playerState.currentTrack?.sourceId == track.sourceId;
+                final launcher = ref.read(addToPlaylistLauncherProvider);
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space2),
@@ -297,12 +296,14 @@ class AlbumScreen extends ConsumerWidget {
                         trailing: AppTrackOptionsMenu(
                           key:
                               ValueKey('album-track-options-${track.sourceId}'),
-                          track: track,
+                          onAddToPlaylist: launcher == null
+                              ? null
+                              : () => launcher(context, track: track),
                           tooltip: l10n.browseTrackOptions,
                         ),
                         onTap: () {
                           ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(track, queue: album.tracks);
                         },
                       ),

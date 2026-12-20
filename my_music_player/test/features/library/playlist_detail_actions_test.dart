@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/library/di/library_providers.dart';
-import 'package:my_music_player/features/library/presentation/widgets/add_to_playlist_sheet.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_detail_provider.dart';
 import 'package:my_music_player/features/library/presentation/screens/playlist_detail_screen.dart';
@@ -108,7 +108,7 @@ Future<_RecordingPlaylistRepository> _pumpDetail(
     tester,
     PlaylistDetailScreen(playlist: playlist),
     overrides: [
-      collectionPlaylistBinding,
+      ...playbackSeamOverrides,
       playlistRepositoryProvider.overrideWithValue(repo),
       playlistTracksProvider.overrideWith((ref, arg) async => tracks),
       playerControllerProvider

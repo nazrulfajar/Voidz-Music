@@ -13,10 +13,10 @@ import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
-import '../../../../shared/widgets/collection_playlist_action.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/entities/daily_mix.dart';
 import '../providers/mood_mix_provider.dart';
 import '../widgets/mix_card.dart';
@@ -33,7 +33,7 @@ class DailyMixScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final mixAsync = ref.watch(moodMixProvider(mood));
-    final playerState = ref.watch(playerControllerProvider);
+    final playerState = ref.watch(playbackStateProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -115,7 +115,7 @@ class DailyMixScreen extends ConsumerWidget {
                   children: [
                     FilledButton.icon(
                       onPressed: () => ref
-                          .read(playerControllerProvider.notifier)
+                          .read(playbackCommandsProvider)
                           .playTrack(mix.tracks.first, queue: mix.tracks),
                       style: FilledButton.styleFrom(
                         backgroundColor: tokens.accent,
@@ -134,8 +134,11 @@ class DailyMixScreen extends ConsumerWidget {
                     AppIconButton(
                       icon: Icons.playlist_add,
                       semanticLabel: l10n.browseAddToPlaylist,
-                      onPressed: () =>
-                          showCollectionPlaylistAction(context, mix.tracks),
+                      onPressed: mix.tracks.isEmpty
+                          ? null
+                          : () => ref
+                              .read(addToPlaylistLauncherProvider)
+                              ?.call(context, tracks: mix.tracks),
                     ),
                   ],
                 ),
@@ -167,7 +170,7 @@ class DailyMixScreen extends ConsumerWidget {
                         style: theme.textTheme.labelSmall,
                       ),
                       onTap: () => ref
-                          .read(playerControllerProvider.notifier)
+                          .read(playbackCommandsProvider)
                           .playTrack(track, queue: mix.tracks),
                     ),
                   ),

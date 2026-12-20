@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
+import 'package:my_music_player/features/player/presentation/widgets/player_artwork.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 
 import '../../helpers/pump_app.dart';

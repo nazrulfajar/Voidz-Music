@@ -74,6 +74,7 @@
   "settingsClearCacheBody": "This will delete all unpinned downloaded tracks.",
   "settingsClearCacheConfirm": "CLEAR",
   "settingsCacheCleared": "Cache cleared",
+  "settingsCacheClearFailed": "Couldn't clear cache. Try again.",
   "settingsSectionAppearance": "Appearance",
   "settingsTheme": "Theme",
   "settingsThemeSystem": "System",
@@ -761,6 +762,7 @@
     }
   },
   "queueNowPlaying": "NOW PLAYING",
+  "queuePreviouslyPlayed": "EARLIER IN QUEUE",
   "queueUpNext": "UP NEXT",
   "queueDragHint": "Drag to reorder · Swipe to remove",
   "queueDragToReorder": "Drag to reorder",

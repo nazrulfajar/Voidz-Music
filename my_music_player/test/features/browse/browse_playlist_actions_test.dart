@@ -14,6 +14,8 @@ import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -87,7 +89,8 @@ void main() {
         playerControllerProvider.overrideWith(
           (ref) => _StubPlayerController(ref),
         ),
-        collectionPlaylistBinding,
+        ...playbackSeamOverrides,
+        addToPlaylistLauncherProvider.overrideWithValue(showAddToPlaylistSheet),
         allPlaylistsProvider.overrideWith((ref) async => [_target]),
         playlistRepositoryProvider.overrideWithValue(repository),
         ...extra,

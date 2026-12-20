@@ -3,17 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/player/data/models/queue_item_model.dart';
 import 'package:my_music_player/features/player/data/models/queue_state_model.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 
 import '../../helpers/pump_app.dart';
@@ -244,6 +244,25 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Downloaded')), findsWidgets);
     expect(tester.takeException(), isNull);
     semantics.dispose();
+  });
+
+  testWidgets('restored queue lists entries before current above now playing',
+      (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c'), _track('d')],
+      currentIndex: 2,
+    );
+
+    expect(find.byKey(const Key('queue-now-playing')), findsOneWidget);
+    expect(find.text('Track d'), findsOneWidget);
+    expect(find.text('Track a').hitTestable(), findsNothing);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+    expect(find.text('Track b').hitTestable(), findsOneWidget);
   });
 
   testWidgets('queue confirmation stays overflow-free at 200% text scale',
