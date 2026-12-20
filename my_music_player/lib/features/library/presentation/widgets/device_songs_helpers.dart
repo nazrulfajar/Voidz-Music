@@ -42,11 +42,18 @@ String formatFileSize(int? bytes) {
 Map<String, List<Track>> groupTracksByArtist(
   List<Track> tracks,
   AppLocalizations l10n,
+) =>
+    groupTracksByArtistLabel(tracks, l10n.browseUnknownArtist);
+
+/// Label-based core of [groupTracksByArtist] for callers (providers) that
+/// cannot reach an [AppLocalizations] instance.
+Map<String, List<Track>> groupTracksByArtistLabel(
+  List<Track> tracks,
+  String unknownArtistLabel,
 ) {
   final map = <String, List<Track>>{};
   for (final t in tracks) {
-    final key =
-        t.artist.trim().isEmpty ? l10n.browseUnknownArtist : t.artist.trim();
+    final key = t.artist.trim().isEmpty ? unknownArtistLabel : t.artist.trim();
     map.putIfAbsent(key, () => []).add(t);
   }
   return map;
@@ -55,14 +62,27 @@ Map<String, List<Track>> groupTracksByArtist(
 Map<String, List<Track>> groupTracksByAlbum(
   List<Track> tracks,
   AppLocalizations l10n,
+) =>
+    groupTracksByAlbumLabel(
+      tracks,
+      l10n.commonUnknownAlbum,
+      l10n.browseUnknownArtist,
+    );
+
+/// Label-based core of [groupTracksByAlbum] for callers (providers) that
+/// cannot reach an [AppLocalizations] instance.
+Map<String, List<Track>> groupTracksByAlbumLabel(
+  List<Track> tracks,
+  String unknownAlbumLabel,
+  String unknownArtistLabel,
 ) {
   final map = <String, List<Track>>{};
   for (final t in tracks) {
     final album = (t.album == null || t.album!.trim().isEmpty)
-        ? l10n.commonUnknownAlbum
+        ? unknownAlbumLabel
         : t.album!.trim();
     final artist =
-        t.artist.trim().isEmpty ? l10n.browseUnknownArtist : t.artist.trim();
+        t.artist.trim().isEmpty ? unknownArtistLabel : t.artist.trim();
     final key = '$album|||$artist';
     map.putIfAbsent(key, () => []).add(t);
   }

@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/features/cache/data/datasources/local_cache_file_probe.dart';
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
+import 'package:my_music_player/shared/domain/repositories/cache_maintenance.dart';
 
 import '../player/presentation/providers/fakes.dart';
 
@@ -18,13 +20,68 @@ class _FailingUpdateRepository extends FakeTrackRepository {
   }
 }
 
-Track _cachedTrack(String id, String path, {DateTime? lastPlayedAt}) {
+class _FailingUpdateForTrackRepository extends FakeTrackRepository {
+  _FailingUpdateForTrackRepository(this.failingId, this.failure);
+
+  final String failingId;
+  final Failure failure;
+
+  @override
+  Future<Either<Failure, void>> updateTrack(Track track) async {
+    updateTrackCalls++;
+    if (track.sourceId == failingId) return Left(failure);
+    tracks[track.sourceId] = track;
+    return const Right(null);
+  }
+}
+
+class _FailingCachedTracksRepository extends FakeTrackRepository {
+  _FailingCachedTracksRepository(this.failure);
+
+  final Failure failure;
+
+  @override
+  Future<Either<Failure, List<Track>>> getAllCachedTracks() async {
+    return Left(failure);
+  }
+}
+
+class _CancellingUpdateRepository extends FakeTrackRepository {
+  _CancellingUpdateRepository(this.error);
+
+  final Object error;
+
+  @override
+  Future<Either<Failure, void>> updateTrack(Track track) async {
+    throw error;
+  }
+}
+
+class _CancellingCachedTracksRepository extends FakeTrackRepository {
+  _CancellingCachedTracksRepository(this.error);
+
+  final Object error;
+
+  @override
+  Future<Either<Failure, List<Track>>> getAllCachedTracks() async {
+    throw error;
+  }
+}
+
+Track _cachedTrack(
+  String id,
+  String path, {
+  DateTime? lastPlayedAt,
+  bool isPinned = false,
+  TrackSource source = TrackSource.youtube,
+}) {
   return Track(
     sourceId: id,
     title: 'Track $id',
     durationMs: 1000,
-    source: TrackSource.youtube,
+    source: source,
     isCached: true,
+    isPinned: isPinned,
     localAudioPath: path,
     cachedQuality: 'medium',
     lastPlayedAt: lastPlayedAt,
@@ -136,5 +193,135 @@ void main() {
     expect(results.where((removed) => removed).length, 1);
     expect(repo.updateTrackCalls, 1);
     expect(await file.exists(), isFalse);
+  });
+
+  test('clear unpinned removes unpinned and preserves pinned and local',
+      () async {
+    final unpinnedFile = await _writeFile(tempDir, 'unpinned.opus', 400);
+    final pinnedFile = await _writeFile(tempDir, 'pinned.opus', 400);
+    final localFile = await _writeFile(tempDir, 'local.opus', 400);
+    repo.tracks['unpinned'] = _cachedTrack('unpinned', unpinnedFile.path);
+    repo.tracks['pinned'] =
+        _cachedTrack('pinned', pinnedFile.path, isPinned: true);
+    repo.tracks['local'] = _cachedTrack(
+      'local',
+      localFile.path,
+      source: TrackSource.local,
+    );
+
+    final CacheMaintenance manager = CacheManager(
+      repo,
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+    final result = await manager.clearUnpinnedCache();
+
+    expect(result, isA<Right<Failure, void>>());
+    expect(await unpinnedFile.exists(), isFalse);
+    expect(repo.tracks['unpinned']?.isCached, isFalse);
+    expect(await pinnedFile.exists(), isTrue);
+    expect(repo.tracks['pinned']?.isCached, isTrue);
+    expect(await localFile.exists(), isTrue);
+    expect(repo.tracks['local']?.localAudioPath, localFile.path);
+  });
+
+  test('clear unpinned returns the read failure instead of success', () async {
+    const failure = CacheFailure('database closed');
+    final CacheMaintenance manager = CacheManager(
+      _FailingCachedTracksRepository(failure),
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+
+    final result = await manager.clearUnpinnedCache();
+
+    expect(result, isA<Left<Failure, void>>());
+    expect(result.fold((f) => f, (_) => null), same(failure));
+  });
+
+  test('clear unpinned attempts every track and returns the first failure',
+      () async {
+    const failure = CacheFailure('database unavailable for bad');
+    final failing = _FailingUpdateForTrackRepository('bad', failure);
+    final badFile = await _writeFile(tempDir, 'bad.opus', 400);
+    final goodFile = await _writeFile(tempDir, 'good.opus', 400);
+    failing.tracks['bad'] = _cachedTrack('bad', badFile.path);
+    failing.tracks['good'] = _cachedTrack('good', goodFile.path);
+
+    final CacheMaintenance manager = CacheManager(
+      failing,
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+    final result = await manager.clearUnpinnedCache();
+
+    expect(result.fold((f) => f, (_) => null), same(failure));
+    expect(await badFile.exists(), isTrue);
+    expect(failing.tracks['bad']?.isCached, isTrue);
+    expect(await goodFile.exists(), isFalse);
+    expect(failing.tracks['good']?.isCached, isFalse);
+  });
+
+  test('typed removal preserves the database failure and keeps the file',
+      () async {
+    final file = await _writeFile(tempDir, 'track.opus', 400);
+    final track = _cachedTrack('t', file.path);
+    final failing = _FailingUpdateRepository();
+    failing.tracks['t'] = track;
+
+    final CacheMaintenance manager = CacheManager(
+      failing,
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+    final result = await manager.removeCachedTrack(track);
+
+    expect(result, isA<Left<Failure, bool>>());
+    expect(
+      result.fold((f) => f.message, (_) => ''),
+      contains('database unavailable'),
+    );
+    expect(await file.exists(), isTrue);
+    expect(failing.tracks['t']?.isCached, isTrue);
+  });
+
+  test('typed removal propagates cancellation unchanged', () async {
+    final cancel = DioException(
+      requestOptions: RequestOptions(path: '/cache'),
+      type: DioExceptionType.cancel,
+    );
+    final cancelling = _CancellingUpdateRepository(cancel);
+    final file = await _writeFile(tempDir, 'track.opus', 400);
+    final track = _cachedTrack('t', file.path);
+    cancelling.tracks['t'] = track;
+
+    final CacheMaintenance manager = CacheManager(
+      cancelling,
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+
+    await expectLater(
+      manager.removeCachedTrack(track),
+      throwsA(same(cancel)),
+    );
+    expect(await file.exists(), isTrue);
+  });
+
+  test('clear unpinned propagates cancellation unchanged', () async {
+    final cancel = DioException(
+      requestOptions: RequestOptions(path: '/cache'),
+      type: DioExceptionType.cancel,
+    );
+    final CacheMaintenance manager = CacheManager(
+      _CancellingCachedTracksRepository(cancel),
+      maxCacheSizeBytes: () => 1000,
+      fileProbe: const LocalCacheFileProbe(),
+    );
+
+    await expectLater(
+      manager.clearUnpinnedCache(),
+      throwsA(same(cancel)),
+    );
   });
 }

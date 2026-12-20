@@ -9,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 
@@ -32,27 +34,25 @@ class _StubSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
-    return const <Map<String, dynamic>>[];
+    return const <SearchBrowseResult>[];
   }
 }
 
 typedef _RecentHarness = ({
   ProviderContainer container,
   _MockSearchHistoryRepository repository,
-  StreamController<List<SearchHistoryModel>> history,
+  StreamController<List<SearchHistoryEntry>> history,
 });
 
-SearchHistoryModel _history(int id, String query) {
-  return SearchHistoryModel()
-    ..id = id
-    ..query = query
-    ..timestamp = DateTime(2026, 12, 20);
+SearchHistoryEntry _history(int id, String query) {
+  return SearchHistoryEntry(
+      id: id, query: query, timestamp: DateTime(2026, 12, 20));
 }
 
 Finder _chip(int id) => find.byKey(ValueKey('search-recent-glass-$id'));
@@ -74,7 +74,7 @@ Future<_RecentHarness> _pumpRecent(
   when(() => repository.clear()).thenAnswer((_) async => const Right(null));
 
   // Broadcast so a re-listen after the idle section is rebuilt cannot throw.
-  final history = StreamController<List<SearchHistoryModel>>.broadcast();
+  final history = StreamController<List<SearchHistoryEntry>>.broadcast();
   addTearDown(history.close);
 
   final container = ProviderContainer(
@@ -270,7 +270,7 @@ void main() {
     verify(() => harness.repository.clear()).called(1);
     verifyNever(() => harness.repository.delete(any()));
 
-    harness.history.add(const <SearchHistoryModel>[]);
+    harness.history.add(const <SearchHistoryEntry>[]);
     await tester.pumpAndSettle();
 
     expect(find.text('RECENT SEARCHES'), findsNothing);

@@ -1,20 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/app_track_options_menu.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -43,10 +46,14 @@ class _TestPlayerController extends PlayerController {
     state = seed;
   }
 
+  final List<String> launchedTrackIds = [];
   final List<int> removedIndices = [];
   final List<(int, int)> reorders = [];
   final List<int> skippedIndices = [];
   int dismissCalls = 0;
+
+  /// Replaces the visible player state, as a controller transition would.
+  void seed(PlayerState next) => state = next;
 
   @override
   Future<void> skipToQueueItem(int index) async {
@@ -92,6 +99,8 @@ Future<_TestPlayerController> _pumpQueue(
   int currentIndex = 0,
   ThemeMode themeMode = ThemeMode.dark,
   double textScale = 1.0,
+  bool shuffle = false,
+  RepeatMode loopMode = RepeatMode.off,
 }) async {
   final audio = FakeAudioPlayerService();
   final trackRepo = FakeTrackRepository();
@@ -115,6 +124,13 @@ Future<_TestPlayerController> _pumpQueue(
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
+        addToPlaylistLauncherProvider.overrideWithValue((
+          context, {
+          track,
+          tracks,
+        }) {
+          if (track != null) controller.launchedTrackIds.add(track.sourceId);
+        }),
         playerControllerProvider.overrideWith((ref) {
           controller = _TestPlayerController(
             audio,
@@ -126,6 +142,8 @@ Future<_TestPlayerController> _pumpQueue(
               currentTrack: queue.isEmpty ? null : queue[currentIndex],
               currentQueue: queue,
               currentIndex: queue.isEmpty ? -1 : currentIndex,
+              isShuffleEnabled: shuffle,
+              loopMode: loopMode,
             ),
           );
           return controller;
@@ -224,8 +242,8 @@ void main() {
     expect(find.text('Track c'), findsOneWidget);
     expect(find.text('Track d'), findsOneWidget);
     expect(find.text('Track e'), findsOneWidget);
-    expect(find.text('Track a'), findsNothing);
-    expect(find.text('Track b'), findsNothing);
+    expect(find.text('Track a').hitTestable(), findsNothing);
+    expect(find.text('Track b').hitTestable(), findsNothing);
     expect(find.text('Drag to reorder · Swipe to remove'), findsOneWidget);
   });
 
@@ -275,6 +293,20 @@ void main() {
     await tester.drag(find.text('Track c'), const Offset(-400, 0));
     await tester.pumpAndSettle();
 
+    // Swipe asks first, aligned with the clear-queue confirmation.
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removedIndices, isEmpty);
+
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
     expect(controller.removedIndices, [2]);
   });
 
@@ -315,6 +347,13 @@ void main() {
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(find.text('Remove from queue'), findsOneWidget);
 
+      // The bound launcher actually receives the up-next row's track.
+      await tester.tap(find.text('Add to playlist'));
+      await tester.pumpAndSettle();
+      expect(controller.launchedTrackIds, ['b']);
+
+      await tester.tap(find.bySemanticsLabel('Track options').at(1));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Remove from queue'));
       await tester.pumpAndSettle();
 
@@ -373,5 +412,249 @@ void main() {
 
     expect(find.byType(AppEmptyState), findsOneWidget);
     expect(find.text('Queue is empty'), findsOneWidget);
+  });
+
+  testWidgets('previous entries sit above now playing in play order',
+      (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c'), _track('d')],
+      currentIndex: 2,
+    );
+
+    expect(find.byKey(const Key('queue-now-playing')), findsOneWidget);
+    expect(find.text('Track b').hitTestable(), findsNothing);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('queue-previously-played-label')),
+      findsOneWidget,
+    );
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+    expect(find.text('Track b').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Track a')).dy,
+      lessThan(tester.getTopLeft(find.text('Track b')).dy),
+      reason: 'history reads oldest to newest towards the current track',
+    );
+  });
+
+  testWidgets('tapping a previous entry jumps to its backing queue index',
+      (tester) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c')],
+      currentIndex: 2,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Track a'));
+    await tester.pump();
+
+    expect(controller.skippedIndices, [0]);
+
+    // Playback continues at B: A becomes history and B is current.
+    controller.seed(
+      PlayerState(
+        currentTrack: controller.state.currentQueue[1],
+        currentQueue: controller.state.currentQueue,
+        currentIndex: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track b'), findsOneWidget);
+  });
+
+  testWidgets('last track keeps earlier entries as history and hides up next',
+      (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c')],
+      currentIndex: 2,
+    );
+
+    expect(find.text('UP NEXT'), findsNothing);
+    final clear = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Clear'),
+    );
+    expect(clear.onPressed, isNull);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+    expect(find.text('Track b').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('removing a previous entry keeps the current track playing',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final controller = await _pumpQueue(
+        tester,
+        tracks: [_track('a'), _track('b'), _track('c'), _track('d')],
+        currentIndex: 2,
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('queue-previously-played-1')),
+          matching: find.bySemanticsLabel('Track options'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from queue'));
+      await tester.pumpAndSettle();
+
+      expect(controller.removedIndices, [1]);
+      expect(controller.state.currentTrack?.title, 'Track c');
+      expect(controller.state.currentIndex, 1);
+      expect(find.text('Track b'), findsNothing);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('shuffled play order drives history and tap indices',
+      (tester) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('c'), _track('a'), _track('d'), _track('b')],
+      currentIndex: 2,
+      shuffle: true,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track c').hitTestable(), findsOneWidget);
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Track c')).dy,
+      lessThan(tester.getTopLeft(find.text('Track a')).dy),
+    );
+
+    await tester.tap(find.text('Track a'));
+    await tester.pump();
+
+    expect(controller.skippedIndices, [1]);
+  });
+
+  testWidgets('repeat mode keeps a single current row', (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b')],
+      currentIndex: 1,
+      loopMode: RepeatMode.one,
+    );
+
+    expect(find.text('Track b'), findsOneWidget);
+    expect(find.text('Track a').hitTestable(), findsNothing);
+    expect(find.text('UP NEXT'), findsNothing);
+  });
+
+  testWidgets('a new active queue resets the previous section', (tester) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c')],
+      currentIndex: 2,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Track a').hitTestable(), findsOneWidget);
+
+    controller.seed(
+      PlayerState(
+        currentTrack: _track('x'),
+        currentQueue: [_track('x'), _track('y')],
+        currentIndex: 0,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track a'), findsNothing);
+    expect(find.text('Track b'), findsNothing);
+    expect(find.text('Track x'), findsOneWidget);
+    expect(find.text('Track y'), findsOneWidget);
+  });
+
+  testWidgets('duplicate tracks keep distinct history rows', (tester) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('a')],
+      currentIndex: 2,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('queue-previously-played-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('queue-previously-played-1')),
+      findsOneWidget,
+    );
+    expect(find.text('Track a'), findsNWidgets(2));
+
+    await tester.tap(find.text('Track a').first);
+    await tester.pump();
+
+    expect(controller.skippedIndices, [0]);
+  });
+
+  testWidgets('clear upcoming keeps history entries', (tester) async {
+    final controller = await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c'), _track('d')],
+      currentIndex: 2,
+    );
+
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.state.currentQueue.map((track) => track.sourceId),
+      ['a', 'b', 'c'],
+    );
+    expect(controller.state.currentIndex, 2);
+    expect(controller.state.currentTrack?.sourceId, 'c');
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('previous rows stay overflow-free at text scale 2.0',
+      (tester) async {
+    await _pumpQueue(
+      tester,
+      tracks: [_track('a'), _track('b'), _track('c')],
+      currentIndex: 2,
+      textScale: 2.0,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Track b').hitTestable(), findsOneWidget);
   });
 }

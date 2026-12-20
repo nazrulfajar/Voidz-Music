@@ -6,6 +6,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../constants/endpoints.dart';
 import '../utils/app_logger.dart';
+import 'resolved_stream.dart';
 
 final youtubeResolverServiceProvider = Provider<YoutubeResolverService>((ref) {
   final service = YoutubeResolverService();
@@ -48,7 +49,7 @@ class YoutubeResolverService {
   String? _visitorData;
   DateTime? _visitorDataAt;
 
-  Future<Map<String, dynamic>> resolve(
+  Future<ResolvedStream> resolve(
     String sourceId, {
     String quality = 'medium',
   }) async {
@@ -90,7 +91,7 @@ class YoutubeResolverService {
     throw Exception('Gagal resolve stream YouTube: $detail');
   }
 
-  Future<Map<String, dynamic>?> _tryResolve(
+  Future<ResolvedStream?> _tryResolve(
     String videoId,
     YoutubeApiClient client,
     String quality,
@@ -113,18 +114,17 @@ class YoutubeResolverService {
 
       final selected = _selectStream(audioStreams, quality);
       final url = selected.url;
-      return {
-        'source_id': videoId,
-        'stream_url': url.toString(),
-        'expires_at': streamExpiry(url).toIso8601String(),
-        'format': _formatLabel(selected),
-        'bitrate_kbps': selected.bitrate.kiloBitsPerSecond.round(),
-        'file_size_bytes': selected.size.totalBytes,
-        'headers': <String, String>{
+      return ResolvedStream(
+        streamUrl: url.toString(),
+        expiresAt: streamExpiry(url),
+        format: _formatLabel(selected),
+        bitrateKbps: selected.bitrate.kiloBitsPerSecond.round(),
+        fileSizeBytes: selected.size.totalBytes,
+        headers: <String, String>{
           'User-Agent': _userAgentFor(client),
           'Accept-Encoding': 'identity',
         },
-      };
+      );
     } catch (error) {
       errors.add('${_clientLabel(client)}: $error');
       return null;

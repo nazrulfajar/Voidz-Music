@@ -1,18 +1,21 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 import 'package:my_music_player/core/theme/app_glass.dart';
 import 'package:my_music_player/core/theme/app_sizes.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart'
+    show cacheManagerProvider, cacheDownloadServiceProvider;
 import 'package:my_music_player/features/cache/domain/usecases/cache_manager.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
 import 'package:my_music_player/features/library/domain/entities/playlist.dart';
 import 'package:my_music_player/features/library/presentation/providers/downloaded_provider.dart';
 import 'package:my_music_player/features/library/presentation/providers/playlist_detail_provider.dart';
@@ -22,14 +25,16 @@ import 'package:my_music_player/features/library/presentation/screens/downloaded
 import 'package:my_music_player/features/library/presentation/screens/playlist_detail_screen.dart';
 import 'package:my_music_player/features/library/presentation/screens/playlists_screen.dart';
 import 'package:my_music_player/features/library/presentation/screens/recently_played_screen.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/device_songs_provider.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/device_songs_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart'
+    show cacheMaintenanceOverride, playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/glass_surface.dart';
@@ -84,6 +89,8 @@ void main() {
     List<Playlist> playlists = const [],
     List<Track> playlistTracks = const [],
     CacheManager? cacheManager,
+    Stream<AppSettings>? appSettingsStream,
+    void Function()? onDownloadedBuild,
   }) {
     return [
       audioPlayerServiceProvider.overrideWithValue(audio),
@@ -93,14 +100,17 @@ void main() {
         FakeCacheDownloadService(),
       ),
       queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
+      ...playbackSeamOverrides,
+      cacheMaintenanceOverride,
       playlistRepositoryProvider.overrideWithValue(repo),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => appSettingsStream ?? Stream.value(const AppSettings()),
       ),
       deviceSongsProvider.overrideWith((ref) async => device),
-      downloadedTracksProvider.overrideWith(
-        (ref) => pendingDownloaded ?? Future.value(downloaded),
-      ),
+      downloadedTracksProvider.overrideWith((ref) {
+        onDownloadedBuild?.call();
+        return pendingDownloaded ?? Future.value(downloaded);
+      }),
       allPlaylistsProvider.overrideWith((ref) async => playlists),
       playlistTracksProvider.overrideWith(
         (ref, playlist) async => playlistTracks,
@@ -221,6 +231,37 @@ void main() {
     expect(find.byType(BackdropFilter), findsOneWidget);
   });
 
+  testWidgets('downloaded quota follows the live app-settings snapshot',
+      (tester) async {
+    final settings = StreamController<AppSettings>();
+    addTearDown(settings.close);
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [_track('a', cached: true)],
+        appSettingsStream: settings.stream,
+      ),
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // No settings value yet: the canonical AppSettings default quota.
+    expect(find.text('2.0 MB / 1 GB'), findsOneWidget);
+
+    settings.add(const AppSettings(maxCacheSizeBytes: 100 * 1024 * 1024));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('2.0 MB / 100.0 MB'), findsOneWidget);
+
+    settings.add(const AppSettings(maxCacheSizeBytes: 50 * 1024 * 1024));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('2.0 MB / 50.0 MB'), findsOneWidget);
+  });
+
   testWidgets('downloaded app bar is transparent with a unified back button',
       (tester) async {
     await pumpScreen(
@@ -300,7 +341,8 @@ void main() {
     final track = _track('a', cached: true);
     final cache = _MockCacheManager();
     when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
-    when(() => cache.removeTrackFromCache(track)).thenAnswer((_) async => true);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(true));
 
     await pumpScreen(
       tester,
@@ -320,7 +362,95 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
 
-    verify(() => cache.removeTrackFromCache(track)).called(1);
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    verifyNever(() => cache.removeTrackFromCache(track));
+  });
+
+  testWidgets('downloaded removal refreshes only after typed success',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(true));
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    verifyNever(() => cache.removeTrackFromCache(track));
+    expect(builds, greaterThan(1));
+    expect(find.textContaining('update your library'), findsNothing);
+  });
+
+  testWidgets('downloaded removal failure keeps the row and shows error',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track)).thenAnswer(
+      (_) async => const Left(CacheFailure('database unavailable')),
+    );
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    expect(builds, 1);
+    expect(find.textContaining('update your library'), findsOneWidget);
+  });
+
+  testWidgets('downloaded removal not-removed result does not refresh',
+      (tester) async {
+    final track = _track('a', cached: true);
+    final cache = _MockCacheManager();
+    when(() => cache.maxCacheSizeBytes).thenReturn(100 * 1024 * 1024);
+    when(() => cache.removeCachedTrack(track))
+        .thenAnswer((_) async => const Right(false));
+    var builds = 0;
+
+    await pumpScreen(
+      tester,
+      const DownloadedScreen(),
+      overrides: baseOverrides(
+        downloaded: [track],
+        cacheManager: cache,
+        onDownloadedBuild: () => builds++,
+      ),
+    );
+    expect(builds, 1);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    verify(() => cache.removeCachedTrack(track)).called(1);
+    expect(builds, 1);
+    expect(find.textContaining('update your library'), findsNothing);
   });
 
   testWidgets('playlists cards are frosted and never blur', (tester) async {
