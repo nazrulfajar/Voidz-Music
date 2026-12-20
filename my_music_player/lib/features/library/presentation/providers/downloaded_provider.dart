@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/di/player_providers.dart';
+import '../../../../shared/providers/cache_revision_provider.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 
 final downloadedTracksProvider = FutureProvider<List<Track>>((ref) async {
+  // Recompute after each committed cache write. Manual invalidation by
+  // callers (settings clear, library retry) still forces a refresh.
+  ref.watch(cacheRevisionProvider);
   final repo = ref.read(trackRepositoryProvider);
   final result = await repo.getAllCachedTracks();
 

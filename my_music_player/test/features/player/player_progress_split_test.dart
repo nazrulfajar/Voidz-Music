@@ -3,17 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/shared/playback/playback_providers.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_progress_provider.dart';
 import 'package:my_music_player/features/player/presentation/screens/player_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/core/network/api_service.dart';
 
 import '../../helpers/pump_app.dart';
@@ -79,12 +82,15 @@ void main() {
           trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),
           cacheDownloadServiceProvider
               .overrideWithValue(FakeCacheDownloadService()),
+          playbackCacheTargetsProvider.overrideWith(
+            (ref) => ref.read(cacheDownloadServiceProvider),
+          ),
           queueRepositoryProvider.overrideWithValue(FakeQueueRepository()),
           playlistRepositoryProvider
               .overrideWithValue(FakePlaylistRepository()),
           connectivityProvider.overrideWith((ref) => Stream<bool>.value(true)),
           appSettingsProvider.overrideWith(
-            (ref) => const Stream<AppSettingsModel>.empty(),
+            (ref) => const Stream<AppSettings>.empty(),
           ),
         ],
       );
@@ -126,7 +132,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith(
               (ref) => _ProbePlayerController(ref, audio, _state()),
@@ -164,7 +170,7 @@ void main() {
         ProviderScope(
           overrides: [
             appSettingsProvider.overrideWith(
-              (ref) => const Stream<AppSettingsModel>.empty(),
+              (ref) => const Stream<AppSettings>.empty(),
             ),
             playerControllerProvider.overrideWith((ref) {
               controller = _ProbePlayerController(ref, audio, _state());

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -11,12 +12,16 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_list_tile.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
-import '../../data/repositories/track_repository_impl.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
+import '../../../../shared/providers/track_repository_provider.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../providers/player_controller.dart';
 
 class QueueView extends ConsumerWidget {
   const QueueView({super.key});
+
+  /// Anchor for [CustomScrollView.center]: the active track section.
+  static const Key _centerKey = Key('queue-center');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,108 +64,196 @@ class QueueView extends ConsumerWidget {
 
     final hasCurrent = currentIndex >= 0 && currentIndex < queue.length;
     final current = hasCurrent ? queue[currentIndex] : null;
-    final upNextStart = current != null ? currentIndex + 1 : 0;
+    // Play-order prefix, not a played-history log: PlayQueue keeps no history
+    // identity, so entries jumped over still sit before the current one
+    // (TASK-058 B2). It is limited to the active queue, never global history.
+    final previous =
+        hasCurrent ? queue.sublist(0, currentIndex) : const <Track>[];
+    final upNextStart = hasCurrent ? currentIndex + 1 : 0;
     final upNext = queue.sublist(upNextStart);
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.md,
             AppSpacing.lg,
             0,
           ),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              _QueueHeader(
-                count: queue.length,
-                total: queue.fold<Duration>(
-                  Duration.zero,
-                  (sum, track) =>
-                      sum + Duration(milliseconds: track.durationMs),
-                ),
-                onClear: current != null && upNext.isNotEmpty
-                    ? () => _confirmClearUpNext(context, ref)
-                    : null,
-              ),
-              if (current != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                _nowPlayingSectionLabel(context, l10n),
-                const SizedBox(height: AppSpacing.sm),
-                _NowPlayingRow(
-                  track: current,
-                  queueIndex: currentIndex,
-                ),
-              ],
-              if (upNext.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _sectionLabel(context, l10n.queueUpNext),
-                    ),
-                    Text(
-                      l10n.commonSongCount(upNext.length),
-                      style: theme.textTheme.labelMedium,
-                    ),
-                  ],
-                ),
-              ],
-            ]),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          sliver: SliverReorderableList(
-            itemCount: upNext.length,
-            onReorderItem: (oldIndex, newIndex) {
-              ref.read(playerControllerProvider.notifier).reorderQueue(
-                    upNextStart + oldIndex,
-                    upNextStart + newIndex,
-                  );
-            },
-            itemBuilder: (context, index) {
-              final queueIndex = upNextStart + index;
-              return Dismissible(
-                key: ValueKey('${upNext[index].sourceId}_$queueIndex'),
-                direction: DismissDirection.endToStart,
-                background: Container(
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.only(right: AppSpacing.lg),
-                  color: t.raised,
-                  child: Icon(Icons.delete, color: t.textPrimary),
-                ),
-                onDismissed: (_) {
-                  ref
-                      .read(playerControllerProvider.notifier)
-                      .removeFromQueue(queueIndex);
-                },
-                child: _UpNextRow(
-                  track: upNext[index],
-                  queueIndex: queueIndex,
-                  localIndex: index,
-                ),
-              );
-            },
-          ),
-        ),
-        if (upNext.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.xl,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              child: Text(
-                l10n.queueDragHint,
-                style: theme.textTheme.labelSmall,
-              ),
+          child: _QueueHeader(
+            count: queue.length,
+            total: queue.fold<Duration>(
+              Duration.zero,
+              (sum, track) => sum + Duration(milliseconds: track.durationMs),
             ),
+            onClear: current != null && upNext.isNotEmpty
+                ? () => _confirmClearUpNext(context, ref)
+                : null,
           ),
+        ),
+        Expanded(
+          child: CustomScrollView(
+            // The active track is the anchor: history sits at negative
+            // offsets and is built only when the user scrolls up.
+            center: hasCurrent ? _centerKey : null,
+            // No off-screen prefetch, so a long history costs nothing until
+            // it is revealed.
+            scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+            slivers: [
+              if (hasCurrent && previous.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _previousEntry(
+                        context,
+                        l10n,
+                        previous,
+                        index,
+                      ),
+                      childCount: previous.length + 1,
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                key: hasCurrent ? _centerKey : null,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  0,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    if (current != null) ...[
+                      _nowPlayingSectionLabel(context, l10n),
+                      const SizedBox(height: AppSpacing.sm),
+                      _NowPlayingRow(
+                        track: current,
+                        queueIndex: currentIndex,
+                      ),
+                    ],
+                    if (upNext.isNotEmpty) ...[
+                      if (current != null)
+                        const SizedBox(height: AppSpacing.lg),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _sectionLabel(context, l10n.queueUpNext),
+                          ),
+                          Text(
+                            l10n.commonSongCount(upNext.length),
+                            style: theme.textTheme.labelMedium,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                ),
+                sliver: SliverReorderableList(
+                  itemCount: upNext.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    ref.read(playerControllerProvider.notifier).reorderQueue(
+                          upNextStart + oldIndex,
+                          upNextStart + newIndex,
+                        );
+                  },
+                  itemBuilder: (context, index) {
+                    final queueIndex = upNextStart + index;
+                    return Dismissible(
+                      key: ValueKey(
+                        '${upNext[index].sourceId}_$queueIndex',
+                      ),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(
+                          right: AppSpacing.lg,
+                        ),
+                        color: t.raised,
+                        child: Icon(Icons.delete, color: t.textPrimary),
+                      ),
+                      confirmDismiss: (direction) async {
+                        final confirmed = await _showQueueConfirmDialog(
+                          context,
+                          l10n.queueClearBody(1),
+                        );
+                        return confirmed == true;
+                      },
+                      onDismissed: (_) {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .removeFromQueue(queueIndex);
+                      },
+                      child: _UpNextRow(
+                        track: upNext[index],
+                        queueIndex: queueIndex,
+                        localIndex: index,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (upNext.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    child: Text(
+                      l10n.queueDragHint,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+
+  /// One child of the history sliver.
+  ///
+  /// Slivers before [CustomScrollView.center] grow upwards, so child 0 is
+  /// the entry closest to the active track and the section label is last.
+  Widget _previousEntry(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<Track> previous,
+    int index,
+  ) {
+    if (index == previous.length) {
+      return Padding(
+        padding: const EdgeInsets.only(
+          top: AppSpacing.sm,
+          bottom: AppSpacing.xs,
+        ),
+        child: KeyedSubtree(
+          key: const Key('queue-previously-played-label'),
+          child: _sectionLabel(context, l10n.queuePreviouslyPlayed),
+        ),
+      );
+    }
+    final queueIndex = previous.length - 1 - index;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: _PreviouslyPlayedRow(
+        track: previous[queueIndex],
+        queueIndex: queueIndex,
+      ),
     );
   }
 
@@ -174,42 +267,11 @@ class QueueView extends ConsumerWidget {
       return;
     }
     final upNext = state.currentQueue.sublist(currentIndex + 1);
-    final tokens = AppColors.of(context);
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final count = upNext.length;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: tokens.raised,
-        title: Text(
-          l10n.queueClearTitle,
-          style:
-              theme.textTheme.titleMedium?.copyWith(color: tokens.textPrimary),
-        ),
-        content: Text(
-          l10n.queueClearBody(count),
-          style:
-              theme.textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              l10n.commonCancelAction,
-              style: TextStyle(color: tokens.textSecondary),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.delete_outline, size: 18),
-            label: Text(
-              l10n.queueClear,
-              style: TextStyle(color: tokens.textPrimary),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await _showQueueConfirmDialog(
+      context,
+      l10n.queueClearBody(count),
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -237,6 +299,47 @@ class QueueView extends ConsumerWidget {
             controller.addAllToQueue(snapshot);
           },
         ),
+      ),
+    );
+  }
+
+  /// Shared confirmation for destructive queue actions (clear up-next and
+  /// swipe-to-remove), so both ask with the same localized copy and tokens.
+  Future<bool?> _showQueueConfirmDialog(BuildContext context, String body) {
+    final tokens = AppColors.of(context);
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tokens.raised,
+        title: Text(
+          l10n.queueClearTitle,
+          style:
+              theme.textTheme.titleMedium?.copyWith(color: tokens.textPrimary),
+        ),
+        content: Text(
+          body,
+          style:
+              theme.textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              l10n.commonCancelAction,
+              style: TextStyle(color: tokens.textSecondary),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(
+              l10n.queueClear,
+              style: TextStyle(color: tokens.textPrimary),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -391,6 +494,54 @@ class _NowPlayingRow extends ConsumerWidget {
   }
 }
 
+class _PreviouslyPlayedRow extends ConsumerWidget {
+  const _PreviouslyPlayedRow({
+    required this.track,
+    required this.queueIndex,
+  });
+
+  final Track track;
+  final int queueIndex;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GlassSurface.card(
+      key: Key('queue-previously-played-$queueIndex'),
+      // History rows scroll; frosted material keeps them blur-free.
+      quality: GlassQuality.frosted,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: AppTrackTile(
+        title: track.title,
+        subtitle: track.artist,
+        localThumbnailPath: track.localThumbnailPath,
+        thumbnailUrl: track.thumbnailUrl,
+        isCached: track.isCached,
+        artworkKey: Key('queue-previously-played-artwork-$queueIndex'),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatClockDuration(
+                Duration(milliseconds: track.durationMs),
+              ),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            _TrackOptions(track: track, queueIndex: queueIndex),
+          ],
+        ),
+        onTap: () {
+          ref
+              .read(playerControllerProvider.notifier)
+              .skipToQueueItem(queueIndex);
+        },
+      ),
+    );
+  }
+}
+
 class _UpNextRow extends ConsumerWidget {
   const _UpNextRow({
     required this.track,
@@ -473,8 +624,10 @@ class _TrackOptions extends ConsumerWidget {
     final isPlaying =
         ref.read(playerControllerProvider).currentIndex == queueIndex;
 
+    final launcher = ref.read(addToPlaylistLauncherProvider);
     return AppTrackOptionsMenu(
-      track: track,
+      onAddToPlaylist:
+          launcher == null ? null : () => launcher(context, track: track),
       tooltip: l10n.commonTrackOptions,
       likeLabel: track.isLiked ? l10n.playerUnlike : l10n.playerLike,
       onLike: () {
