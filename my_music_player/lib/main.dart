@@ -187,6 +187,9 @@ final cacheStatsOverride = cacheStatsProvider.overrideWith((ref) async {
       .orThrow();
 });
 
+// Keep retry decisions with explicit UI actions and the network layer.
+Duration? manualRetry(int retryCount, Object error) => null;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -319,6 +322,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      retry: manualRetry,
       overrides: [
         ...playbackSeamOverrides,
         silentLyricsPrefetchOverride,

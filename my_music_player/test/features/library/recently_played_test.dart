@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/router/app_router.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
 import 'package:my_music_player/features/cache/di/cache_providers.dart';
@@ -63,6 +64,7 @@ void main() {
   ProviderContainer makeContainer({List<Override> extra = const []}) {
     return ProviderContainer(
       overrides: [
+        connectivityProvider.overrideWith((ref) => Stream.value(true)),
         audioPlayerServiceProvider.overrideWithValue(audio),
         apiServiceProvider.overrideWithValue(FakeApiService()),
         trackRepositoryProvider.overrideWithValue(tracks),

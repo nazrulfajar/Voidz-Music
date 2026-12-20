@@ -21,7 +21,8 @@ import 'package:my_music_player/features/search/presentation/providers/search_pr
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
 import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/shared/providers/app_settings_provider.dart';
-import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/main.dart'
+    show manualRetry, playbackSeamOverrides;
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
 
 import '../../helpers/pump_app.dart';
@@ -100,6 +101,7 @@ Future<ProviderContainer> _pumpSearchScreen(
       .thenAnswer((_) => Stream.value(const Right(<SearchHistoryEntry>[])));
 
   final container = ProviderContainer(
+    retry: manualRetry,
     overrides: [
       ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
