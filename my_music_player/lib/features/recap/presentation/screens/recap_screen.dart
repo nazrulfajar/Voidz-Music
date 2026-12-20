@@ -10,13 +10,14 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
 import '../providers/recap_provider.dart';
@@ -52,6 +53,11 @@ class RecapScreen extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        leading: AppBackButton(
+          semanticLabel: l10n.commonBack,
+          variant: AppBackVariant.glass,
+          fallbackLocation: '/library',
+        ),
         title: Text(
           l10n.recapTitle,
           style: TextStyle(
@@ -436,7 +442,7 @@ class _MostPlayedCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: () => ref
-              .read(playerControllerProvider.notifier)
+              .read(playbackCommandsProvider)
               .playTrack(track, queue: [track]),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -518,8 +524,10 @@ class _MostPlayedCard extends StatelessWidget {
                             track.artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            // Full onGradient (no alpha dimming): hierarchy
+                            // stays in text styles; keeps >=4.5:1 hero-wide.
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: onGradient.withValues(alpha: 0.72),
+                              color: onGradient,
                             ),
                           ),
                           if (track.album != null)
@@ -528,7 +536,7 @@ class _MostPlayedCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: onGradient.withValues(alpha: 0.6),
+                                color: onGradient,
                               ),
                             ),
                           const SizedBox(height: 8),
@@ -632,7 +640,7 @@ class _SongTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppColors.of(context);
-    final playerTrack = ref.watch(playerControllerProvider).currentTrack;
+    final playerTrack = ref.watch(playbackStateProvider).currentTrack;
     final isPlaying = playerTrack?.sourceId == track.sourceId;
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -730,7 +738,7 @@ class _SongTile extends StatelessWidget {
                     ),
                   ),
             onTap: () => ref
-                .read(playerControllerProvider.notifier)
+                .read(playbackCommandsProvider)
                 .playTrack(track, queue: queue),
           ),
         ),

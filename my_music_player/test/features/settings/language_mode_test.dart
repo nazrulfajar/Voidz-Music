@@ -3,16 +3,20 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:my_music_player/features/settings/di/settings_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:isar/isar.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
-import 'package:my_music_player/features/cache/domain/entities/cache_stats.dart';
-import 'package:my_music_player/features/cache/presentation/providers/cache_stats_provider.dart';
+import 'package:my_music_player/shared/domain/entities/cache_stats.dart';
+import 'package:my_music_player/shared/providers/cache_stats_provider.dart';
 import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
 import 'package:my_music_player/features/settings/data/repositories/settings_repository.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart'
+    show SettingsController, settingsControllerProvider;
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/features/settings/presentation/screens/settings_screen.dart';
 import 'package:my_music_player/main.dart' as app;
 
@@ -32,19 +36,20 @@ class _RecordingSettingsController extends Fake implements SettingsController {
 class _LiveSettingsController extends _RecordingSettingsController {
   _LiveSettingsController(this.model, this.updates);
 
-  final AppSettingsModel model;
-  final StreamController<AppSettingsModel> updates;
+  AppSettings model;
+  final StreamController<AppSettings> updates;
 
   @override
   Future<void> setAppLanguageMode(AppLanguageMode mode) async {
     await super.setAppLanguageMode(mode);
-    model.appLanguageMode = mode;
+    model = AppSettings(appLanguageMode: mode);
     updates.add(model);
   }
 }
 
 void main() {
   setUpAll(() {
+    registerFallbackValue(const AppSettings());
     registerFallbackValue(AppSettingsModel());
   });
 
@@ -63,7 +68,7 @@ void main() {
         overrides: [
           appSettingsProvider.overrideWith(
             (ref) => Stream.value(
-              AppSettingsModel()..appLanguageMode = mode,
+              AppSettings(appLanguageMode: mode),
             ),
           ),
           cacheStatsProvider.overrideWith(
@@ -197,8 +202,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final model = AppSettingsModel();
-    final updates = StreamController<AppSettingsModel>.broadcast();
+    const model = AppSettings();
+    final updates = StreamController<AppSettings>.broadcast();
     addTearDown(updates.close);
     final controller = _LiveSettingsController(model, updates);
 
@@ -268,7 +273,8 @@ void main() {
 
       isar = _FakeIsar(collection);
       final container = ProviderContainer.test(overrides: [
-        settingsRepositoryProvider.overrideWithValue(SettingsRepository(isar)),
+        settingsRepositoryProvider
+            .overrideWithValue(SettingsRepositoryImpl(isar)),
       ]);
       controller = container.read(settingsControllerProvider);
     });

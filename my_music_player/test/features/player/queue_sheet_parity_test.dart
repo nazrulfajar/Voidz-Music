@@ -1,21 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:my_music_player/core/constants/enums.dart';
 import 'package:my_music_player/core/network/api_service.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/library/data/repositories/playlist_repository_impl.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/queue_repository.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart'
+    show queueRepositoryProvider, audioPlayerServiceProvider;
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
 import 'package:my_music_player/features/player/presentation/widgets/queue_view.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/shared/widgets/app_empty_state.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/app_track_options_menu.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
 
 import '../../helpers/pump_app.dart';
 import 'presentation/providers/fakes.dart';
@@ -44,6 +46,7 @@ class _TestPlayerController extends PlayerController {
     state = seed;
   }
 
+  final List<String> launchedTrackIds = [];
   final List<int> removedIndices = [];
   final List<(int, int)> reorders = [];
   final List<int> skippedIndices = [];
@@ -97,7 +100,7 @@ Future<_TestPlayerController> _pumpQueue(
   ThemeMode themeMode = ThemeMode.dark,
   double textScale = 1.0,
   bool shuffle = false,
-  LoopMode loopMode = LoopMode.off,
+  RepeatMode loopMode = RepeatMode.off,
 }) async {
   final audio = FakeAudioPlayerService();
   final trackRepo = FakeTrackRepository();
@@ -121,6 +124,13 @@ Future<_TestPlayerController> _pumpQueue(
         queueRepositoryProvider.overrideWithValue(queueRepo),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         appSettingsProvider.overrideWith((ref) => const Stream.empty()),
+        addToPlaylistLauncherProvider.overrideWithValue((
+          context, {
+          track,
+          tracks,
+        }) {
+          if (track != null) controller.launchedTrackIds.add(track.sourceId);
+        }),
         playerControllerProvider.overrideWith((ref) {
           controller = _TestPlayerController(
             audio,
@@ -283,6 +293,20 @@ void main() {
     await tester.drag(find.text('Track c'), const Offset(-400, 0));
     await tester.pumpAndSettle();
 
+    // Swipe asks first, aligned with the clear-queue confirmation.
+    expect(find.text('Clear queue?'), findsOneWidget);
+    expect(controller.removedIndices, isEmpty);
+
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
     expect(controller.removedIndices, [2]);
   });
 
@@ -323,6 +347,13 @@ void main() {
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(find.text('Remove from queue'), findsOneWidget);
 
+      // The bound launcher actually receives the up-next row's track.
+      await tester.tap(find.text('Add to playlist'));
+      await tester.pumpAndSettle();
+      expect(controller.launchedTrackIds, ['b']);
+
+      await tester.tap(find.bySemanticsLabel('Track options').at(1));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Remove from queue'));
       await tester.pumpAndSettle();
 
@@ -521,7 +552,7 @@ void main() {
       tester,
       tracks: [_track('a'), _track('b')],
       currentIndex: 1,
-      loopMode: LoopMode.one,
+      loopMode: RepeatMode.one,
     );
 
     expect(find.text('Track b'), findsOneWidget);

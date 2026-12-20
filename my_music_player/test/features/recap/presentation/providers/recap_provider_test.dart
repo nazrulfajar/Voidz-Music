@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:my_music_player/features/recap/data/repositories/recap_repository.dart';
+import 'package:my_music_player/features/recap/domain/repositories/recap_repository.dart';
 import 'package:my_music_player/features/recap/di/recap_providers.dart';
 import 'package:my_music_player/features/recap/domain/entities/recap.dart';
 import 'package:my_music_player/features/recap/presentation/providers/recap_provider.dart';

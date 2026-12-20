@@ -19,11 +19,12 @@ import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
 import '../../../../shared/widgets/playlist_mosaic_cover.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
 import '../../di/library_providers.dart';
 import '../../domain/entities/playlist.dart';
 import '../providers/playlist_detail_provider.dart';
 import '../providers/playlist_provider.dart';
+import '../widgets/add_to_playlist_sheet.dart';
 
 /// Premium: deep-link safe.
 /// Accepts `playlistId` (path param) + optional `initialPlaylist` hint from
@@ -149,7 +150,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final tracksAsync = ref.watch(playlistTracksProvider(playlist));
     final playingId = ref.watch(
-      playerControllerProvider.select((state) => state.currentTrack?.sourceId),
+      playbackStateProvider.select((state) => state.currentTrack?.sourceId),
     );
 
     final loadedTracks = tracksAsync.value;
@@ -214,7 +215,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                             isPlaying: track.sourceId == playingId,
                             isSystem: true,
                             onTap: () => ref
-                                .read(playerControllerProvider.notifier)
+                                .read(playbackCommandsProvider)
                                 .playTrack(track, queue: tracks),
                             onRemove: () {},
                           ),
@@ -257,7 +258,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
                           isPlaying: track.sourceId == playingId,
                           isSystem: false,
                           onTap: () => ref
-                              .read(playerControllerProvider.notifier)
+                              .read(playbackCommandsProvider)
                               .playTrack(track, queue: tracks),
                           onRemove: () => _removeTrack(context, ref, track),
                         ),
@@ -524,7 +525,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
         key: const Key('play-all'),
         onPressed: canPlay
             ? () => ref
-                .read(playerControllerProvider.notifier)
+                .read(playbackCommandsProvider)
                 .playTrack(tracks.first, queue: tracks)
             : null,
         icon: const Icon(Icons.play_arrow_rounded, size: 20),
@@ -555,7 +556,7 @@ class _PlaylistDetailBody extends ConsumerWidget {
           ? () {
               final shuffled = List<Track>.of(tracks)..shuffle();
               ref
-                  .read(playerControllerProvider.notifier)
+                  .read(playbackCommandsProvider)
                   .playTrack(shuffled.first, queue: shuffled);
             }
           : null,
@@ -566,8 +567,18 @@ class _PlaylistDetailBody extends ConsumerWidget {
       isSystem: playlist.isSystem,
       onDelete: () => _confirmDelete(context, ref),
     );
+    // System playlists are read-only, but their current list can still be
+    // copied into a user playlist.
+    final copyAll = playlist.isSystem && canPlay
+        ? _CircleAction(
+            icon: Icons.playlist_add,
+            tooltip: l10n.browseAddToPlaylist,
+            onPressed: () => showAddToPlaylistSheet(context, tracks: tracks),
+          )
+        : null;
 
-    if (largeText) {
+    if (largeText ||
+        (copyAll != null && MediaQuery.sizeOf(context).width < 390)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -576,6 +587,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
           Row(
             children: [
               shuffle,
+              if (copyAll != null) ...[
+                const SizedBox(width: AppSpacing.space3),
+                copyAll,
+              ],
               const Spacer(),
               more,
             ],
@@ -589,6 +604,10 @@ class _PlaylistDetailBody extends ConsumerWidget {
         playAll(),
         const SizedBox(width: AppSpacing.space3),
         shuffle,
+        if (copyAll != null) ...[
+          const SizedBox(width: AppSpacing.space3),
+          copyAll,
+        ],
         const Spacer(),
         more,
       ],
@@ -800,7 +819,7 @@ class _TrackOptionsButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return AppTrackOptionsMenu(
       key: ValueKey('track-options-${track.sourceId}'),
-      track: track,
+      onAddToPlaylist: () => showAddToPlaylistSheet(context, track: track),
       onRemove: isSystem ? null : onRemove,
       tooltip: l10n.commonTrackOptions,
       icon: Icons.more_horiz,

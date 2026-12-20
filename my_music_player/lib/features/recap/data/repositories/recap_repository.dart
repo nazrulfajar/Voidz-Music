@@ -5,19 +5,17 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/errors/repository_guard.dart';
 import '../../../../shared/domain/entities/track.dart';
 import '../../../../shared/data/models/track_model.dart';
-import '../../../library/data/models/play_history_model.dart';
+import '../../../../shared/data/models/play_history_model.dart';
 import '../../domain/entities/recap.dart';
 import '../../domain/entities/recap_period.dart';
+import '../../domain/repositories/recap_repository.dart';
 import 'package:my_music_player/shared/data/mappers/track_mapper.dart';
 
-class RecapRepository {
+class RecapRepositoryImpl implements RecapRepository {
   final Isar isar;
-  RecapRepository(this.isar);
+  RecapRepositoryImpl(this.isar);
 
-  /// Returns the recap for [year], or for [month] when it is provided.
-  ///
-  /// `month` is `1..12`. The yearly behaviour is unchanged: the range is
-  /// `[January 1, next January 1)`.
+  @override
   Future<Either<Failure, Recap>> getRecap(int year, {int? month}) =>
       guardRepositoryCall(
         () => _getRecap(year, month: month),
@@ -176,6 +174,7 @@ class RecapRepository {
     );
   }
 
+  @override
   Future<Either<Failure, List<int>>> getAvailableYears() => guardRepositoryCall(
         _getAvailableYears,
         onError: (error) => CacheFailure('Failed to load recap years: $error'),

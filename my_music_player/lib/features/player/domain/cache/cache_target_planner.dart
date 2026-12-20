@@ -1,4 +1,4 @@
-import '../../../cache/domain/cache_policy.dart';
+import 'cache_policy.dart';
 import '../../../../shared/domain/entities/track.dart';
 
 /// Picks which queued tracks a background cache download should target.
