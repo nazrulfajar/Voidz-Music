@@ -59,6 +59,10 @@ Future<GoRouter> _pumpPlayer(WidgetTester tester) async {
     initialLocation: '/player',
     routes: [
       GoRoute(
+        path: '/',
+        builder: (context, state) => const Scaffold(body: Text('Home')),
+      ),
+      GoRoute(
         path: '/player',
         builder: (context, state) => const PlayerScreen(),
       ),
@@ -97,6 +101,18 @@ Future<GoRouter> _pumpPlayer(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('closing a directly opened player falls back to home',
+      (tester) async {
+    final router = await _pumpPlayer(tester);
+    expect(router.canPop(), isFalse);
+
+    await tester.tap(find.byKey(const Key('player-back-glass')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Home'), findsOneWidget);
+  });
+
   testWidgets('horizontal swipe on Player opens full-screen lyrics',
       (tester) async {
     final router = await _pumpPlayer(tester);
