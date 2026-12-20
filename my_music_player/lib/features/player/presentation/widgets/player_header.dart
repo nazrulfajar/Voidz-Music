@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/providers/add_to_playlist_provider.dart';
+import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/domain/entities/track.dart';
@@ -75,13 +75,20 @@ class PlayerHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
-        PlayerGlassIconButton(
-          iconKey: const Key('player-back-glass'),
-          icon: Icons.keyboard_arrow_down_rounded,
-          semanticLabel: l10n.playerClose,
-          onPressed: () => context.pop(),
-          iconSize: 22,
-          quality: headerQuality,
+        SizedBox.square(
+          key: const Key('player-back-glass'),
+          dimension: PlayerLayout.secondaryControlSize,
+          child: GlassSurface.chrome(
+            quality: headerQuality,
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            child: AppBackButton(
+              variant: AppBackVariant.plain,
+              semanticLabel: l10n.playerClose,
+              fallbackLocation: '/',
+              icon: Icons.keyboard_arrow_down_rounded,
+              iconSize: 22,
+            ),
+          ),
         ),
         Expanded(
           child: Column(
