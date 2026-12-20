@@ -29,6 +29,15 @@ class _StubPlayerController extends PlayerController {
           FakeCacheDownloadService(),
           ref,
         );
+
+  Track? played;
+  List<Track>? playedQueue;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    played = track;
+    playedQueue = queue;
+  }
 }
 
 class _RecordingPlaylistRepository extends FakePlaylistRepository {
@@ -72,6 +81,7 @@ final _target = Playlist(
 
 void main() {
   late _RecordingPlaylistRepository repository;
+  late _StubPlayerController player;
 
   setUp(() {
     repository = _RecordingPlaylistRepository();
@@ -87,7 +97,7 @@ void main() {
       screen,
       overrides: [
         playerControllerProvider.overrideWith(
-          (ref) => _StubPlayerController(ref),
+          (ref) => player = _StubPlayerController(ref),
         ),
         ...playbackSeamOverrides,
         addToPlaylistLauncherProvider.overrideWithValue(showAddToPlaylistSheet),
@@ -108,6 +118,30 @@ void main() {
     await tester.tap(find.text('Target'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('album Play starts the original queue without opening the picker',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      const AlbumScreen(albumId: 'a1'),
+      extra: [
+        albumDetailsProvider.overrideWith(
+          (ref, id) async => const AlbumDetails(
+            browseId: 'a1',
+            title: 'Album',
+            tracks: [_trackA, _trackB, _trackB],
+          ),
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+
+    expect(player.played, _trackA);
+    expect(player.playedQueue, [_trackA, _trackB, _trackB]);
+    expect(find.text('Add to Playlist'), findsNothing);
+  });
 
   testWidgets('album bulk action forwards every loaded track in order',
       (tester) async {
