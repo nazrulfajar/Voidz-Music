@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/constants/enums.dart';
+import 'package:my_music_player/core/errors/failures.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
 import 'package:my_music_player/core/theme/app_colors.dart';
 import 'package:my_music_player/core/theme/app_theme.dart';
@@ -16,12 +17,22 @@ import 'package:my_music_player/features/home/presentation/providers/mood_mix_pr
 import 'package:my_music_player/features/home/presentation/screens/daily_mix_screen.dart';
 import 'package:my_music_player/features/home/presentation/screens/home_screen.dart';
 import 'package:my_music_player/features/home/presentation/widgets/mix_card.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/library/di/library_providers.dart';
+import 'package:my_music_player/features/library/presentation/widgets/add_to_playlist_sheet.dart';
+import 'package:my_music_player/features/library/domain/entities/playlist.dart';
+import 'package:my_music_player/features/library/domain/repositories/playlist_repository.dart';
+import 'package:my_music_player/features/library/presentation/providers/playlist_provider.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/shared/domain/entities/track.dart';
-import 'package:my_music_player/features/player/domain/repositories/track_repository.dart';
-import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/providers/add_to_playlist_provider.dart';
+import 'package:my_music_player/shared/domain/repositories/track_repository.dart';
+import 'package:my_music_player/features/player/presentation/providers/player_controller.dart'
+    show PlayerController, playerControllerProvider;
+import 'package:my_music_player/shared/playback/player_state.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
+import 'package:my_music_player/shared/playback/playback_providers.dart';
 import 'package:my_music_player/shared/widgets/app_back_button.dart';
 import 'package:my_music_player/shared/widgets/app_list_tile.dart';
 import 'package:my_music_player/shared/widgets/shimmer_loading.dart';
@@ -30,6 +41,30 @@ import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
 
 class _MockTrackRepository extends Mock implements TrackRepository {}
+
+class _RecordingPlaylistRepository extends Mock implements PlaylistRepository {
+  int? addedPlaylistId;
+  List<Track>? addedTracks;
+
+  @override
+  Future<Either<Failure, ({int added, int existed})>> addTracksToPlaylist(
+    int playlistId,
+    List<Track> tracks,
+  ) async {
+    addedPlaylistId = playlistId;
+    addedTracks = List<Track>.of(tracks);
+    return Right((added: tracks.length, existed: 0));
+  }
+}
+
+Playlist _playlist({int id = 7, String name = 'Road Trip'}) {
+  return Playlist(
+    id: id,
+    name: name,
+    createdAt: DateTime(2026),
+    updatedAt: DateTime(2026),
+  );
+}
 
 class _RecordingPlayerController extends PlayerController {
   _RecordingPlayerController(Ref ref)
@@ -74,6 +109,30 @@ class _DynamicPlayerController extends _RecordingPlayerController {
   }
 }
 
+/// Records commands issued through the shared playback seam.
+class _RecordingPlaybackCommands implements PlaybackCommands {
+  Track? playedTrack;
+  List<Track>? playedQueue;
+  int togglePlayPauseCalls = 0;
+
+  @override
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    playedTrack = track;
+    playedQueue = queue;
+  }
+
+  @override
+  Future<void> addToQueue(Track track, {bool playNext = false}) async {}
+
+  @override
+  Future<void> togglePlayPause() async {
+    togglePlayPauseCalls++;
+  }
+
+  @override
+  Future<void> seek(Duration position) async {}
+}
+
 class _RouteStub extends StatelessWidget {
   const _RouteStub(this.label);
 
@@ -105,6 +164,7 @@ void main() {
     List<Track> recentlyPlayed = const <Track>[],
     List<Track> quickPicks = const <Track>[],
     PlayerState? playerState,
+    PlaybackCommands? commands,
     double textScale = 1.0,
     Locale? locale,
   }) async {
@@ -160,6 +220,9 @@ void main() {
                   )
                 : _DynamicPlayerController(ref, playerState),
           ),
+          ...playbackSeamOverrides,
+          if (commands != null)
+            playbackCommandsProvider.overrideWithValue(commands),
           appSettingsProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(
@@ -299,6 +362,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('continue card toggles through shared playback commands',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    final track = _track();
+    await pumpHome(
+      tester,
+      recentlyPlayed: [track],
+      commands: commands,
+      playerState: PlayerState(
+        currentTrack: track,
+        currentQueue: [track],
+        currentIndex: 0,
+        isPlaying: true,
+        duration: const Duration(seconds: 200),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Pause Alpha'));
+    await tester.pump();
+
+    expect(commands.togglePlayPauseCalls, 1);
+  });
+
   testWidgets('continue card follows the current track over recent history',
       (tester) async {
     await pumpHome(
@@ -405,6 +491,10 @@ void main() {
   Future<_RecordingPlayerController> pumpDailyMix(
     WidgetTester tester, {
     required List<Track> tracks,
+    StateProvider<List<Track>>? liveTracks,
+    PlaylistRepository? playlistRepository,
+    List<Playlist> playlists = const <Playlist>[],
+    PlaybackCommands? commands,
     double textScale = 1.0,
     Locale? locale,
     bool pending = false,
@@ -436,40 +526,54 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await pumpApp(
-      tester,
-      ProviderScope(
-        overrides: [
-          moodMixProvider.overrideWith(
-            (ref, mood) async => pending
-                ? await Completer<DailyMix>().future
-                : DailyMix(mood: mood, tracks: tracks, artworkUrls: const []),
-          ),
-          playerControllerProvider.overrideWith((ref) {
-            controller = _RecordingPlayerController(ref);
-            return controller;
-          }),
-          appSettingsProvider.overrideWith((ref) => const Stream.empty()),
-        ],
-        child: MaterialApp.router(
-          theme: AppTheme.darkTheme,
-          routerConfig: router,
-          locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) {
-            final media = MediaQuery.of(context);
-            return MediaQuery(
-              data: media.copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
-              child: child!,
-            );
-          },
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = kTestSurfaceSize;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        moodMixProvider.overrideWith(
+          (ref, mood) async => pending
+              ? await Completer<DailyMix>().future
+              : DailyMix(
+                  mood: mood,
+                  tracks: liveTracks == null ? tracks : ref.watch(liveTracks),
+                  artworkUrls: const [],
+                ),
         ),
+        ...playbackSeamOverrides,
+        if (commands != null)
+          playbackCommandsProvider.overrideWithValue(commands),
+        addToPlaylistLauncherProvider.overrideWithValue(showAddToPlaylistSheet),
+        if (playlistRepository != null)
+          playlistRepositoryProvider.overrideWithValue(playlistRepository),
+        if (playlists.isNotEmpty)
+          allPlaylistsProvider.overrideWith((ref) async => playlists),
+        playerControllerProvider.overrideWith((ref) {
+          controller = _RecordingPlayerController(ref);
+          return controller;
+        }),
+        appSettingsProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+      child: MaterialApp.router(
+        theme: AppTheme.darkTheme,
+        routerConfig: router,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          );
+        },
       ),
-      textScale: textScale,
-    );
+    ));
+    await tester.pump();
     if (pending) {
       await tester.pump();
     } else {
@@ -500,6 +604,28 @@ void main() {
 
     expect(controller.playedTrack, tracks.first);
     expect(controller.playedQueue, tracks);
+  });
+
+  testWidgets('daily mix plays through shared playback commands',
+      (tester) async {
+    final commands = _RecordingPlaybackCommands();
+    final tracks = [_track(), _track(sourceId: 't2', title: 'Beta')];
+
+    await pumpDailyMix(tester, tracks: tracks, commands: commands);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+
+    expect(commands.playedTrack, tracks.first);
+    expect(commands.playedQueue, tracks);
+
+    commands.playedTrack = null;
+    commands.playedQueue = null;
+    await tester.tap(find.text('Play all'));
+    await tester.pump();
+
+    expect(commands.playedTrack, tracks.first);
+    expect(commands.playedQueue, tracks);
   });
 
   testWidgets('empty daily mix offers search and device scan actions',
@@ -568,6 +694,88 @@ void main() {
       expect(find.text(meta), findsOneWidget, reason: '$locale meta');
       expect(find.text(playAll), findsOneWidget, reason: '$locale action');
     }
+  });
+
+  testWidgets('daily mix add to playlist copies the current mix in order',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final tracks = [
+      _track(sourceId: 'a', title: 'Alpha'),
+      _track(sourceId: 'b', title: 'Beta'),
+      _track(sourceId: 'b', title: 'Beta'),
+      _track(sourceId: 'c', title: 'Gamma'),
+    ];
+    final repository = _RecordingPlaylistRepository();
+    await pumpDailyMix(
+      tester,
+      tracks: tracks,
+      playlistRepository: repository,
+      playlists: [_playlist()],
+    );
+
+    expect(find.bySemanticsLabel('Add to playlist'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.playlist_add));
+    await tester.pumpAndSettle();
+    expect(find.text('Road Trip'), findsOneWidget);
+
+    await tester.tap(find.text('Road Trip'));
+    await tester.pumpAndSettle();
+
+    expect(repository.addedPlaylistId, 7);
+    expect(
+      repository.addedTracks?.map((track) => track.sourceId).toList(),
+      ['a', 'b', 'b', 'c'],
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('daily mix hides the collection action for an empty mix',
+      (tester) async {
+    await pumpDailyMix(tester, tracks: const []);
+
+    expect(find.byIcon(Icons.playlist_add), findsNothing);
+  });
+
+  testWidgets('daily mix adds the newest mix after the mood mix changes',
+      (tester) async {
+    final liveTracks = StateProvider<List<Track>>(
+      (ref) => [_track(sourceId: 'old', title: 'Old')],
+    );
+    final repository = _RecordingPlaylistRepository();
+    await pumpDailyMix(
+      tester,
+      tracks: const [],
+      liveTracks: liveTracks,
+      playlistRepository: repository,
+      playlists: [_playlist()],
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DailyMixScreen)),
+      listen: false,
+    );
+    container.read(liveTracks.notifier).state = [
+      _track(sourceId: 'new', title: 'New'),
+    ];
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.playlist_add));
+    await tester.pumpAndSettle();
+
+    // Refreshing the mix behind the sheet must not rewrite the snapshot.
+    container.read(liveTracks.notifier).state = [
+      _track(sourceId: 'newer', title: 'Newer'),
+    ];
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Road Trip'));
+    await tester.pumpAndSettle();
+
+    expect(
+      repository.addedTracks?.map((track) => track.sourceId).toList(),
+      ['new'],
+    );
   });
 
   test('quick picks come from the local repository', () async {

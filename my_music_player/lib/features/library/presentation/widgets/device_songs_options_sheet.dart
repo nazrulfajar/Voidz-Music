@@ -6,154 +6,127 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/widgets/app_snackbar.dart';
+import '../../../../shared/widgets/app_track_options_sheet.dart';
 import 'device_songs_helpers.dart';
 
-/// Track actions sheet for a device song: play, enqueue, play next, metadata.
+/// Track actions for a device song — play, add to queue, play next — shown
+/// through the shared options sheet (design spec #6), with the technical
+/// metadata (format/bitrate/size/duration and the local path) as its footer.
+///
+/// Queue confirmations go through [AppSnackbar] with the screen context, so
+/// they keep floating above the measured app chrome after the sheet pops.
 void showDeviceSongsOptions(
   BuildContext context,
   WidgetRef ref,
   Track track,
   List<Track> queue,
 ) {
-  final t = AppColors.of(context);
   final l10n = AppLocalizations.of(context);
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: t.panel,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-    ),
-    builder: (ctx) {
-      final tt = AppColors.of(ctx);
-      return SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: tt.raised,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+  final controller = ref.read(playbackCommandsProvider);
+  showAppTrackOptionsSheet(
+    context,
+    actions: [
+      AppTrackOptionAction(
+        icon: Icons.play_arrow,
+        label: l10n.commonPlay,
+        onTap: () => controller.playTrack(track, queue: queue),
+      ),
+      AppTrackOptionAction(
+        icon: Icons.queue_music,
+        label: l10n.deviceSongsAddToQueue,
+        onTap: () {
+          controller.addToQueue(track);
+          AppSnackbar.showSuccess(context, l10n.deviceSongsAddedToQueue);
+        },
+      ),
+      AppTrackOptionAction(
+        icon: Icons.skip_next,
+        label: l10n.deviceSongsPlayNext,
+        onTap: () {
+          controller.addToQueue(track, playNext: true);
+          AppSnackbar.showSuccess(context, l10n.deviceSongsWillPlayNext);
+        },
+      ),
+    ],
+    footer: _DeviceSongMetadataFooter(track: track),
+  );
+}
+
+class _DeviceSongMetadataFooter extends StatelessWidget {
+  const _DeviceSongMetadataFooter({required this.track});
+
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppColors.of(context);
+    final hasMetadata = track.bitrateKbps != null ||
+        track.audioFormat != null ||
+        track.fileSizeBytes != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasMetadata)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 4,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 6,
               ),
-              const SizedBox(height: AppSpacing.md),
-              ListTile(
-                leading: Icon(Icons.play_arrow, color: tt.textPrimary),
-                title: Text(
-                  l10n.commonPlay,
-                  style: TextStyle(color: tt.textPrimary),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(playerControllerProvider.notifier)
-                      .playTrack(track, queue: queue);
-                },
+              decoration: BoxDecoration(
+                color: tokens.raised,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              ListTile(
-                leading: Icon(Icons.queue_music, color: tt.textPrimary),
-                title: Text(
-                  l10n.deviceSongsAddToQueue,
-                  style: TextStyle(color: tt.textPrimary),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref.read(playerControllerProvider.notifier).addToQueue(track);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.deviceSongsAddedToQueue)),
-                  );
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.skip_next, color: tt.textPrimary),
-                title: Text(
-                  l10n.deviceSongsPlayNext,
-                  style: TextStyle(color: tt.textPrimary),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(playerControllerProvider.notifier)
-                      .addToQueue(track, playNext: true);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n.deviceSongsWillPlayNext),
-                    ),
-                  );
-                },
-              ),
-              if (track.bitrateKbps != null ||
-                  track.audioFormat != null ||
-                  track.fileSizeBytes != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: 4,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.high_quality,
+                    size: 14,
+                    color: tokens.textMuted,
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tt.raised,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.high_quality,
-                          size: 14,
-                          color: tt.textMuted,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            [
-                              if (track.audioFormat != null)
-                                track.audioFormat!.toUpperCase(),
-                              if (track.bitrateKbps != null)
-                                '${track.bitrateKbps} kbps',
-                              if (track.fileSizeBytes != null)
-                                formatFileSize(track.fileSizeBytes),
-                              formatTrackDuration(track.durationMs),
-                            ].join(' • '),
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
-                                ?.copyWith(
-                                  color: tt.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      [
+                        if (track.audioFormat != null)
+                          track.audioFormat!.toUpperCase(),
+                        if (track.bitrateKbps != null)
+                          '${track.bitrateKbps} kbps',
+                        if (track.fileSizeBytes != null)
+                          formatFileSize(track.fileSizeBytes),
+                        formatTrackDuration(track.durationMs),
+                      ].join(' • '),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: tokens.textSecondary,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                      ],
                     ),
                   ),
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open, color: tt.textMuted),
-                title: Text(
-                  track.localAudioPath ?? '',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: tt.textSecondary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.md),
-            ],
+            ),
+          ),
+        ListTile(
+          leading: Icon(Icons.folder_open, color: tokens.textMuted),
+          title: Text(
+            track.localAudioPath ?? '',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: tokens.textSecondary),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      );
-    },
-  );
+      ],
+    );
+  }
 }

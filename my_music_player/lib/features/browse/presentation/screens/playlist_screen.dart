@@ -10,10 +10,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_back_button.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
+import '../../../../shared/widgets/app_icon_button.dart';
 import '../../../../shared/widgets/app_track_options_menu.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../player/presentation/providers/player_controller.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../../../shared/providers/add_to_playlist_provider.dart';
 import '../../domain/entities/browse_models.dart';
 import '../providers/browse_provider.dart';
 
@@ -156,9 +158,7 @@ class PlaylistScreen extends ConsumerWidget {
                           ElevatedButton.icon(
                             onPressed: () {
                               if (playlist.tracks.isNotEmpty) {
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       playlist.tracks.first,
                                       queue: playlist.tracks,
                                     );
@@ -191,9 +191,7 @@ class PlaylistScreen extends ConsumerWidget {
                               if (playlist.tracks.isNotEmpty) {
                                 final shuffled = List.of(playlist.tracks)
                                   ..shuffle();
-                                ref
-                                    .read(playerControllerProvider.notifier)
-                                    .playTrack(
+                                ref.read(playbackCommandsProvider).playTrack(
                                       shuffled.first,
                                       queue: shuffled,
                                     );
@@ -221,6 +219,15 @@ class PlaylistScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          AppIconButton(
+                            icon: Icons.playlist_add,
+                            semanticLabel: l10n.browseAddToPlaylist,
+                            onPressed: playlist.tracks.isEmpty
+                                ? null
+                                : () => ref
+                                    .read(addToPlaylistLauncherProvider)
+                                    ?.call(context, tracks: playlist.tracks),
+                          ),
                         ],
                       ),
                     ],
@@ -234,6 +241,7 @@ class PlaylistScreen extends ConsumerWidget {
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               final track = playlist.tracks[index];
+              final launcher = ref.read(addToPlaylistLauncherProvider);
               return Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -291,12 +299,14 @@ class PlaylistScreen extends ConsumerWidget {
                         key: ValueKey(
                           'playlist-track-options-${track.sourceId}',
                         ),
-                        track: track,
+                        onAddToPlaylist: launcher == null
+                            ? null
+                            : () => launcher(context, track: track),
                         tooltip: l10n.browseTrackOptions,
                       ),
                       onTap: () {
                         ref
-                            .read(playerControllerProvider.notifier)
+                            .read(playbackCommandsProvider)
                             .playTrack(track, queue: playlist.tracks);
                       },
                     ),

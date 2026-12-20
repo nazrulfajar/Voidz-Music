@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'Cache cleared'**
   String get settingsCacheCleared;
 
+  /// No description provided for @settingsCacheClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear cache. Try again.'**
+  String get settingsCacheClearFailed;
+
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In en, this message translates to:
@@ -1772,6 +1778,12 @@ abstract class AppLocalizations {
   /// **'Lyrics · LRCLIB'**
   String get lyricsFooterPlain;
 
+  /// No description provided for @playlistLoadedTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a playlist to copy only the {count, plural, =1{1 loaded song} other{{count} loaded songs}}.'**
+  String playlistLoadedTracks(int count);
+
   /// No description provided for @playlistAddSheetTitle.
   ///
   /// In en, this message translates to:
@@ -2035,6 +2047,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NOW PLAYING'**
   String get queueNowPlaying;
+
+  /// No description provided for @queuePreviouslyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'EARLIER IN QUEUE'**
+  String get queuePreviouslyPlayed;
 
   /// No description provided for @queueUpNext.
   ///

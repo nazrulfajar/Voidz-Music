@@ -1,23 +1,26 @@
-import 'package:flutter/material.dart';
 import 'package:dartz/dartz.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:my_music_player/core/network/api_service.dart';
+import 'package:my_music_player/core/network/browse_dtos.dart';
 import 'package:my_music_player/core/network/track_search_result.dart';
 import 'package:my_music_player/core/providers/connectivity_provider.dart';
-import 'package:my_music_player/features/cache/data/datasources/cache_download_service.dart';
-import 'package:my_music_player/features/player/data/datasources/audio_player_service.dart';
-import 'package:my_music_player/features/player/data/repositories/track_repository_impl.dart';
+import 'package:my_music_player/features/cache/di/cache_providers.dart';
+import 'package:my_music_player/features/player/di/player_providers.dart';
+import 'package:my_music_player/shared/providers/track_repository_provider.dart';
 import 'package:my_music_player/features/player/presentation/providers/player_controller.dart';
-import 'package:my_music_player/features/search/data/models/search_history_model.dart';
-import 'package:my_music_player/features/search/data/repositories/search_history_repository.dart';
+import 'package:my_music_player/features/search/di/search_providers.dart';
+import 'package:my_music_player/features/search/domain/entities/search_history_entry.dart';
+import 'package:my_music_player/features/search/domain/repositories/search_history_repository.dart';
 import 'package:my_music_player/features/search/presentation/helpers/search_suggestions.dart';
 import 'package:my_music_player/features/search/presentation/providers/search_provider.dart';
 import 'package:my_music_player/features/search/presentation/screens/search_screen.dart';
-import 'package:my_music_player/features/settings/data/models/app_settings_model.dart';
-import 'package:my_music_player/features/settings/presentation/providers/settings_provider.dart';
+import 'package:my_music_player/shared/domain/entities/app_settings.dart';
+import 'package:my_music_player/shared/providers/app_settings_provider.dart';
 import 'package:my_music_player/l10n/app_localizations.dart';
+import 'package:my_music_player/main.dart' show playbackSeamOverrides;
 
 import '../../helpers/pump_app.dart';
 import '../player/presentation/providers/fakes.dart';
@@ -41,14 +44,14 @@ class _RecordingSearchApi extends Fake implements ApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> searchArtistsOrAlbums(
+  Future<List<SearchBrowseResult>> searchArtistsOrAlbums(
     String query,
     String filter, {
     String source = 'youtube',
     int limit = 20,
   }) async {
     queries.add(query);
-    return const <Map<String, dynamic>>[];
+    return const <SearchBrowseResult>[];
   }
 }
 
@@ -60,16 +63,14 @@ class _Harness {
   final _RecordingSearchApi api;
 }
 
-SearchHistoryModel _history(int id, String query) {
-  return SearchHistoryModel()
-    ..id = id
-    ..query = query
-    ..timestamp = DateTime(2026, 12, 20);
+SearchHistoryEntry _history(int id, String query) {
+  return SearchHistoryEntry(
+      id: id, query: query, timestamp: DateTime(2026, 12, 20));
 }
 
 Future<_Harness> _pumpSearch(
   WidgetTester tester, {
-  List<SearchHistoryModel> history = const <SearchHistoryModel>[],
+  List<SearchHistoryEntry> history = const <SearchHistoryEntry>[],
   SearchSuggestionSeeds seeds = const SearchSuggestionSeeds(),
   bool online = true,
   bool overrideSeeds = true,
@@ -85,13 +86,14 @@ Future<_Harness> _pumpSearch(
   final api = _RecordingSearchApi();
   final container = ProviderContainer(
     overrides: [
+      ...playbackSeamOverrides,
       connectivityProvider.overrideWith((ref) => Stream.value(online)),
       apiServiceProvider.overrideWithValue(api),
       searchHistoryProvider.overrideWith((ref) => Stream.value(history)),
       searchHistoryRepositoryProvider.overrideWith((ref) => historyController),
       if (overrideSeeds) searchSuggestionSeedsProvider.overrideWithValue(seeds),
       appSettingsProvider.overrideWith(
-        (ref) => Stream.value(AppSettingsModel()),
+        (ref) => Stream.value(const AppSettings()),
       ),
       audioPlayerServiceProvider.overrideWithValue(FakeAudioPlayerService()),
       trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),

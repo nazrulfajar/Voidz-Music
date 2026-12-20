@@ -1,10 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
+import '../../../../core/network/browse_dtos.dart';
 import '../../../../core/providers/connectivity_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_glass.dart';
@@ -12,30 +11,27 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/duration_format.dart';
-import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/artwork_url.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_artwork.dart';
 import '../../../../shared/widgets/app_chrome_insets.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_section_header.dart';
+import '../../../../shared/widgets/browse_source_card.dart';
 import '../../../../shared/widgets/glass_filter_chip.dart';
 import '../../../../shared/widgets/glass_surface.dart';
 import '../../../../shared/widgets/shimmer_loading.dart';
-import '../../../browse/domain/entities/browse_models.dart';
-import '../../../browse/presentation/widgets/browse_source_card.dart';
 import '../../../../shared/domain/entities/track.dart';
-import '../../../player/presentation/providers/player_controller.dart';
-import '../../data/repositories/search_history_repository.dart';
+import '../../../../shared/playback/playback_providers.dart';
+import '../../di/search_providers.dart';
 import '../helpers/search_suggestions.dart';
 import '../providers/search_provider.dart';
 
 final searchSuggestionSeedsProvider =
     Provider.autoDispose<SearchSuggestionSeeds>((ref) {
   final stored = ref.watch(suggestionTracksProvider).valueOrNull ?? const [];
-  final queue = ref.exists(playerControllerProvider)
-      ? ref
-          .watch(playerControllerProvider.select((state) => state.currentQueue))
+  final queue = ref.exists(playbackStateProvider)
+      ? ref.watch(playbackStateProvider.select((state) => state.currentQueue))
       : const <Track>[];
   return SearchSuggestionSeeds(
     titles: [
@@ -109,9 +105,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     ref.read(searchQueryProvider.notifier).state = trimmed;
-    ref.read(searchHistoryRepositoryProvider).add(trimmed).then(
-          (result) => _logHistoryFailure(result),
-        );
+    ref.read(searchHistoryActionsProvider).add(trimmed);
   }
 
   /// Submits a suggestion: this is a search, so it may write history once.
@@ -332,7 +326,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     final item = items[index - 1];
                                     final tile = _buildResultTile(
                                       item,
-                                      currentFilter,
                                       context,
                                       t,
                                       ref,
@@ -354,50 +347,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// One result row, or null when the payload cannot be parsed.
+  /// One result row, or null when the item has no tile (the caller
+  /// renders the unparseable placeholder, keeping the entry counted).
+  /// Dispatch is by item type: the provider only emits [Track]s and
+  /// typed browse results already parsed by `ApiService`.
   Widget? _buildResultTile(
     Object item,
-    String filter,
     BuildContext context,
     AppColorTokens t,
     WidgetRef ref,
   ) {
-    try {
-      switch (filter) {
-        case 'artists':
-          if (item is Map<String, dynamic>) {
-            return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-          }
-        case 'albums':
-          if (item is Map<String, dynamic>) {
-            return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-          }
-        case 'playlists':
-          if (item is Map<String, dynamic>) {
-            return _buildPlaylistTile(PlaylistItem.fromJson(item), context, t);
-          }
-        case 'top':
-          if (item is Map<String, dynamic> && item.containsKey('result_type')) {
-            final type = item['result_type'];
-            if (type == 'artist') {
-              return _buildArtistTile(ArtistItem.fromJson(item), context, t);
-            } else if (type == 'album') {
-              return _buildAlbumTile(AlbumItem.fromJson(item), context, t);
-            } else if (type == 'playlist') {
-              return _buildPlaylistTile(
-                  PlaylistItem.fromJson(item), context, t);
-            }
-            return _buildTrackTile(Track.fromJson(item), context, t, ref);
-          }
-        default:
-          if (item is Track) {
-            return _buildTrackTile(item, context, t, ref);
-          }
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
+    return switch (item) {
+      Track track => _buildTrackTile(track, context, t, ref),
+      SearchArtistResult(:final summary) =>
+        _buildArtistTile(summary, context, t),
+      SearchAlbumResult(:final summary) => _buildAlbumTile(summary, context, t),
+      SearchPlaylistResult(:final summary) =>
+        _buildPlaylistTile(summary, context, t),
+      SearchSongResult(:final track) =>
+        _buildTrackTile(Track.fromSearchResult(track), context, t, ref),
+      _ => null,
+    };
   }
 
   /// Honest placeholder for a result the API returned but we cannot parse.
@@ -502,10 +472,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               AppSectionHeader(
                 title: l10n.searchRecentTitle,
                 actionLabel: l10n.searchClearHistory,
-                onAction: () => ref
-                    .read(searchHistoryRepositoryProvider)
-                    .clear()
-                    .then((result) => _logHistoryFailure(result)),
+                onAction: () => ref.read(searchHistoryActionsProvider).clear(),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -822,7 +789,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onTap: () =>
                         ref.read(searchQueryProvider.notifier).state = query,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: Padding(
                         padding: const EdgeInsets.only(
                           left: AppSpacing.space3,
@@ -830,6 +798,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                         child: Align(
                           alignment: Alignment.centerLeft,
+                          widthFactor: 1,
                           child: Text(
                             query,
                             maxLines: 1,
@@ -862,10 +831,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: () => ref
-                        .read(searchHistoryRepositoryProvider)
-                        .delete(id)
-                        .then((result) => _logHistoryFailure(result)),
+                    onPressed: () =>
+                        ref.read(searchHistoryActionsProvider).delete(id),
                   ),
                 ),
               ),
@@ -877,7 +844,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildArtistTile(
-      ArtistItem artist, BuildContext context, AppColorTokens t) {
+      ArtistSummaryDto artist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     return Semantics(
       container: true,
@@ -978,7 +945,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildAlbumTile(
-      AlbumItem album, BuildContext context, AppColorTokens t) {
+      AlbumSummaryDto album, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final artist = album.artist == null || album.artist!.isEmpty
         ? l10n.browseUnknownArtist
@@ -1063,7 +1030,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildPlaylistTile(
-      PlaylistItem playlist, BuildContext context, AppColorTokens t) {
+      PlaylistSummaryDto playlist, BuildContext context, AppColorTokens t) {
     final l10n = AppLocalizations.of(context);
     final author = playlist.author ?? l10n.commonUnknown;
     return Semantics(
@@ -1116,9 +1083,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   ),
                             ),
                             const SizedBox(height: 2),
+                            // Summary DTO has no count; the converted
+                            // item previously always rendered this 0.
                             Text(
-                              '${l10n.commonPlaylist} • $author • '
-                              '${playlist.itemCount ?? '0'}',
+                              '${l10n.commonPlaylist} • $author • 0',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context)
@@ -1149,7 +1117,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Consumer(
       builder: (context, ref, child) {
         final l10n = AppLocalizations.of(context);
-        final playerState = ref.watch(playerControllerProvider);
+        final playerState = ref.watch(playbackStateProvider);
         final isPlaying = playerState.currentTrack?.sourceId == track.sourceId;
 
         return Semantics(
@@ -1170,7 +1138,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   onTap: () {
                     ref
-                        .read(playerControllerProvider.notifier)
+                        .read(playbackCommandsProvider)
                         .playTrack(track, queue: [track]);
                   },
                   child: Container(
@@ -1262,13 +1230,4 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
   }
-}
-
-/// History writes are fire-and-forget: a database failure is logged, never
-/// thrown into the widget tree.
-void _logHistoryFailure(Either<Failure, void> result) {
-  result.fold(
-    (failure) => appLogger.d('Search history write failed: ${failure.message}'),
-    (_) {},
-  );
 }

@@ -1,7 +1,7 @@
 import 'package:logger/logger.dart';
 
 import '../../../../shared/domain/entities/track.dart';
-import '../../domain/repositories/track_repository.dart';
+import '../../../../shared/domain/repositories/track_repository.dart';
 
 /// Records a played track into play counts, the play history, and the
 /// library provider cache.
