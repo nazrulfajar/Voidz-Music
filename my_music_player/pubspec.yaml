@@ -35,7 +35,7 @@ dependencies:
   go_router: ^14.2.0
 
   # UI
-  cached_network_image: ^3.3.0
+  cached_network_image: ^4.1.2
   palette_generator: ^0.3.3+7
   shimmer: ^4.0.0
 
